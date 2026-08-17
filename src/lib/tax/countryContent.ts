@@ -1,0 +1,313 @@
+import type {
+  DEParams,
+  ESParams,
+  FRParams,
+  NLParams,
+  PLParams,
+  PTParams,
+} from "./engine";
+import type { Bracket, EmploymentType } from "./types";
+
+export interface BracketRow {
+  range: string;
+  rate: string;
+}
+
+export interface BracketTable {
+  title: string;
+  rows: BracketRow[];
+  note?: string;
+}
+
+export interface ParameterRow {
+  label: string;
+  value: string;
+}
+
+const eur = (n: number) =>
+  new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
+  }).format(n);
+
+const pln = (n: number) =>
+  `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} zł`;
+
+const pc = (r: number, digits = 1) => `${(r * 100).toFixed(digits).replace(/\.0+$/, "")}%`;
+
+function bracketRows(brackets: Bracket[], fmtAmount: (n: number) => string): BracketRow[] {
+  let lower = 0;
+  return brackets.map((b) => {
+    const range =
+      b.upTo === null
+        ? `above ${fmtAmount(lower)}`
+        : `${fmtAmount(lower)} – ${fmtAmount(b.upTo)}`;
+    lower = b.upTo ?? lower;
+    return { range, rate: pc(b.rate) };
+  });
+}
+
+function deZoneRows(p: DEParams): BracketRow[] {
+  let lower = 0;
+  return p.zones.map((z) => {
+    const range =
+      z.upTo === null ? `above ${eur(lower)}` : `${eur(lower)} – ${eur(z.upTo)}`;
+    let rate: string;
+    if (z.type === "zero") {
+      rate = "0%";
+    } else if (z.type === "quad") {
+      const at = (x: number) => (2 * z.a * ((x - z.x0) / 10000) + z.b) / 10000;
+      rate = `${pc(at(lower))} → ${pc(at(z.upTo ?? lower))} (progressive)`;
+    } else {
+      rate = pc(z.rate);
+    }
+    lower = z.upTo ?? lower;
+    return { range, rate };
+  });
+}
+
+export interface CountryContent {
+  /** how this country's system works, in plain language */
+  mechanism: Record<EmploymentType, string[]>;
+  bracketTable: (params: unknown, employmentType: EmploymentType) => BracketTable | null;
+  parameters: (params: unknown, employmentType: EmploymentType) => ParameterRow[];
+}
+
+export const countryContent: Record<string, CountryContent> = {
+  DE: {
+    mechanism: {
+      employee: [
+        "Income tax follows the official §32a EStG formula: a tax-free basic allowance, two progressive zones where the marginal rate climbs smoothly from 14% to 42%, then flat 42% and 45% zones.",
+        "Married couples are taxed with Ehegattensplitting: joint income is halved, taxed, and the tax doubled — a large saving when one spouse earns much more than the other.",
+        "Children reduce taxable income through the child allowance (Kinderfreibetrag); social contributions (pension, health, care, unemployment) are capped by assessment ceilings.",
+      ],
+      self_employed: [
+        "The self-employed pay the same §32a income tax formula but no mandatory pension or unemployment insurance — only health and long-term care insurance, self-paid at the full rate.",
+        "Ehegattensplitting and the child allowance apply exactly as for employees.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Tax zones (§32a EStG)",
+      rows: deZoneRows(params as DEParams),
+      note: "Marginal rates; the formula applies them smoothly, not in steps.",
+    }),
+    parameters: (params, et) => {
+      const p = params as DEParams;
+      const rows: ParameterRow[] = [
+        { label: "Child allowance (per child)", value: eur(p.childAllowancePerChild) },
+      ];
+      if (et === "employee") {
+        rows.unshift({ label: "Employee lump-sum allowance", value: eur(p.employeeAllowance) });
+        rows.push(
+          { label: "Pension insurance", value: `${pc(p.social.pensionRate)} up to ${eur(p.social.pensionCeiling)}` },
+          { label: "Unemployment insurance", value: pc(p.social.unemploymentRate) },
+          { label: "Health insurance", value: `${pc(p.social.healthRate)} up to ${eur(p.social.healthCeiling)}` },
+          { label: "Long-term care insurance", value: pc(p.social.careRate) },
+          { label: "Employer social rate", value: pc(p.employerSocialRate) },
+        );
+      } else {
+        rows.push({
+          label: "Health + care insurance (self-paid)",
+          value: `${pc(p.selfEmployed.healthCareRate)} up to ${eur(p.selfEmployed.healthCeiling)}`,
+        });
+      }
+      return rows;
+    },
+  },
+
+  FR: {
+    mechanism: {
+      employee: [
+        "Income tax uses the progressive barème applied per part: household income is divided by the quotient familial (2 parts for a couple, half a part for each of the first two children, a full part from the third), taxed, then multiplied back.",
+        "Before the barème, a share of gross is deductible as social contributions (CSG-deductible portion and pension/unemployment), plus the 10% professional-expenses abatement (capped).",
+        "Employee social contributions are modeled as an aggregate rate on gross; the employer adds roughly 45% on top.",
+      ],
+      self_employed: [
+        "Modeled as micro-entrepreneur (micro-BNC): flat social contributions on turnover and a 34% abatement (minimum €305) before the barème.",
+        "The quotient familial applies the same way as for employees.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Barème (per part)",
+      rows: bracketRows((params as FRParams).brackets, eur),
+    }),
+    parameters: (params, et) => {
+      const p = params as FRParams;
+      if (et === "self_employed") {
+        return [
+          { label: "Micro-BNC social rate", value: pc(p.micro.socialRate) },
+          { label: "Micro-BNC abatement", value: `${pc(p.micro.abatementRate)} (min ${eur(p.micro.abatementMin)})` },
+        ];
+      }
+      return [
+        { label: "Deductible contributions", value: pc(p.employee.deductibleRate) },
+        { label: "Professional-expenses abatement", value: `${pc(p.employee.abatementRate)}, cap ${eur(p.employee.abatementCap)}` },
+        { label: "Employer social rate", value: pc(p.employerRate) },
+      ];
+    },
+  },
+
+  ES: {
+    mechanism: {
+      employee: [
+        "IRPF uses the combined state + regional scale. Instead of a tax-free bracket, Spain taxes the full base and then subtracts the tax computed on the personal and family minimum (mínimo personal y familiar) — €5,550 per adult plus rising amounts per child.",
+        "Employees deduct social security and a flat €2,000 other-expenses deduction; joint filing adds a €3,400 reduction.",
+        "Social security is a flat rate on gross up to a ceiling; the employer pays around 30% on top.",
+      ],
+      self_employed: [
+        "Autónomos pay a monthly social security quota that depends on their net income tier (real-income system), plus IRPF on net income after a flat expense allowance.",
+        "The personal and family minimums apply the same way as for employees.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "IRPF scale (state + regional)",
+      rows: bracketRows((params as ESParams).brackets, eur),
+      note: "State scale doubled as a proxy for the regional half — regions vary.",
+    }),
+    parameters: (params, et) => {
+      const p = params as ESParams;
+      const rows: ParameterRow[] = [
+        { label: "Personal minimum", value: eur(p.personalMinimum) },
+        {
+          label: "Child minimums (1st…4th+)",
+          value: p.childMinimums.map((m) => eur(m)).join(" / "),
+        },
+      ];
+      if (et === "employee") {
+        rows.push(
+          { label: "Other-expenses deduction", value: eur(p.otherExpensesDeduction) },
+          { label: "Employee social security", value: `${pc(p.employee.rate, 2)} up to ${eur(p.employee.ceilingAnnual)}` },
+          { label: "Employer social security", value: `${pc(p.employerRate, 2)} up to ${eur(p.employerCeilingAnnual)}` },
+        );
+      } else {
+        rows.push({
+          label: "Flat expense allowance",
+          value: pc(p.autonomo.expenseRate),
+        });
+      }
+      return rows;
+    },
+  },
+
+  PT: {
+    mechanism: {
+      employee: [
+        "IRS uses a progressive scale. Employees deduct the dedução específica — the higher of the fixed amount and their own social security contributions.",
+        "Married couples are taxed with the quociente conjugal: joint taxable income is halved, taxed, and doubled. Each child gives a fixed tax credit.",
+        "Employee social security is 11% of gross; the employer pays 23.75% on top.",
+      ],
+      self_employed: [
+        "Independent workers under the simplified regime are taxed on 75% of income (the 0.75 coefficient); social security is an effective rate on gross.",
+        "The quociente conjugal and child credit apply the same way as for employees.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "IRS scale",
+      rows: bracketRows((params as PTParams).brackets, eur),
+    }),
+    parameters: (params, et) => {
+      const p = params as PTParams;
+      if (et === "self_employed") {
+        return [
+          { label: "Taxable coefficient (simplified regime)", value: pc(p.selfEmployed.taxableCoefficient) },
+          { label: "Social security (effective)", value: pc(p.selfEmployed.socialEffectiveRate, 2) },
+          { label: "Child tax credit", value: eur(p.childCredit) },
+        ];
+      }
+      return [
+        { label: "Dedução específica (minimum)", value: eur(p.specificDeduction) },
+        { label: "Employee social security", value: pc(p.employeeSocialRate) },
+        { label: "Employer social security", value: pc(p.employerRate, 2) },
+        { label: "Child tax credit", value: eur(p.childCredit) },
+      ];
+    },
+  },
+
+  NL: {
+    mechanism: {
+      employee: [
+        "Box 1 income tax has three brackets, but the real shape comes from two credits: the general tax credit (algemene heffingskorting), which phases out with income, and the labour tax credit (arbeidskorting), which builds up and then phases out.",
+        "The Netherlands taxes individuals — marriage does not change the household's total tax, and there is no child-driven income tax relief in this model.",
+        "Employee social insurance is folded into the first bracket's rate; the employer pays insurance premiums on top.",
+      ],
+      self_employed: [
+        "The self-employed deduct the entrepreneur allowance (zelfstandigenaftrek) and the SME profit exemption before the same box 1 brackets and credits.",
+        "They pay the income-related Zvw health contribution themselves; there is no mandatory pension or unemployment insurance.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Box 1 brackets",
+      rows: bracketRows((params as NLParams).brackets, eur),
+      note: "Credits (general + labour) are subtracted after applying the brackets.",
+    }),
+    parameters: (params, et) => {
+      const p = params as NLParams;
+      const rows: ParameterRow[] = [
+        {
+          label: "General tax credit",
+          value: `max ${eur(p.generalCredit.max)}, phases out from ${eur(p.generalCredit.phaseOutFrom)}`,
+        },
+      ];
+      if (et === "employee") {
+        rows.push({
+          label: "Employer premiums",
+          value: `${pc(p.employerRate, 1)} up to ${eur(p.employerRateCeiling)}`,
+        });
+      } else {
+        rows.push(
+          { label: "Entrepreneur allowance", value: eur(p.selfEmployed.entrepreneurDeduction) },
+          { label: "SME profit exemption", value: pc(p.selfEmployed.profitExemptionRate, 2) },
+          { label: "Zvw health contribution", value: `${pc(p.selfEmployed.zvwRate, 2)} up to ${eur(p.selfEmployed.zvwCeiling)}` },
+        );
+      }
+      return rows;
+    },
+  },
+
+  PL: {
+    mechanism: {
+      employee: [
+        "Employees are taxed on the skala podatkowa: 12% and 32%, with a tax-reducing amount of 3,600 zł (equivalent to a 30,000 zł tax-free amount).",
+        "Married couples can file jointly (income halved, taxed, doubled) and each child gives a tax credit.",
+        "ZUS social contributions (13.71%) come off gross first — the pension/disability part is capped at the 30-krotność ceiling — and the 9% health contribution is not deductible from tax.",
+      ],
+      self_employed: [
+        "Modeled as the linear 19% regime (podatek liniowy) common for B2B contractors: flat 19% on income after flat ZUS contributions and a limited health-contribution deduction.",
+        "The linear regime has no tax-free amount, no child credit, and no joint filing — the skala can be better at low incomes.",
+      ],
+    },
+    bracketTable: (params, et) =>
+      et === "employee"
+        ? {
+            title: "Skala podatkowa",
+            rows: bracketRows((params as PLParams).employee.brackets, pln),
+            note: "Before the 3,600 zł tax-reducing amount.",
+          }
+        : {
+            title: "Linear regime",
+            rows: [{ range: "all income", rate: pc((params as PLParams).linear.rate) }],
+          },
+    parameters: (params, et) => {
+      const p = params as PLParams;
+      if (et === "self_employed") {
+        return [
+          { label: "ZUS contributions (flat, annual)", value: pln(p.linear.zusAnnual) },
+          { label: "Health contribution", value: `${pc(p.linear.healthRate)} of income after ZUS` },
+          { label: "Health deductible up to", value: pln(p.linear.healthDeductibleLimit) },
+        ];
+      }
+      return [
+        { label: "Employee ZUS", value: pc(p.employee.zusRate, 2) },
+        { label: "Pension/disability ceiling (30-krotność)", value: pln(p.employee.zusPensionDisabilityCeiling) },
+        { label: "Health contribution", value: `${pc(p.employee.healthRate)} (not deductible)` },
+        { label: "Tax-reducing amount", value: pln(p.employee.taxReducing) },
+        {
+          label: "Child credits (1st…4th+)",
+          value: p.employee.childCredits.map((c) => pln(c)).join(" / "),
+        },
+        { label: "Employer ZUS", value: `≈ ${pc(p.employerRate, 1)}` },
+      ];
+    },
+  },
+};
