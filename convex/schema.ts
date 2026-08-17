@@ -2,8 +2,42 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  // legacy starter table, kept until removed explicitly
   tasks: defineTable({
     text: v.string(),
     isCompleted: v.boolean(),
   }),
+
+  countries: defineTable({
+    code: v.string(),
+    name: v.string(),
+    currency: v.string(),
+    flag: v.string(),
+    active: v.boolean(),
+  }).index("by_code", ["code"]),
+
+  taxRules: defineTable({
+    countryCode: v.string(),
+    taxYear: v.number(),
+    employmentType: v.union(v.literal("employee"), v.literal("self_employed")),
+    regimeName: v.string(),
+    // country-specific parameter object consumed by the calculation engine
+    params: v.any(),
+    sourceName: v.string(),
+    sourceUrl: v.string(),
+    verifiedAt: v.string(),
+    status: v.union(v.literal("draft"), v.literal("verified"), v.literal("stale")),
+    assumptions: v.array(v.string()),
+  })
+    .index("by_country", ["countryCode"])
+    .index("by_status", ["status"]),
+
+  exchangeRates: defineTable({
+    base: v.string(),
+    quote: v.string(),
+    rate: v.number(),
+    sourceName: v.string(),
+    sourceUrl: v.string(),
+    verifiedAt: v.string(),
+  }).index("by_pair", ["base", "quote"]),
 });

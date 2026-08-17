@@ -8,6 +8,10 @@
  * @module
  */
 
+import type * as calculator from "../calculator.js";
+import type * as crons from "../crons.js";
+import type * as freshness from "../freshness.js";
+import type * as seed from "../seed.js";
 import type * as tasks from "../tasks.js";
 
 import type {
@@ -17,6 +21,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  calculator: typeof calculator;
+  crons: typeof crons;
+  freshness: typeof freshness;
+  seed: typeof seed;
   tasks: typeof tasks;
 }>;
 
