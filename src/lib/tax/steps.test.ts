@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { calculate } from "./engine";
+import { rules, type RuleSeed } from "./data";
+import type { HouseholdInput, TaxRuleDoc } from "./types";
+
+// Every calculator must narrate its computation as an ordered list of labeled
+// steps: starting at gross household income and ending at net income, with
+// the final income tax figure appearing as one of the steps.
+
+const asDoc = (r: RuleSeed): TaxRuleDoc => ({
+  ...r,
+  params: r.params as Record<string, unknown>,
+  verifiedAt: "2026-08-17",
+  status: "verified",
+});
+
+const plScale = (eur: number) => Math.round(eur * 4.26);
+
+const inputsFor = (countryCode: string, employmentType: "employee" | "self_employed") => {
+  const s = countryCode === "PL" ? plScale : (x: number) => x;
+  const household: HouseholdInput[] = [
+    {
+      grossAnnual: s(60000),
+      spouseGrossAnnual: 0,
+      maritalStatus: "single",
+      children: 0,
+      employmentType,
+    },
+    {
+      grossAnnual: s(80000),
+      spouseGrossAnnual: s(30000),
+      maritalStatus: "married",
+      children: 2,
+      employmentType,
+    },
+  ];
+  return household;
+};
+
+describe("computation steps", () => {
+  for (const seed of rules) {
+    const rule = asDoc(seed);
+    for (const input of inputsFor(rule.countryCode, rule.employmentType)) {
+      const label = `${rule.countryCode} ${rule.employmentType} ${input.maritalStatus} ${input.children}c`;
+
+      it(`${label}: steps narrate gross → net`, () => {
+        const r = calculate(rule, input);
+        expect(r.steps).toBeDefined();
+        const steps = r.steps!;
+        expect(steps.length).toBeGreaterThanOrEqual(3);
+
+        for (const s of steps) {
+          expect(s.label.length).toBeGreaterThan(0);
+          expect(Number.isFinite(s.amount)).toBe(true);
+        }
+
+        const grossTotal =
+          input.grossAnnual +
+          (input.maritalStatus === "married" ? input.spouseGrossAnnual : 0);
+        expect(steps[0].amount).toBeCloseTo(grossTotal, 6);
+
+        expect(steps[steps.length - 1].amount).toBeCloseTo(r.netAnnual, 6);
+
+        const taxStep = steps.find((s) => s.label === "Income tax");
+        expect(taxStep).toBeDefined();
+        expect(taxStep!.amount).toBeCloseTo(r.incomeTax, 6);
+      });
+    }
+  }
+});

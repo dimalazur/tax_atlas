@@ -117,17 +117,17 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     Math.max(0, gross - sum(social) - allowance - extra);
 
   let incomeTax: number;
+  let taxableTotal: number;
   if (input.maritalStatus === "married") {
     const joint =
       taxableOf(input.grossAnnual, primarySocial, 0) +
       taxableOf(input.spouseGrossAnnual, spouseSocial, 0) -
       childDeduction;
-    incomeTax = 2 * deFormula(p.zones, Math.max(0, joint) / 2);
+    taxableTotal = Math.max(0, joint);
+    incomeTax = 2 * deFormula(p.zones, taxableTotal / 2);
   } else {
-    incomeTax = deFormula(
-      p.zones,
-      taxableOf(input.grossAnnual, primarySocial, childDeduction),
-    );
+    taxableTotal = taxableOf(input.grossAnnual, primarySocial, childDeduction);
+    incomeTax = deFormula(p.zones, taxableTotal);
   }
   incomeTax = Math.max(0, Math.floor(incomeTax));
 
@@ -151,7 +151,28 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
           p.employerSocialRate
       : null;
 
-  return { incomeTax, contributions, netAnnual: net, employerCostAnnual: employerCost, notes };
+  const steps = [
+    { label: "Gross household income", amount: grossTotal },
+    { label: "Social contributions", amount: sum(contributions) },
+    {
+      label:
+        input.maritalStatus === "married"
+          ? "Joint taxable income (split between spouses)"
+          : "Taxable income",
+      amount: taxableTotal,
+    },
+    { label: "Income tax", amount: incomeTax },
+    { label: "Net income", amount: net },
+  ];
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employerCost,
+    notes,
+    steps,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -217,12 +238,22 @@ function calcFR(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const employerCost =
     input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null;
 
+  const steps = [
+    { label: "Gross household income", amount: grossTotal },
+    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Taxable income after deductions", amount: taxableBeforeAbatement },
+    { label: `Income per part (${parts} part${parts === 1 ? "" : "s"})`, amount: perPart },
+    { label: "Income tax", amount: incomeTax },
+    { label: "Net income", amount: net },
+  ];
+
   return {
     incomeTax,
     contributions,
     netAnnual: net,
     employerCostAnnual: employerCost,
     notes,
+    steps,
   };
 }
 
@@ -283,10 +314,9 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   if (married) taxBase = Math.max(0, taxBase - p.jointReduction);
 
   const minimum = p.personalMinimum * (married ? 2 : 1) + esChildMinimum(p, input.children);
-  const incomeTax = Math.max(
-    0,
-    progressiveTax(p.brackets, taxBase) - progressiveTax(p.brackets, Math.min(minimum, taxBase)),
-  );
+  const taxOnBase = progressiveTax(p.brackets, taxBase);
+  const minimumRelief = progressiveTax(p.brackets, Math.min(minimum, taxBase));
+  const incomeTax = Math.max(0, taxOnBase - minimumRelief);
 
   const net = grossTotal - incomeTax - sum(contributions);
   const employerCost =
@@ -297,7 +327,24 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
           p.employerRate
       : null;
 
-  return { incomeTax, contributions, netAnnual: net, employerCostAnnual: employerCost, notes };
+  const steps = [
+    { label: "Gross household income", amount: grossTotal },
+    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Tax base", amount: taxBase },
+    { label: "Tax on base (scale)", amount: taxOnBase },
+    { label: "Relief for personal & family minimum", amount: -minimumRelief },
+    { label: "Income tax", amount: incomeTax },
+    { label: "Net income", amount: net },
+  ];
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employerCost,
+    notes,
+    steps,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -344,14 +391,32 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   }
 
   const divisor = married ? 2 : 1;
-  let incomeTax = progressiveTax(p.brackets, taxableTotal / divisor) * divisor;
-  incomeTax = Math.max(0, incomeTax - input.children * p.childCredit);
+  const taxBeforeCredits = progressiveTax(p.brackets, taxableTotal / divisor) * divisor;
+  const childCredit = Math.min(taxBeforeCredits, input.children * p.childCredit);
+  const incomeTax = Math.max(0, taxBeforeCredits - childCredit);
 
   const net = grossTotal - incomeTax - sum(contributions);
   const employerCost =
     input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null;
 
-  return { incomeTax, contributions, netAnnual: net, employerCostAnnual: employerCost, notes };
+  const steps = [
+    { label: "Gross household income", amount: grossTotal },
+    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Taxable income", amount: taxableTotal },
+    { label: "Tax before credits", amount: taxBeforeCredits },
+    { label: "Child tax credit", amount: -childCredit },
+    { label: "Income tax", amount: incomeTax },
+    { label: "Net income", amount: net },
+  ];
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employerCost,
+    notes,
+    steps,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -389,7 +454,14 @@ function nlLabourCredit(p: NLParams, income: number): number {
 
 function calcNLPerson(p: NLParams, gross: number, employmentType: string) {
   if (gross <= 0)
-    return { tax: 0, contributions: [] as ContributionLine[], employerExtra: 0 };
+    return {
+      tax: 0,
+      contributions: [] as ContributionLine[],
+      employerExtra: 0,
+      taxableIncome: 0,
+      grossTax: 0,
+      credits: 0,
+    };
 
   let taxableIncome = gross;
   const contributions: ContributionLine[] = [];
@@ -417,7 +489,14 @@ function calcNLPerson(p: NLParams, gross: number, employmentType: string) {
       ? Math.min(gross, p.employerRateCeiling) * p.employerRate
       : 0;
 
-  return { tax, contributions, employerExtra };
+  return {
+    tax,
+    contributions,
+    employerExtra,
+    taxableIncome,
+    grossTax,
+    credits: Math.min(grossTax, generalCredit + labourCredit),
+  };
 }
 
 function calcNL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
@@ -428,7 +507,14 @@ function calcNL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const primary = calcNLPerson(p, input.grossAnnual, input.employmentType);
   const spouse = married
     ? calcNLPerson(p, input.spouseGrossAnnual, input.employmentType)
-    : { tax: 0, contributions: [], employerExtra: 0 };
+    : {
+        tax: 0,
+        contributions: [],
+        employerExtra: 0,
+        taxableIncome: 0,
+        grossTax: 0,
+        credits: 0,
+      };
 
   const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
   const incomeTax = primary.tax + spouse.tax;
@@ -443,7 +529,30 @@ function calcNL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       ? grossTotal + primary.employerExtra + spouse.employerExtra
       : null;
 
-  return { incomeTax, contributions, netAnnual: net, employerCostAnnual: employerCost, notes };
+  const steps = [
+    { label: "Gross household income", amount: grossTotal },
+    {
+      label: "Taxable income (each person taxed individually)",
+      amount: primary.taxableIncome + spouse.taxableIncome,
+    },
+    { label: "Tax before credits", amount: primary.grossTax + spouse.grossTax },
+    {
+      label: "General & labour tax credits",
+      amount: -(primary.credits + spouse.credits),
+    },
+    { label: "Income tax", amount: incomeTax },
+    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Net income", amount: net },
+  ];
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employerCost,
+    notes,
+    steps,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -507,12 +616,20 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       { name: "Health contribution (4.9%)", amount: a.health + b.health },
     ];
     const incomeTax = a.tax + b.tax;
+    const net = grossTotal - incomeTax - sum(contributions);
     return {
       incomeTax,
       contributions,
-      netAnnual: grossTotal - incomeTax - sum(contributions),
+      netAnnual: net,
       employerCostAnnual: null,
       notes: [...notes, "Linear 19% regime: no tax-free amount, no child credit, no joint filing."],
+      steps: [
+        { label: "Gross household income", amount: grossTotal },
+        { label: "ZUS social contributions (flat)", amount: a.zus + b.zus },
+        { label: "Health contribution (4.9%)", amount: a.health + b.health },
+        { label: "Income tax", amount: incomeTax },
+        { label: "Net income", amount: net },
+      ],
     };
   }
 
@@ -521,11 +638,11 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     ? calcPLPerson(p, input.spouseGrossAnnual)
     : { zus: 0, health: 0, taxBase: 0 };
 
-  let incomeTax: number;
+  let taxBeforeCredits: number;
   if (married) {
-    incomeTax = 2 * plEmployeeTax(p.employee, (a.taxBase + b.taxBase) / 2);
+    taxBeforeCredits = 2 * plEmployeeTax(p.employee, (a.taxBase + b.taxBase) / 2);
   } else {
-    incomeTax = plEmployeeTax(p.employee, a.taxBase);
+    taxBeforeCredits = plEmployeeTax(p.employee, a.taxBase);
   }
 
   let childCredit = 0;
@@ -533,7 +650,8 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     const credits = p.employee.childCredits;
     childCredit += credits[Math.min(i, credits.length - 1)];
   }
-  incomeTax = Math.max(0, incomeTax - childCredit);
+  childCredit = Math.min(childCredit, taxBeforeCredits);
+  const incomeTax = Math.max(0, taxBeforeCredits - childCredit);
 
   const contributions: ContributionLine[] = [
     { name: "ZUS social contributions", amount: a.zus + b.zus },
@@ -547,6 +665,16 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     netAnnual: net,
     employerCostAnnual: grossTotal * (1 + p.employerRate),
     notes,
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "ZUS social contributions", amount: a.zus + b.zus },
+      { label: "Health contribution (9%)", amount: a.health + b.health },
+      { label: "Tax base", amount: a.taxBase + b.taxBase },
+      { label: "Tax before credits", amount: taxBeforeCredits },
+      { label: "Child tax credit", amount: -childCredit },
+      { label: "Income tax", amount: incomeTax },
+      { label: "Net income", amount: net },
+    ],
   };
 }
 

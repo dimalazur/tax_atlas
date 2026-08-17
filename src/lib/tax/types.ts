@@ -16,6 +16,11 @@ export interface ContributionLine {
   amount: number;
 }
 
+export interface ComputationStep {
+  label: string;
+  amount: number;
+}
+
 export interface CountryResult {
   /** total household income tax, local currency */
   incomeTax: number;
@@ -24,6 +29,8 @@ export interface CountryResult {
   /** total cost to employer(s); null for self-employed */
   employerCostAnnual: number | null;
   notes: string[];
+  /** ordered narration of the computation, from gross to net */
+  steps?: ComputationStep[];
 }
 
 export interface Bracket {
