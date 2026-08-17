@@ -1,0 +1,131 @@
+"use client";
+
+import Link from "next/link";
+import { useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+export default function MethodologyPage() {
+  const ruleset = useQuery(api.calculator.getRuleset);
+
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
+      <header className="mb-8">
+        <Link
+          href="/"
+          className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          ← Back to calculator
+        </Link>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight">Methodology &amp; sources</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Every tax rule in TaxAtlas carries its tax year, official source, and the
+          date it was last verified. Rules whose verification is older than six
+          months are automatically flagged for re-verification. Calculations are
+          simplified models — the assumptions for each country are listed below.
+        </p>
+      </header>
+
+      <section className="mb-8">
+        <h2 className="mb-2 text-lg font-semibold">What the calculator models</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>Personal income tax on employment or business income, including household mechanisms (joint taxation, family quotients, child allowances/credits) where the country has them.</li>
+          <li>Mandatory employee or self-employed social contributions.</li>
+          <li>Total employer cost for employees, as an approximation.</li>
+        </ul>
+        <h2 className="mb-2 mt-6 text-lg font-semibold">What it does not model (yet)</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>Special expat regimes (Beckham Law, NHR/IFICI, 30% ruling…), regional variation within countries, church taxes.</li>
+          <li>Deductions beyond the standard ones: mortgage, pensions, donations, professional expenses above flat allowances.</li>
+          <li>Capital, rental, or foreign income; wealth taxes; VAT and consumption taxes.</li>
+          <li>Tax residency rules and treaties — results assume full-year residency in each country.</li>
+        </ul>
+      </section>
+
+      <h2 className="mb-3 text-lg font-semibold">Rules &amp; sources by country</h2>
+
+      {!ruleset && <p className="text-sm text-muted-foreground">Loading…</p>}
+
+      <div className="flex flex-col gap-4">
+        {ruleset?.countries.map((country) => {
+          const rules = ruleset.rules.filter((r) => r.countryCode === country.code);
+          return (
+            <Card key={country.code} className="py-4">
+              <CardHeader className="px-4 sm:px-6">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <span className="text-xl" aria-hidden>{country.flag}</span>
+                  {country.name}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    ({country.currency})
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 sm:px-6">
+                <div className="flex flex-col gap-4">
+                  {rules.map((rule) => (
+                    <div key={`${rule.countryCode}-${rule.employmentType}`}>
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="font-medium">
+                          {rule.employmentType === "employee" ? "Employee" : "Self-employed"}
+                        </span>
+                        <Badge variant="secondary" className="font-normal">
+                          {rule.regimeName}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={
+                            rule.status === "verified"
+                              ? "border-emerald-500 font-normal text-emerald-600 dark:text-emerald-400"
+                              : "border-amber-500 font-normal text-amber-600 dark:text-amber-400"
+                          }
+                        >
+                          {rule.status}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Tax year {rule.taxYear} · last verified {rule.verifiedAt} ·{" "}
+                        <a
+                          href={rule.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline underline-offset-4"
+                        >
+                          {rule.sourceName}
+                        </a>
+                      </p>
+                      <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                        {rule.assumptions.map((a: string) => (
+                          <li key={a}>{a}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {ruleset && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-lg font-semibold">Exchange rates</h2>
+          {ruleset.exchangeRates.map((fx) => (
+            <p key={`${fx.base}${fx.quote}`} className="text-sm text-muted-foreground">
+              1 {fx.base} = {fx.rate} {fx.quote} · verified {fx.verifiedAt} ·{" "}
+              <a href={fx.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                {fx.sourceName}
+              </a>
+            </p>
+          ))}
+        </section>
+      )}
+
+      <p className="mt-10 text-xs text-muted-foreground">
+        TaxAtlas provides estimates for orientation, not tax advice. Always confirm
+        with the official sources linked above or a qualified adviser.
+      </p>
+    </main>
+  );
+}
