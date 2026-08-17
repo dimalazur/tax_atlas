@@ -28,15 +28,15 @@ export const deParams = {
     careRate: 0.018,
   },
   employerSocialRate: 0.2095,
-  selfEmployed: { healthCareRate: 0.1805, healthCeiling: 66150 },
+  selfEmployed: { healthCareRate: 0.207, healthCeiling: 66150 },
 };
 
 export const frBase = {
   brackets: [
-    { upTo: 11497, rate: 0 },
-    { upTo: 29315, rate: 0.11 },
-    { upTo: 83823, rate: 0.3 },
-    { upTo: 180294, rate: 0.41 },
+    { upTo: 11600, rate: 0 },
+    { upTo: 29579, rate: 0.11 },
+    { upTo: 84577, rate: 0.3 },
+    { upTo: 181917, rate: 0.41 },
     { upTo: null, rate: 0.45 },
   ],
   employee: {
@@ -46,7 +46,7 @@ export const frBase = {
     ],
     deductibleRate: 0.1799,
     abatementRate: 0.1,
-    abatementCap: 14426,
+    abatementCap: 14555,
   },
   employerRate: 0.42,
   micro: { socialRate: 0.246, abatementRate: 0.34, abatementMin: 305 },
@@ -66,7 +66,7 @@ export const esParams = {
   childMinimums: [2400, 2700, 4000, 4500],
   otherExpensesDeduction: 2000,
   jointReduction: 3400,
-  employee: { rate: 0.0647, ceilingAnnual: 58914 },
+  employee: { rate: 0.0648, ceilingAnnual: 58914 },
   employerRate: 0.313,
   employerCeilingAnnual: 58914,
   autonomo: {
@@ -92,17 +92,17 @@ export const esParams = {
 
 export const ptParams = {
   brackets: [
-    { upTo: 8059, rate: 0.13 },
-    { upTo: 12160, rate: 0.165 },
-    { upTo: 17233, rate: 0.22 },
-    { upTo: 22306, rate: 0.25 },
-    { upTo: 28400, rate: 0.32 },
-    { upTo: 41629, rate: 0.355 },
-    { upTo: 44987, rate: 0.435 },
-    { upTo: 83696, rate: 0.45 },
+    { upTo: 8059, rate: 0.125 },
+    { upTo: 12160, rate: 0.16 },
+    { upTo: 17233, rate: 0.215 },
+    { upTo: 22306, rate: 0.244 },
+    { upTo: 28400, rate: 0.314 },
+    { upTo: 41629, rate: 0.349 },
+    { upTo: 44987, rate: 0.431 },
+    { upTo: 83696, rate: 0.446 },
     { upTo: null, rate: 0.48 },
   ],
-  specificDeduction: 4349,
+  specificDeduction: 4462.15,
   childCredit: 600,
   employeeSocialRate: 0.11,
   employerRate: 0.2375,
@@ -115,7 +115,7 @@ export const nlParams = {
     { upTo: 76817, rate: 0.3748 },
     { upTo: null, rate: 0.495 },
   ],
-  generalCredit: { max: 3362, phaseOutFrom: 28406, phaseOutRate: 0.06337 },
+  generalCredit: { max: 3068, phaseOutFrom: 28406, phaseOutRate: 0.06337 },
   labourCredit: {
     pieces: [
       { upTo: 12169, rate: 0.08053 },
@@ -199,7 +199,7 @@ export const rules: RuleSeed[] = [
     sourceUrl: "https://www.bmf-steuerrechner.de/",
     assumptions: [
       ...commonAssumptions,
-      "No mandatory pension/unemployment insurance; voluntary statutory health + care modeled.",
+      "No mandatory pension/unemployment insurance; voluntary statutory health + care at full self-paid rate (~20.7%) modeled.",
       "No trade tax (Gewerbesteuer) — assumes liberal profession, not trade business.",
     ],
   },
@@ -213,7 +213,7 @@ export const rules: RuleSeed[] = [
     sourceUrl: "https://www.impots.gouv.fr/simulateurs",
     assumptions: [
       ...commonAssumptions,
-      "Employee contributions approximated at aggregate non-cadre rates.",
+      "Barème for 2025 income (declared 2026); employee contributions approximated at aggregate non-cadre rates (~20.8%, URSSAF computes 21.2%).",
       "Quotient familial cap (plafonnement) not modeled.",
       "Employer cost approximated at flat 42% (varies with salary level and reductions).",
     ],
@@ -269,7 +269,8 @@ export const rules: RuleSeed[] = [
     sourceUrl: "https://www.portaldasfinancas.gov.pt/",
     assumptions: [
       ...commonAssumptions,
-      "Continental scale; bracket math computed progressively (parcela a abater equivalent).",
+      "Continental scale with the mid-2025 rate cuts (Lei 55-A/2025); bracket math computed progressively (parcela a abater equivalent).",
+      "Dedução específica replaced by employee SS contributions when higher (art. 25.º/2 CIRS).",
       "General family expense deductions beyond child credit not modeled.",
     ],
   },

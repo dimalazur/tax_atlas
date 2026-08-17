@@ -334,8 +334,11 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     contributions = [
       { name: "Social security (employee)", amount: grossTotal * p.employeeSocialRate },
     ];
+    // dedução específica: the higher of the fixed amount and the earner's own SS
     const taxableOf = (gross: number) =>
-      gross > 0 ? Math.max(0, gross - p.specificDeduction) : 0;
+      gross > 0
+        ? Math.max(0, gross - Math.max(p.specificDeduction, gross * p.employeeSocialRate))
+        : 0;
     taxableTotal =
       taxableOf(input.grossAnnual) + (married ? taxableOf(input.spouseGrossAnnual) : 0);
   }
