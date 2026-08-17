@@ -1,0 +1,142 @@
+# Spec 002: Depth & Trust Expansion
+
+Status: ready-for-agent
+Date: 2026-08-17
+Builds on: [Spec 001 — Europe Tax Comparison Calculator](001-europe-tax-comparison-calculator.md)
+
+## Problem Statement
+
+TaxAtlas today answers one question well: "ranked by net take-home, how do six European countries treat my household?" But a user who is seriously planning a move or a hire immediately hits walls:
+
+- They cannot drill into *why* a country ranks where it does — there is no per-country page with the bracket table, the step-by-step computation, or that country's own salary curve.
+- The freshness system (provenance, staleness cron, verification statuses) exists but is invisible; a user has no way to judge how trustworthy the dataset is right now.
+- The single biggest real-world lever for the people comparing exactly these countries — expat/special tax regimes (Beckham law, IFICI, 30% ruling, ryczałt) — is not modeled at all, so the tool's rankings can be wrong by five figures for its core audience.
+- Comparing two specific countries means visually scanning a six-card list; there is no focused side-by-side view to share with a partner or an employer.
+- Net income is compared in nominal euros, ignoring that prices in Lisbon and Amsterdam differ by ~30%.
+- Employers and contractors negotiating total compensation cannot invert the question ("what does a €60k-gross hire cost, or what gross buys a given net?").
+- Coverage stops at six countries; Italy, Austria, Czechia, and Romania are the most-requested gaps.
+- The agreed test seams from Spec 001 are only partially built: the engine is well covered, but the freshness mutation and the UI have no automated tests.
+
+## Solution
+
+Eight increments, in recommended build order, each shippable independently:
+
+1. **Data health page** — a page that makes the freshness system visible: counts of verified/draft/stale rules, per-rule verification age, oldest verification date, and the staleness policy.
+2. **Per-country detail pages** — one page per country with the full mechanism explanation, bracket/parameter tables, a step-by-step breakdown for the visitor's inputs, an effective-vs-marginal rate curve, an employee-vs-self-employed sweep, and the provenance block.
+3. **Expat/special regimes** — optional per-country regimes (Spain: Beckham law; Portugal: IFICI; Netherlands: 30% ruling; Poland: ryczałt ewidencjonowany for common IT rates) selectable in the comparison and reflected in rankings.
+4. **Two-country compare view** — a focused side-by-side page for any country pair, with deltas highlighted and both sweep curves on one chart.
+5. **Cost-of-living adjustment** — an optional toggle that reindexes net take-home by a published price-level index so purchasing power, not nominal euros, drives the ranking.
+6. **Employer-cost / reverse view** — a mode that ranks countries by total employer cost for a given gross, and a gross-for-net solver ("what gross yields €X net here?").
+7. **More countries** — Italy, Austria, Czechia, Romania, following the established engine + verification pattern.
+8. **Test hardening** — the two agreed-but-unbuilt seams from Spec 001: convex-test coverage for the freshness mutation and a Playwright e2e suite for the core UI flows.
+
+## User Stories
+
+### Data health page
+
+1. As a visitor deciding whether to trust the numbers, I want to see how many tax rules are verified, draft, or stale, so that I can judge the dataset's current quality at a glance.
+2. As a visitor, I want to see when each rule was last verified against its official source, so that I know how old the data behind my result is.
+3. As a visitor, I want to see the staleness policy (rules older than 180 days get flagged monthly), so that I understand the site's maintenance discipline rather than taking freshness on faith.
+4. As a returning user, I want stale or draft rules to be visibly called out on the health page, so that I know which countries to double-check before acting on the numbers.
+5. As the site maintainer, I want the health page to surface the oldest verification date first, so that I know what to re-verify next.
+
+### Per-country detail pages
+
+6. As a person considering a specific country, I want a dedicated page for it, so that I can study that country's system without the noise of five others.
+7. As a visitor on a country page, I want to see the actual tax bracket table and contribution parameters, so that I can sanity-check the calculator against sources I know.
+8. As a visitor, I want a step-by-step breakdown of how my own inputs turn into my net figure (taxable base → tax before credits → credits → contributions → net), so that I understand the mechanism, not just the output.
+9. As a visitor, I want an effective-vs-marginal rate curve across the salary range, so that I can see where the painful thresholds are.
+10. As a freelancer, I want the country page to show employee and self-employed curves together, so that I can see at which income level the regimes diverge.
+11. As a visitor, I want the country page to explain that country's household mechanisms (splitting, quotient familial, mínimos, credits) in plain language, so that I know why marriage or children change my result.
+12. As a person searching the web for "Germany net salary calculator", I want the country page to work as a landing page with the calculator inputs available on it, so that I get an answer without first learning the comparison UI.
+13. As a visitor, I want each country page to carry the same provenance block (source, verification date, assumptions) as the methodology page, so that trust information is present where I actually read results.
+14. As a user, I want to navigate from a country card in the comparison to that country's detail page, so that drill-down is one click.
+
+### Expat / special regimes
+
+15. As a foreign hire moving to Spain, I want a Beckham-law option, so that I can see my actual ~24% flat-rate outcome instead of the general scale.
+16. As a professional moving to Portugal, I want an IFICI (NHR successor) option, so that the 20% flat rate on eligible employment income is reflected in my comparison.
+17. As an expat hired into the Netherlands, I want a 30%-ruling option, so that the tax-free allowance is reflected in my net.
+18. As an IT contractor in Poland, I want a ryczałt option at the common 12% (and 8.5%) rates, so that the comparison reflects how IT contracting is actually taxed there.
+19. As a user comparing countries, I want to toggle each regime on or off per country, so that I can compare "general regime everywhere" against "best regime I qualify for".
+20. As a user, I want regime eligibility conditions and time limits (e.g. 6 years Beckham, 10 years IFICI, 5 years 30% ruling) stated next to the toggle, so that I don't assume a benefit I cannot get.
+21. As a user, I want a card computed under a special regime to be visibly badged, so that a screenshot of my comparison cannot silently mix regimes.
+22. As a user, I want regime rules to carry the same provenance and verification status as general rules, so that special-regime numbers are held to the same trust standard.
+
+### Two-country compare view
+
+23. As a person who has shortlisted two countries, I want a side-by-side page for exactly that pair, so that the decision view matches my actual decision.
+24. As a user of the pair view, I want the net difference (annual and monthly) stated as a headline, so that the bottom line is unmissable.
+25. As a user, I want each breakdown line (income tax, each contribution, employer cost) aligned row-by-row across the two columns, so that I can see where the difference comes from.
+26. As a user, I want both countries' sweep curves on one chart with the crossover point visible, so that I can see at what income the ranking flips.
+27. As a user, I want the pair view to have a shareable URL including my inputs, so that I can send the exact comparison to my partner or employer.
+28. As a user, I want to swap either side of the pair from a selector on the page, so that trying a different pair doesn't mean starting over.
+
+### Cost-of-living adjustment
+
+29. As a person weighing salary against local prices, I want a toggle to adjust net income by a price-level index, so that the ranking reflects purchasing power.
+30. As a user, I want the ranking to visibly re-sort when the adjustment is on, so that the effect of prices is obvious.
+31. As a user, I want to see both the nominal and the adjusted figure on each card while the toggle is on, so that I can quote either number.
+32. As a skeptical user, I want the index source (Eurostat comparative price levels), reference year, and each country's index value disclosed, so that the adjustment is auditable like everything else.
+33. As a user, I want the adjustment state included in shareable URLs, so that a shared link reproduces what I saw.
+
+### Employer-cost / reverse view
+
+34. As a founder hiring across Europe, I want to rank countries by total employer cost for a given gross salary, so that I can budget hiring.
+35. As a founder, I want the wedge (employer cost vs employee net) visible per country, so that I can see how much of my spend the employee actually keeps.
+36. As a job negotiator, I want a gross-for-net solver ("what gross gives me €3,000 net/month here?"), so that I can name the right number in an offer discussion.
+37. As a contractor, I want to compare my all-in invoice amount as self-employed against an equivalent employment package, so that I can price my rate correctly.
+38. As a user, I want the view mode (employee net / employer cost / gross-for-net) to be an explicit switch with the active perspective named on screen, so that no one misreads which number is which.
+
+### More countries
+
+39. As a user considering Italy, Austria, Czechia, or Romania, I want those countries in the comparison, so that my realistic option set is covered.
+40. As a user, I want new countries to launch only with the same verification pass (official sources, fixture tests) as the original six, so that coverage growth never dilutes trust.
+41. As a user in a non-euro country (Czechia, Romania, Poland), I want local-currency input and display handled the same way Poland already is, so that non-euro countries are first-class.
+42. As a user, I want new countries to appear in every surface (comparison, sweep chart, country pages, pair view, data health), so that coverage is consistent.
+
+### Test hardening
+
+43. As the maintainer, I want the staleness mutation covered by convex-test (fresh rules untouched, old rules flipped to stale, drafts ignored), so that the freshness guarantee is enforced by CI rather than by memory.
+44. As the maintainer, I want a Playwright suite covering the core loop (enter income → ranked cards; change household → re-rank; reload a shared URL → same state; open methodology), so that UI regressions are caught before users see them.
+45. As the maintainer, I want e2e tests to run against seeded local data, so that they are deterministic and don't depend on production state.
+
+## Implementation Decisions
+
+- **Build order** is the numbered order above; each increment ships and is committed independently (small, human-style commits per established convention).
+- **Data health page** is a standalone page reachable from the site footer/header and linked from the methodology page. It consumes the existing single reactive ruleset query — no new Convex functions. Status counts, per-rule ages, and the oldest-verification callout are computed client-side from `verifiedAt` fields.
+- **Per-country pages** are routed by lowercase country code. They reuse the pure engine and the shared ruleset query; the visitor's household inputs are carried in the same URL-parameter scheme as the comparison page so navigation preserves state. The step-by-step breakdown is derived from the engine's existing result structure; if a country's mechanism needs intermediate values not currently exposed, the engine result gains an optional ordered list of labeled computation steps rather than a per-country UI fork.
+- **Special regimes** are modeled as additional rule documents, not code branches keyed off booleans: the rules table gains an optional regime identifier (absent = general regime), and each regime rule carries its own params, provenance, status, and assumptions — so regimes flow through seeding, verification, staleness flagging, and the data health page unchanged. The engine dispatches on country + regime. Regime selection is per-country UI state, included in shareable URLs. Eligibility conditions are stored as assumption strings on the regime rule.
+- **Pair view** is routed by a country-pair slug and reuses the comparison page's input state and URL scheme, plus the sweep chart component restricted to two series with a computed crossover annotation.
+- **Cost-of-living adjustment** uses Eurostat comparative price level indices stored in a new small Convex table (country, index value, reference year, provenance fields), seeded like everything else and shown on the data health page. Adjustment is a display-layer division; the engine stays price-unaware.
+- **Employer-cost view** is a view-mode switch on the comparison page. Employer cost already comes from the engine. Gross-for-net is a numeric solver (bisection over the monotonic net function) in the pure TS layer, not per-country closed forms.
+- **New countries** follow the Spec 001 pattern exactly: pure calculator per country, params-as-data with provenance, official-source verification pass with fixture tests before status flips to verified, local currency handled via the existing exchange-rate table (CZK, RON added alongside PLN).
+- **No auth, no persistence of user inputs beyond URLs, local anonymous Convex** — all unchanged from Spec 001.
+
+## Testing Decisions
+
+Good tests assert external behavior at the highest existing seam, never implementation details. The three seams agreed in Spec 001 remain the only seams; nothing new is introduced:
+
+- **Engine seam (vitest, primary)** — extended for: each special regime (sanity + at least one official fixture per regime), each new country (same sanity/property battery + official fixture as the existing six), the gross-for-net solver (round-trips: net(solve(target)) ≈ target across countries and incomes), and computation-step output (steps sum/compose to the final net). Prior art: the existing engine sanity tests and official-calculator fixture tests.
+- **Convex seam (convex-test)** — the staleness mutation: rules verified recently stay verified, rules older than the threshold flip to stale, draft rules are untouched. Seeding invariants: every rule (including regimes) carries provenance; price-index rows carry provenance.
+- **UI seam (Playwright)** — the core loop against seeded local data: income entry → ranked cards; household change → re-rank; shared-URL reload → identical state; regime toggle → badge and re-rank; pair view → headline delta present; cost-of-living toggle → re-sort with both figures shown; data health page → counts match seeded statuses. Screenshot-free, assertion-based (roles/text), deterministic.
+
+Client-side display math (currency conversion, price-level division, per-rule age) stays untested at unit level where it is trivially exercised by the Playwright assertions above.
+
+## Out of Scope
+
+- Historical tax years or year-over-year comparison (current year only).
+- Wealth, capital-gains, inheritance, property, or corporate taxes — labor income only.
+- Regional variation within countries (Spanish autonomous communities, German church tax opt-outs, Italian regional/municipal surcharges are averaged or stated as assumptions, per the Spec 001 approach).
+- Regime eligibility *checking* — the UI states conditions; it does not adjudicate whether the user qualifies.
+- Rent/housing data or any cost-of-living detail beyond the single price-level index.
+- Accounts, saved comparisons, or server-side persistence of user inputs.
+- Countries beyond the four named additions.
+- Automated (unreviewed) updates to tax parameters — human-approved re-verification remains the only write path, per Spec 001.
+
+## Further Notes
+
+- The three-layer freshness system is the product's differentiator; increments 1 and 3 are what make it visible and load-bearing respectively. Regime data especially tends to churn (IFICI is new, the 30% ruling was recently cut) — the provenance discipline matters most there.
+- The four regimes chosen are the highest-impact ones for the site's core audience (mobile professionals and IT contractors comparing exactly these countries). Others (Italy's impatriati, if Italy ships in increment 7) should be added under the same regime-as-rule model.
+- Pair-view URLs and country-page URLs are deliberately human-readable — they double as the SEO surface.
+- No external issue tracker exists for this repo; this document in-repo is the tracker entry, mirroring Spec 001.
