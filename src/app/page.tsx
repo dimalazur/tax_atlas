@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { SweepChart } from "@/components/tax/SweepChart";
 
 const fmt = (n: number, currency: string) =>
   new Intl.NumberFormat("en-IE", {
@@ -260,6 +261,49 @@ export default function Home() {
           <CountryCard key={r.country.code} rank={i + 1} r={r} />
         ))}
       </div>
+
+      {ruleset && results && results.length > 0 && (
+        <Card className="mt-8 py-4">
+          <CardContent className="px-4 sm:px-6">
+            <h2 className="mb-1 font-semibold">Net income across the salary range</h2>
+            <p className="mb-4 text-xs text-muted-foreground">
+              Household net (EUR) as the primary gross income varies, with your other
+              inputs held fixed. The dashed line marks your current income.
+            </p>
+            <SweepChart
+              countries={ruleset.countries}
+              rules={ruleset.rules as unknown as TaxRuleDoc[]}
+              employmentType={employmentType}
+              maritalStatus={maritalStatus}
+              spouseGrossEUR={
+                maritalStatus === "married"
+                  ? (Number(spouseIncomeStr) || 0) *
+                    (inputCurrency === "PLN"
+                      ? 1 /
+                        (ruleset.exchangeRates.find(
+                          (fx) => fx.base === "EUR" && fx.quote === "PLN",
+                        )?.rate ?? 4.26)
+                      : 1)
+                  : 0
+              }
+              children={Number(children)}
+              eurPln={
+                ruleset.exchangeRates.find((fx) => fx.base === "EUR" && fx.quote === "PLN")
+                  ?.rate ?? 4.26
+              }
+              currentIncomeEUR={
+                (Number(incomeStr) || 0) *
+                (inputCurrency === "PLN"
+                  ? 1 /
+                    (ruleset.exchangeRates.find(
+                      (fx) => fx.base === "EUR" && fx.quote === "PLN",
+                    )?.rate ?? 4.26)
+                  : 1)
+              }
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {results && results.length > 0 && (
         <p className="mt-8 text-xs text-muted-foreground">
