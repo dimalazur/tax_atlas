@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -61,6 +61,36 @@ export default function Home() {
   const [maritalStatus, setMaritalStatus] = useState<MaritalStatus>("single");
   const [spouseIncomeStr, setSpouseIncomeStr] = useState("0");
   const [children, setChildren] = useState("0");
+  const [urlReady, setUrlReady] = useState(false);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const num = (v: string | null) => (v && /^\d+$/.test(v) ? v : null);
+    const income = num(q.get("income"));
+    if (income) setIncomeStr(income);
+    if (q.get("currency") === "PLN") setInputCurrency("PLN");
+    if (q.get("type") === "self_employed") setEmploymentType("self_employed");
+    if (q.get("marital") === "married") setMaritalStatus("married");
+    const spouse = num(q.get("spouse"));
+    if (spouse) setSpouseIncomeStr(spouse);
+    const kids = num(q.get("children"));
+    if (kids && Number(kids) <= 5) setChildren(kids);
+    setUrlReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    const q = new URLSearchParams();
+    q.set("income", incomeStr || "0");
+    if (inputCurrency !== "EUR") q.set("currency", inputCurrency);
+    if (employmentType !== "employee") q.set("type", employmentType);
+    if (maritalStatus !== "single") {
+      q.set("marital", maritalStatus);
+      q.set("spouse", spouseIncomeStr || "0");
+    }
+    if (children !== "0") q.set("children", children);
+    window.history.replaceState(null, "", `?${q.toString()}`);
+  }, [urlReady, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children]);
 
   const results: RankedResult[] | null = useMemo(() => {
     if (!ruleset) return null;
