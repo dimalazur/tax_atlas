@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { calculate, marginalRate } from "@/lib/tax/engine";
 import type {
   CountryResult,
-  EmploymentType,
   HouseholdInput,
-  MaritalStatus,
   TaxRuleDoc,
 } from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
@@ -19,18 +17,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { SweepChart } from "@/components/tax/SweepChart";
+import { HouseholdForm, useHouseholdState } from "@/components/tax/household";
 
 const fmt = (n: number, currency: string) =>
   new Intl.NumberFormat("en-IE", {
@@ -56,42 +45,16 @@ interface RankedResult {
 export default function Home() {
   const ruleset = useQuery(api.calculator.getRuleset);
 
-  const [incomeStr, setIncomeStr] = useState("60000");
-  const [inputCurrency, setInputCurrency] = useState("EUR");
-  const [employmentType, setEmploymentType] = useState<EmploymentType>("employee");
-  const [maritalStatus, setMaritalStatus] = useState<MaritalStatus>("single");
-  const [spouseIncomeStr, setSpouseIncomeStr] = useState("0");
-  const [children, setChildren] = useState("0");
-  const [urlReady, setUrlReady] = useState(false);
-
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const num = (v: string | null) => (v && /^\d+$/.test(v) ? v : null);
-    const income = num(q.get("income"));
-    if (income) setIncomeStr(income);
-    if (q.get("currency") === "PLN") setInputCurrency("PLN");
-    if (q.get("type") === "self_employed") setEmploymentType("self_employed");
-    if (q.get("marital") === "married") setMaritalStatus("married");
-    const spouse = num(q.get("spouse"));
-    if (spouse) setSpouseIncomeStr(spouse);
-    const kids = num(q.get("children"));
-    if (kids && Number(kids) <= 5) setChildren(kids);
-    setUrlReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!urlReady) return;
-    const q = new URLSearchParams();
-    q.set("income", incomeStr || "0");
-    if (inputCurrency !== "EUR") q.set("currency", inputCurrency);
-    if (employmentType !== "employee") q.set("type", employmentType);
-    if (maritalStatus !== "single") {
-      q.set("marital", maritalStatus);
-      q.set("spouse", spouseIncomeStr || "0");
-    }
-    if (children !== "0") q.set("children", children);
-    window.history.replaceState(null, "", `?${q.toString()}`);
-  }, [urlReady, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children]);
+  const household = useHouseholdState();
+  const {
+    incomeStr,
+    inputCurrency,
+    employmentType,
+    maritalStatus,
+    spouseIncomeStr,
+    children,
+    search,
+  } = household;
 
   const results: RankedResult[] | null = useMemo(() => {
     if (!ruleset) return null;
@@ -165,92 +128,7 @@ export default function Home() {
         </p>
       </header>
 
-      <Card className="mb-8">
-        <CardContent className="grid gap-6 pt-2 sm:grid-cols-2">
-          <div className="grid gap-2">
-            <Label htmlFor="income">Gross annual income</Label>
-            <div className="flex gap-2">
-              <Input
-                id="income"
-                inputMode="numeric"
-                value={incomeStr}
-                onChange={(e) => setIncomeStr(e.target.value.replace(/[^0-9]/g, ""))}
-              />
-              <Select value={inputCurrency} onValueChange={setInputCurrency}>
-                <SelectTrigger className="w-24">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="EUR">EUR</SelectItem>
-                  <SelectItem value="PLN">PLN</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid gap-2">
-            <Label>Employment type</Label>
-            <RadioGroup
-              value={employmentType}
-              onValueChange={(v) => setEmploymentType(v as EmploymentType)}
-              className="flex gap-4 pt-1"
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="employee" id="emp" />
-                <Label htmlFor="emp" className="font-normal">Employee</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="self_employed" id="se" />
-                <Label htmlFor="se" className="font-normal">Self-employed</Label>
-              </div>
-            </RadioGroup>
-          </div>
-
-          <div className="grid gap-2">
-            <Label>Marital status</Label>
-            <RadioGroup
-              value={maritalStatus}
-              onValueChange={(v) => setMaritalStatus(v as MaritalStatus)}
-              className="flex gap-4 pt-1"
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="single" id="single" />
-                <Label htmlFor="single" className="font-normal">Single</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="married" id="married" />
-                <Label htmlFor="married" className="font-normal">Married</Label>
-              </div>
-            </RadioGroup>
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="children">Children</Label>
-            <Select value={children} onValueChange={setChildren}>
-              <SelectTrigger id="children">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {["0", "1", "2", "3", "4", "5"].map((n) => (
-                  <SelectItem key={n} value={n}>{n}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {maritalStatus === "married" && (
-            <div className="grid gap-2 sm:col-span-2">
-              <Label htmlFor="spouse">Spouse gross annual income ({inputCurrency})</Label>
-              <Input
-                id="spouse"
-                inputMode="numeric"
-                value={spouseIncomeStr}
-                onChange={(e) => setSpouseIncomeStr(e.target.value.replace(/[^0-9]/g, ""))}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <HouseholdForm state={household} />
 
       {results === null && (
         <p className="text-sm text-muted-foreground">Loading tax rules…</p>
@@ -263,7 +141,7 @@ export default function Home() {
 
       <div className="flex flex-col gap-3">
         {results?.map((r, i) => (
-          <CountryCard key={r.country.code} rank={i + 1} r={r} />
+          <CountryCard key={r.country.code} rank={i + 1} r={r} search={search} />
         ))}
       </div>
 
@@ -321,7 +199,7 @@ export default function Home() {
   );
 }
 
-function CountryCard({ rank, r }: { rank: number; r: RankedResult }) {
+function CountryCard({ rank, r, search }: { rank: number; r: RankedResult; search: string }) {
   const [open, setOpen] = useState(false);
   const netShare = r.grossEUR > 0 ? Math.max(0, Math.min(1, r.netEUR / r.grossEUR)) : 0;
   const isLocalCurrency = r.country.currency !== "EUR";
@@ -414,6 +292,15 @@ function CountryCard({ rank, r }: { rank: number; r: RankedResult }) {
               >
                 {r.rule.sourceName}
               </a>
+            </p>
+
+            <p className="mt-3 text-sm">
+              <Link
+                href={`/country/${r.country.code.toLowerCase()}${search}`}
+                className="font-medium underline underline-offset-4"
+              >
+                Full {r.country.name} breakdown →
+              </Link>
             </p>
           </CollapsibleContent>
         </Collapsible>
