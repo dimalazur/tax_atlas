@@ -24,6 +24,11 @@ export default function MethodologyPage() {
           date it was last verified. Rules whose verification is older than six
           months are automatically flagged for re-verification. Calculations are
           simplified models — the assumptions for each country are listed below.
+          See the{" "}
+          <Link href="/data-health" className="underline underline-offset-4">
+            data health page
+          </Link>{" "}
+          for the current verification status of every rule.
         </p>
       </header>
 

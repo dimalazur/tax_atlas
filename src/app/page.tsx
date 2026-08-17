@@ -150,9 +150,14 @@ export default function Home() {
       <header className="mb-8">
         <div className="flex items-baseline justify-between gap-4">
           <h1 className="text-3xl font-bold tracking-tight">TaxAtlas</h1>
-          <Link href="/methodology" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
-            Methodology &amp; sources
-          </Link>
+          <nav className="flex gap-4">
+            <Link href="/methodology" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              Methodology &amp; sources
+            </Link>
+            <Link href="/data-health" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              Data health
+            </Link>
+          </nav>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
           Compare net take-home pay across European countries — with sources and
