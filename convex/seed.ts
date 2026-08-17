@@ -1,0 +1,379 @@
+import { internalMutation } from "./_generated/server";
+
+const VERIFIED_AT = "2026-08-17";
+
+const countries = [
+  { code: "DE", name: "Germany", currency: "EUR", flag: "🇩🇪", active: true },
+  { code: "FR", name: "France", currency: "EUR", flag: "🇫🇷", active: true },
+  { code: "ES", name: "Spain", currency: "EUR", flag: "🇪🇸", active: true },
+  { code: "PT", name: "Portugal", currency: "EUR", flag: "🇵🇹", active: true },
+  { code: "NL", name: "Netherlands", currency: "EUR", flag: "🇳🇱", active: true },
+  { code: "PL", name: "Poland", currency: "PLN", flag: "🇵🇱", active: true },
+];
+
+const deParams = {
+  zones: [
+    { type: "zero", upTo: 12096 },
+    { type: "quad", upTo: 17443, a: 932.3, b: 1400, c: 0, x0: 12096 },
+    { type: "quad", upTo: 68480, a: 176.64, b: 2397, c: 1015.13, x0: 17443 },
+    { type: "lin", upTo: 277825, rate: 0.42, minus: 10911.92 },
+    { type: "lin", upTo: null, rate: 0.45, minus: 19246.67 },
+  ],
+  employeeAllowance: 1230,
+  childAllowancePerChild: 9600,
+  social: {
+    pensionRate: 0.093,
+    pensionCeiling: 96600,
+    unemploymentRate: 0.013,
+    healthRate: 0.0855,
+    healthCeiling: 66150,
+    careRate: 0.018,
+  },
+  employerSocialRate: 0.2095,
+  selfEmployed: { healthCareRate: 0.1805, healthCeiling: 66150 },
+};
+
+const frBase = {
+  brackets: [
+    { upTo: 11497, rate: 0 },
+    { upTo: 29315, rate: 0.11 },
+    { upTo: 83823, rate: 0.3 },
+    { upTo: 180294, rate: 0.41 },
+    { upTo: null, rate: 0.45 },
+  ],
+  employee: {
+    contributionLines: [
+      { name: "Retirement & complementary pension", rate: 0.1131 },
+      { name: "CSG / CRDS", rate: 0.0953 },
+    ],
+    deductibleRate: 0.1799,
+    abatementRate: 0.1,
+    abatementCap: 14426,
+  },
+  employerRate: 0.42,
+  micro: { socialRate: 0.246, abatementRate: 0.34, abatementMin: 305 },
+  halfPartCapPerChild: null,
+};
+
+const esParams = {
+  brackets: [
+    { upTo: 12450, rate: 0.19 },
+    { upTo: 20200, rate: 0.24 },
+    { upTo: 35200, rate: 0.3 },
+    { upTo: 60000, rate: 0.37 },
+    { upTo: 300000, rate: 0.45 },
+    { upTo: null, rate: 0.47 },
+  ],
+  personalMinimum: 5550,
+  childMinimums: [2400, 2700, 4000, 4500],
+  otherExpensesDeduction: 2000,
+  jointReduction: 3400,
+  employee: { rate: 0.0647, ceilingAnnual: 58914 },
+  employerRate: 0.313,
+  employerCeilingAnnual: 58914,
+  autonomo: {
+    monthlyQuotaTiers: [
+      { upToMonthlyNet: 670, quota: 200 },
+      { upToMonthlyNet: 900, quota: 220 },
+      { upToMonthlyNet: 1166.7, quota: 260 },
+      { upToMonthlyNet: 1300, quota: 291 },
+      { upToMonthlyNet: 1700, quota: 294 },
+      { upToMonthlyNet: 1850, quota: 310 },
+      { upToMonthlyNet: 2030, quota: 315 },
+      { upToMonthlyNet: 2330, quota: 320 },
+      { upToMonthlyNet: 2760, quota: 330 },
+      { upToMonthlyNet: 3190, quota: 350 },
+      { upToMonthlyNet: 3620, quota: 370 },
+      { upToMonthlyNet: 4050, quota: 390 },
+      { upToMonthlyNet: 6000, quota: 420 },
+      { upToMonthlyNet: null, quota: 590 },
+    ],
+    expenseRate: 0.07,
+  },
+};
+
+const ptParams = {
+  brackets: [
+    { upTo: 8059, rate: 0.13 },
+    { upTo: 12160, rate: 0.165 },
+    { upTo: 17233, rate: 0.22 },
+    { upTo: 22306, rate: 0.25 },
+    { upTo: 28400, rate: 0.32 },
+    { upTo: 41629, rate: 0.355 },
+    { upTo: 44987, rate: 0.435 },
+    { upTo: 83696, rate: 0.45 },
+    { upTo: null, rate: 0.48 },
+  ],
+  specificDeduction: 4349,
+  childCredit: 600,
+  employeeSocialRate: 0.11,
+  employerRate: 0.2375,
+  selfEmployed: { taxableCoefficient: 0.75, socialEffectiveRate: 0.1498 },
+};
+
+const nlParams = {
+  brackets: [
+    { upTo: 38441, rate: 0.3582 },
+    { upTo: 76817, rate: 0.3748 },
+    { upTo: null, rate: 0.495 },
+  ],
+  generalCredit: { max: 3362, phaseOutFrom: 28406, phaseOutRate: 0.06337 },
+  labourCredit: {
+    pieces: [
+      { upTo: 12169, rate: 0.08053 },
+      { upTo: 26288, rate: 0.3003 },
+      { upTo: 43071, rate: 0.02258 },
+      { upTo: 129078, rate: -0.0651 },
+      { upTo: null, rate: 0 },
+    ],
+  },
+  employerRate: 0.18,
+  employerRateCeiling: 75864,
+  selfEmployed: {
+    entrepreneurDeduction: 2470,
+    profitExemptionRate: 0.127,
+    zvwRate: 0.0526,
+    zvwCeiling: 75864,
+  },
+};
+
+const plParams = {
+  employee: {
+    zusRate: 0.1371,
+    zusPensionDisabilityCeiling: 260190,
+    zusPensionDisabilityRate: 0.1126,
+    healthRate: 0.09,
+    workCostsAnnual: 3000,
+    brackets: [
+      { upTo: 120000, rate: 0.12 },
+      { upTo: null, rate: 0.32 },
+    ],
+    taxReducing: 3600,
+    childCredits: [1112.04, 1112.04, 2000.04, 2700],
+  },
+  employerRate: 0.2048,
+  linear: {
+    rate: 0.19,
+    zusAnnual: 21287.52,
+    healthRate: 0.049,
+    healthDeductibleLimit: 12900,
+  },
+};
+
+type RuleSeed = {
+  countryCode: string;
+  taxYear: number;
+  employmentType: "employee" | "self_employed";
+  regimeName: string;
+  params: unknown;
+  sourceName: string;
+  sourceUrl: string;
+  assumptions: string[];
+};
+
+const commonAssumptions = [
+  "Household resident for the full tax year; all income is employment/business income.",
+];
+
+const rules: RuleSeed[] = [
+  {
+    countryCode: "DE",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Standard (Steuerklasse I/IV)",
+    params: deParams,
+    sourceName: "Bundesministerium der Finanzen",
+    sourceUrl: "https://www.bmf-steuerrechner.de/",
+    assumptions: [
+      ...commonAssumptions,
+      "No church tax; solidarity surcharge not modeled (abolished for most incomes).",
+      "Social contributions treated as fully deductible (approximation of Vorsorgeaufwendungen).",
+      "Child allowance applied instead of Kindergeld comparison (Günstigerprüfung not modeled).",
+    ],
+  },
+  {
+    countryCode: "DE",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Freiberufler (liberal profession)",
+    params: deParams,
+    sourceName: "Bundesministerium der Finanzen",
+    sourceUrl: "https://www.bmf-steuerrechner.de/",
+    assumptions: [
+      ...commonAssumptions,
+      "No mandatory pension/unemployment insurance; voluntary statutory health + care modeled.",
+      "No trade tax (Gewerbesteuer) — assumes liberal profession, not trade business.",
+    ],
+  },
+  {
+    countryCode: "FR",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Standard (barème progressif)",
+    params: frBase,
+    sourceName: "Direction générale des Finances publiques",
+    sourceUrl: "https://www.impots.gouv.fr/simulateurs",
+    assumptions: [
+      ...commonAssumptions,
+      "Employee contributions approximated at aggregate non-cadre rates.",
+      "Quotient familial cap (plafonnement) not modeled.",
+      "Employer cost approximated at flat 42% (varies with salary level and reductions).",
+    ],
+  },
+  {
+    countryCode: "FR",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Micro-entrepreneur (BNC)",
+    params: frBase,
+    sourceName: "URSSAF",
+    sourceUrl: "https://www.autoentrepreneur.urssaf.fr/",
+    assumptions: [
+      ...commonAssumptions,
+      "Micro-BNC regime: 34% flat expense abatement, turnover cap not enforced in calculator.",
+      "Versement libératoire not modeled.",
+    ],
+  },
+  {
+    countryCode: "ES",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Standard (state + average regional scale)",
+    params: esParams,
+    sourceName: "Agencia Tributaria",
+    sourceUrl: "https://sede.agenciatributaria.gob.es/",
+    assumptions: [
+      ...commonAssumptions,
+      "State scale doubled as proxy for state+regional; actual regional scales vary.",
+      "Reduction for low salaries (rendimientos del trabajo) not modeled.",
+    ],
+  },
+  {
+    countryCode: "ES",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Autónomo (estimación directa simplificada)",
+    params: esParams,
+    sourceName: "Seguridad Social / Agencia Tributaria",
+    sourceUrl: "https://portal.seg-social.gob.es/",
+    assumptions: [
+      ...commonAssumptions,
+      "Income-based quota table approximated; 7% generic expense deduction.",
+    ],
+  },
+  {
+    countryCode: "PT",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Standard (IRS geral)",
+    params: ptParams,
+    sourceName: "Autoridade Tributária e Aduaneira",
+    sourceUrl: "https://www.portaldasfinancas.gov.pt/",
+    assumptions: [
+      ...commonAssumptions,
+      "Continental scale; bracket math computed progressively (parcela a abater equivalent).",
+      "General family expense deductions beyond child credit not modeled.",
+    ],
+  },
+  {
+    countryCode: "PT",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Trabalhador independente (regime simplificado)",
+    params: ptParams,
+    sourceName: "Autoridade Tributária / Segurança Social",
+    sourceUrl: "https://www.seg-social.pt/trabalhadores-independentes",
+    assumptions: [
+      ...commonAssumptions,
+      "75% coefficient (services); social security at 21.4% on 70% of income.",
+      "First-year social security exemption not modeled.",
+    ],
+  },
+  {
+    countryCode: "NL",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Standard (Box 1)",
+    params: nlParams,
+    sourceName: "Belastingdienst",
+    sourceUrl: "https://www.belastingdienst.nl/",
+    assumptions: [
+      ...commonAssumptions,
+      "Taxed individually (no joint filing in NL); credits per earner.",
+      "Child benefits (kinderbijslag/kindgebonden budget) are allowances, not tax — not modeled.",
+      "Employer cost approximated at 18% up to premium ceiling.",
+    ],
+  },
+  {
+    countryCode: "NL",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Zelfstandige (with zelfstandigenaftrek)",
+    params: nlParams,
+    sourceName: "Belastingdienst",
+    sourceUrl: "https://www.belastingdienst.nl/",
+    assumptions: [
+      ...commonAssumptions,
+      "Entrepreneur deduction €2,470 + 12.7% profit exemption; hours criterion assumed met.",
+    ],
+  },
+  {
+    countryCode: "PL",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Umowa o pracę (skala podatkowa)",
+    params: plParams,
+    sourceName: "Ministerstwo Finansów / ZUS",
+    sourceUrl: "https://www.podatki.gov.pl/",
+    assumptions: [
+      ...commonAssumptions,
+      "Standard work costs (250 PLN/month); PIT-0 reliefs (young, large family) not modeled.",
+      "Child credit income cap for one child not enforced.",
+    ],
+  },
+  {
+    countryCode: "PL",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Działalność gospodarcza (podatek liniowy 19%)",
+    params: plParams,
+    sourceName: "Ministerstwo Finansów / ZUS",
+    sourceUrl: "https://www.podatki.gov.pl/",
+    assumptions: [
+      ...commonAssumptions,
+      "Full ZUS (duży ZUS) with sickness contribution; start-up reliefs not modeled.",
+      "Health contribution deductible up to annual limit.",
+    ],
+  },
+];
+
+export const run = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    for (const table of ["countries", "taxRules", "exchangeRates"] as const) {
+      const existing = await ctx.db.query(table).collect();
+      for (const doc of existing) await ctx.db.delete(doc._id);
+    }
+
+    for (const c of countries) await ctx.db.insert("countries", c);
+
+    for (const r of rules) {
+      await ctx.db.insert("taxRules", {
+        ...r,
+        verifiedAt: VERIFIED_AT,
+        status: "draft",
+      });
+    }
+
+    await ctx.db.insert("exchangeRates", {
+      base: "EUR",
+      quote: "PLN",
+      rate: 4.26,
+      sourceName: "European Central Bank reference rate",
+      sourceUrl: "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-pln.en.html",
+      verifiedAt: VERIFIED_AT,
+    });
+
+    return { countries: countries.length, rules: rules.length };
+  },
+});
