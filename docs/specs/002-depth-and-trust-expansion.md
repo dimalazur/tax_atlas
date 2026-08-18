@@ -30,6 +30,7 @@ Eight increments, in recommended build order, each shippable independently:
 7. **More countries** — Italy, Austria, Czechia, Romania, following the established engine + verification pattern.
 8. **Test hardening** — the two agreed-but-unbuilt seams from Spec 001: convex-test coverage for the freshness mutation and a Playwright e2e suite for the core UI flows.
 9. **Historical tax years** — prior-year rule sets (starting with 2024) selectable across the app, with a year-over-year net delta wherever two consecutive years exist. *(Added 2026-08-18, reversing the original out-of-scope decision.)*
+10. **Regional variation** — where a country's tax genuinely varies by region or by an opt-in local levy (Spanish autonomous-community IRPF scales, German church tax), the visitor can pick that region instead of living with a national average, with the default choice reproducing today's verified national numbers exactly. *(Added 2026-08-18, reversing the original out-of-scope decision.)*
 
 ## User Stories
 
@@ -110,6 +111,15 @@ Eight increments, in recommended build order, each shippable independently:
 49. As a user, I want a year-over-year net delta (absolute and percent) wherever both years exist for my inputs, so that I can see whether a country got better or worse for me.
 50. As a skeptical user, I want prior-year rules to carry the same provenance and verification status as current ones — and to be visibly badged until verified, so that history never dilutes the trust standard.
 
+### Regional variation
+
+51. As a user moving to a specific Spanish city, I want to pick the autonomous community, so that my IRPF reflects the regional scale that will actually apply to me rather than a national average.
+52. As a user comparing Madrid against Barcelona, I want the regional choice to change the ranking and every derived number (breakdown, rate curve, sweep), so that the whole page stays consistent with what I picked.
+53. As a German taxpayer, I want to say whether I pay church tax and at which rate (8% in Bavaria and Baden-Württemberg, 9% elsewhere), so that my net reflects a levy worth several hundred euros a year.
+54. As a user who has not chosen a region, I want the default to be the national/average treatment that the country's verified numbers already use, so that regional support never silently changes the headline comparison.
+55. As a user, I want my regional choices carried in the shareable URL alongside the rest of my household inputs, so that a shared link reproduces exactly the comparison I was looking at.
+56. As a skeptical user, I want a region whose parameters have not been individually verified to say so on the result, and I want the regions a country's model does *not* cover (the Basque and Navarrese foral systems) stated as an assumption, so that regional depth never overstates its own accuracy.
+
 ## Implementation Decisions
 
 - **Build order** is the numbered order above; each increment ships and is committed independently (small, human-style commits per established convention).
@@ -121,13 +131,14 @@ Eight increments, in recommended build order, each shippable independently:
 - **Employer-cost view** is a view-mode switch on the comparison page. Employer cost already comes from the engine. Gross-for-net is a numeric solver (bisection over the monotonic net function) in the pure TS layer, not per-country closed forms.
 - **New countries** follow the Spec 001 pattern exactly: pure calculator per country, params-as-data with provenance, official-source verification pass with fixture tests before status flips to verified, local currency handled via the existing exchange-rate table (CZK, RON added alongside PLN).
 - **Historical tax years** reuse the existing schema: `taxYear` is already on every rule document, so history is additional rule documents, not a schema change. Rule selection everywhere goes through one year-aware helper (requested year, falling back to the latest available); the selected year joins the shared URL-parameter scheme. Prior-year rules are seeded as `draft` until they pass the same official-source verification as current rules, so the existing status badges and the data health page surface them honestly. The year-over-year delta is display-layer subtraction of two engine results; the engine stays year-unaware.
+- **Regional variation** stays params-as-data: a rule's params may carry a list of region options, each with a code, a display name, an optional "default" marker, an optional note stating its verification standing, and whatever country-specific parameters the region changes (an autonomic bracket scale for Spain, a church-tax rate for Germany). The engine exposes one generic helper to enumerate a rule's regions and one to resolve a requested code (unknown or absent code falls back to the region marked default), so the UI never needs to know a country's param shape. Spain's scale splits into the real state scale plus a per-region autonomic scale combined by a shared bracket-merging helper, with the default region carrying the legally-defined supplementary scale — so the default combination reproduces the current verified aggregate exactly and existing fixtures keep passing. Germany's regions are the church-tax choice (none / 8% / 9%), applied to the computed income tax and shown as its own deduction step. Countries with no regional variation expose no regions and gain no UI. Region choices are per-country UI state carried in the shared URL scheme as one compact parameter; non-default regions surface their note in the result's assumptions.
 - **No auth, no persistence of user inputs beyond URLs, local anonymous Convex** — all unchanged from Spec 001.
 
 ## Testing Decisions
 
 Good tests assert external behavior at the highest existing seam, never implementation details. The three seams agreed in Spec 001 remain the only seams; nothing new is introduced:
 
-- **Engine seam (vitest, primary)** — extended for: each special regime (sanity + at least one official fixture per regime), each new country (same sanity/property battery + official fixture as the existing six), the gross-for-net solver (round-trips: net(solve(target)) ≈ target across countries and incomes), computation-step output (steps sum/compose to the final net), and year-aware rule selection (exact year honored, missing year falls back to latest; every historical rule passes the same step invariants as current rules). Prior art: the existing engine sanity tests and official-calculator fixture tests.
+- **Engine seam (vitest, primary)** — extended for: each special regime (sanity + at least one official fixture per regime), each new country (same sanity/property battery + official fixture as the existing six), the gross-for-net solver (round-trips: net(solve(target)) ≈ target across countries and incomes), computation-step output (steps sum/compose to the final net), year-aware rule selection (exact year honored, missing year falls back to latest; every historical rule passes the same step invariants as current rules), and regional variation (bracket merging is equivalent to taxing on each scale separately; the default region reproduces the region-unaware result; a named region moves net in the documented direction; region notes reach the result). Prior art: the existing engine sanity tests and official-calculator fixture tests.
 - **Convex seam (convex-test)** — the staleness mutation: rules verified recently stay verified, rules older than the threshold flip to stale, draft rules are untouched. Seeding invariants: every rule (including regimes) carries provenance; price-index rows carry provenance.
 - **UI seam (Playwright)** — the core loop against seeded local data: income entry → ranked cards; household change → re-rank; shared-URL reload → identical state; regime toggle → badge and re-rank; pair view → headline delta present; cost-of-living toggle → re-sort with both figures shown; data health page → counts match seeded statuses. Screenshot-free, assertion-based (roles/text), deterministic.
 
@@ -137,7 +148,8 @@ Client-side display math (currency conversion, price-level division, per-rule ag
 
 - Tax years before 2024 (history starts one year back; deeper history only with a verification pass per year).
 - Wealth, capital-gains, inheritance, property, or corporate taxes — labor income only.
-- Regional variation within countries (Spanish autonomous communities, German church tax opt-outs, Italian regional/municipal surcharges are averaged or stated as assumptions, per the Spec 001 approach).
+- Regional systems that are not a scale or a rate on top of the national model: the Basque and Navarrese foral regimes, and Italian regional/municipal surcharges until Italy itself ships in increment 7. Regional depth stops at communities/levies expressible as region parameters on an existing rule; anything needing its own calculator waits for its own increment.
+- Regional variation in anything other than the income-tax scale and church tax — regionally raised personal minimums, regional deductions and credits, and region-specific social-security treatment stay national and are stated as assumptions.
 - Regime eligibility *checking* — the UI states conditions; it does not adjudicate whether the user qualifies.
 - Rent/housing data or any cost-of-living detail beyond the single price-level index.
 - Accounts, saved comparisons, or server-side persistence of user inputs.
