@@ -421,6 +421,52 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 }
 
 // ---------------------------------------------------------------------------
+// Spain — Beckham law: flat scale on employment income, taxed per person
+// ---------------------------------------------------------------------------
+
+export interface ESBeckhamParams {
+  brackets: Bracket[];
+  employee: { rate: number; ceilingAnnual: number };
+  employerRate: number;
+  employerCeilingAnnual: number;
+}
+
+function calcESBeckham(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as ESBeckhamParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const ssOf = (gross: number) => Math.min(gross, p.employee.ceilingAnnual) * p.employee.rate;
+  const ss = ssOf(input.grossAnnual) + (married ? ssOf(input.spouseGrossAnnual) : 0);
+  const contributions = [{ name: "Social security (employee)", amount: ss }];
+
+  const taxOf = (gross: number) => progressiveTax(p.brackets, Math.max(0, gross));
+  const incomeTax = taxOf(input.grossAnnual) + (married ? taxOf(input.spouseGrossAnnual) : 0);
+
+  const net = grossTotal - incomeTax - ss;
+  const employerCost =
+    grossTotal +
+    (Math.min(input.grossAnnual, p.employerCeilingAnnual) +
+      (married ? Math.min(input.spouseGrossAnnual, p.employerCeilingAnnual) : 0)) *
+      p.employerRate;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employerCost,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social contributions", amount: ss, kind: "deduction" as const },
+      { label: "Employment income taxed at the flat scale", amount: grossTotal },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Portugal — progressive scale, quociente conjugal, per-child credit
 // ---------------------------------------------------------------------------
 
@@ -489,6 +535,42 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     employerCostAnnual: employerCost,
     notes,
     steps,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Portugal — IFICI: flat rate on eligible employment income
+// ---------------------------------------------------------------------------
+
+export interface PTIficiParams {
+  flatRate: number;
+  employeeSocialRate: number;
+  employerRate: number;
+}
+
+function calcPTIfici(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as PTIficiParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const ss = grossTotal * p.employeeSocialRate;
+  const contributions = [{ name: "Social security (employee)", amount: ss }];
+  const incomeTax = grossTotal * p.flatRate;
+  const net = grossTotal - incomeTax - ss;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: grossTotal * (1 + p.employerRate),
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social contributions", amount: ss, kind: "deduction" as const },
+      { label: "Eligible income taxed at the flat rate", amount: grossTotal },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
   };
 }
 
@@ -629,6 +711,56 @@ function calcNL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 }
 
 // ---------------------------------------------------------------------------
+// Netherlands — 30% ruling: part of the same gross salary paid tax-free
+// ---------------------------------------------------------------------------
+
+export interface NLRuling30Params extends NLParams {
+  ruling: { exemptRate: number; salaryCap: number; minimumTaxableSalary: number };
+}
+
+function calcNLRuling30(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as NLRuling30Params;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const exemptOf = (gross: number) =>
+    Math.min(Math.max(0, gross), p.ruling.salaryCap) * p.ruling.exemptRate;
+  const exempt =
+    exemptOf(input.grossAnnual) + (married ? exemptOf(input.spouseGrossAnnual) : 0);
+
+  const primary = calcNLPerson(p, input.grossAnnual - exemptOf(input.grossAnnual), "employee");
+  const spouse = married
+    ? calcNLPerson(p, input.spouseGrossAnnual - exemptOf(input.spouseGrossAnnual), "employee")
+    : { tax: 0, grossTax: 0, credits: 0, taxableIncome: 0 };
+
+  const incomeTax = primary.tax + spouse.tax;
+  const net = grossTotal - incomeTax;
+  const employerExtraOf = (gross: number) =>
+    Math.min(Math.max(0, gross), p.employerRateCeiling) * p.employerRate;
+  const employerCost =
+    grossTotal +
+    employerExtraOf(input.grossAnnual) +
+    (married ? employerExtraOf(input.spouseGrossAnnual) : 0);
+
+  return {
+    incomeTax,
+    contributions: [],
+    netAnnual: net,
+    employerCostAnnual: employerCost,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Tax-free allowance (30% ruling)", amount: -exempt },
+      { label: "Taxable income", amount: primary.taxableIncome + spouse.taxableIncome },
+      { label: "Tax before credits", amount: primary.grossTax + spouse.grossTax },
+      { label: "General & labour tax credits", amount: -(primary.credits + spouse.credits) },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Poland — employee (skala podatkowa) and self-employed (linear 19%)
 // ---------------------------------------------------------------------------
 
@@ -752,6 +884,62 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 }
 
 // ---------------------------------------------------------------------------
+// Poland — ryczałt: flat rate on revenue, contributions by revenue tier
+// ---------------------------------------------------------------------------
+
+export interface PLRyczaltParams {
+  rate: number;
+  zusAnnual: number;
+  healthDeductibleShare: number;
+  healthTiers: { upToRevenue: number | null; monthly: number }[];
+}
+
+function calcPLRyczalt(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as PLRyczaltParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const perPerson = (revenue: number) => {
+    if (revenue <= 0) return { zus: 0, health: 0, tax: 0 };
+    const tier =
+      p.healthTiers.find((t) => t.upToRevenue === null || revenue <= t.upToRevenue) ??
+      p.healthTiers[p.healthTiers.length - 1];
+    const health = tier.monthly * 12;
+    const base = Math.max(0, revenue - p.zusAnnual - health * p.healthDeductibleShare);
+    return { zus: p.zusAnnual, health, tax: base * p.rate };
+  };
+
+  const a = perPerson(input.grossAnnual);
+  const b = married ? perPerson(input.spouseGrossAnnual) : { zus: 0, health: 0, tax: 0 };
+
+  const contributions: ContributionLine[] = [
+    { name: "ZUS social contributions (flat)", amount: a.zus + b.zus },
+    { name: "Health contribution (revenue tier)", amount: a.health + b.health },
+  ];
+  const incomeTax = a.tax + b.tax;
+  const net = grossTotal - incomeTax - sum(contributions);
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: null,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Revenue", amount: grossTotal },
+      { label: "ZUS social contributions (flat)", amount: a.zus + b.zus, kind: "deduction" as const },
+      {
+        label: "Health contribution (revenue tier)",
+        amount: a.health + b.health,
+        kind: "deduction" as const,
+      },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
 
@@ -762,6 +950,10 @@ const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => C
   PT: calcPT,
   NL: calcNL,
   PL: calcPL,
+  "ES:beckham": calcESBeckham,
+  "PT:ifici": calcPTIfici,
+  "NL:ruling30": calcNLRuling30,
+  "PL:ryczalt": calcPLRyczalt,
 };
 
 /** picks the rule for the requested tax year, falling back to the latest available */
@@ -770,9 +962,13 @@ export function selectRule(
   countryCode: string,
   employmentType: string,
   taxYear?: number,
+  regime?: string,
 ): TaxRuleDoc | undefined {
   const candidates = rules.filter(
-    (r) => r.countryCode === countryCode && r.employmentType === employmentType,
+    (r) =>
+      r.countryCode === countryCode &&
+      r.employmentType === employmentType &&
+      (r.regime ?? "") === (regime ?? ""),
   );
   if (candidates.length === 0) return undefined;
   return (
@@ -785,9 +981,34 @@ export function availableTaxYears(rules: TaxRuleDoc[]): number[] {
   return [...new Set(rules.map((r) => r.taxYear))].sort((a, b) => b - a);
 }
 
+/** the special regimes a country offers, one rule per regime for the requested year */
+export function availableRegimes(
+  rules: TaxRuleDoc[],
+  countryCode: string,
+  employmentType: string,
+  taxYear?: number,
+): TaxRuleDoc[] {
+  const ids = [
+    ...new Set(
+      rules
+        .filter(
+          (r) =>
+            r.countryCode === countryCode && r.employmentType === employmentType && r.regime,
+        )
+        .map((r) => r.regime as string),
+    ),
+  ];
+  return ids
+    .map((id) => selectRule(rules, countryCode, employmentType, taxYear, id))
+    .filter((r): r is TaxRuleDoc => r !== undefined);
+}
+
 export function calculate(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const fn = calculators[rule.countryCode];
-  if (!fn) throw new Error(`No calculator for country ${rule.countryCode}`);
+  const fn = calculators[rule.regime ? `${rule.countryCode}:${rule.regime}` : rule.countryCode];
+  if (!fn)
+    throw new Error(
+      `No calculator for ${rule.countryCode}${rule.regime ? ` regime ${rule.regime}` : ""}`,
+    );
   return fn(rule, input);
 }
 

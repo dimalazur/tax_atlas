@@ -20,6 +20,8 @@ export default defineSchema({
     countryCode: v.string(),
     taxYear: v.number(),
     employmentType: v.union(v.literal("employee"), v.literal("self_employed")),
+    // special-regime identifier; absent = the country's general regime
+    regime: v.optional(v.string()),
     regimeName: v.string(),
     // country-specific parameter object consumed by the calculation engine
     params: v.any(),

@@ -366,10 +366,68 @@ export const plParams2024 = {
   },
 };
 
+export const esBeckhamParams = {
+  brackets: [
+    { upTo: 600000, rate: 0.24 },
+    { upTo: null, rate: 0.47 },
+  ],
+  employee: esParams.employee,
+  employerRate: esParams.employerRate,
+  employerCeilingAnnual: esParams.employerCeilingAnnual,
+};
+
+export const esBeckhamParams2024 = {
+  ...esBeckhamParams,
+  employee: esParams2024.employee,
+  employerRate: esParams2024.employerRate,
+  employerCeilingAnnual: esParams2024.employerCeilingAnnual,
+};
+
+export const ptIficiParams = {
+  flatRate: 0.2,
+  employeeSocialRate: ptParams.employeeSocialRate,
+  employerRate: ptParams.employerRate,
+};
+
+export const ptIficiParams2024 = { ...ptIficiParams };
+
+export const nlRuling30Params = {
+  ...nlParams,
+  ruling: { exemptRate: 0.3, salaryCap: 246000, minimumTaxableSalary: 46660 },
+};
+
+export const nlRuling30Params2024 = {
+  ...nlParams2024,
+  ruling: { exemptRate: 0.3, salaryCap: 233000, minimumTaxableSalary: 46107 },
+};
+
+export const plRyczaltParams = {
+  rate: 0.12,
+  zusAnnual: plParams.linear.zusAnnual,
+  healthDeductibleShare: 0.5,
+  healthTiers: [
+    { upToRevenue: 60000, monthly: 461.66 },
+    { upToRevenue: 300000, monthly: 769.43 },
+    { upToRevenue: null, monthly: 1384.97 },
+  ],
+};
+
+export const plRyczaltParams2024 = {
+  ...plRyczaltParams,
+  zusAnnual: plParams2024.linear.zusAnnual,
+  healthTiers: [
+    { upToRevenue: 60000, monthly: 419.46 },
+    { upToRevenue: 300000, monthly: 699.11 },
+    { upToRevenue: null, monthly: 1258.39 },
+  ],
+};
+
 export type RuleSeed = {
   countryCode: string;
   taxYear: number;
   employmentType: "employee" | "self_employed";
+  /** special-regime identifier; absent = the country's general regime */
+  regime?: string;
   regimeName: string;
   params: unknown;
   sourceName: string;
@@ -557,6 +615,81 @@ const rules2025: RuleSeed[] = [
   },
 ];
 
+const regimeRules2025: RuleSeed[] = [
+  {
+    countryCode: "ES",
+    taxYear: 2025,
+    employmentType: "employee",
+    regime: "beckham",
+    regimeName: "Beckham law (régimen de impatriados)",
+    params: esBeckhamParams,
+    sourceName: "Agencia Tributaria — art. 93 Ley 35/2006",
+    sourceUrl: "https://sede.agenciatributaria.gob.es/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Applies for the year of the move plus the five following tax years (6 years total).",
+      "Requires not having been Spanish tax resident in the five tax years before the move, and a move linked to an employment contract or qualifying activity.",
+      "Flat 24% on employment income up to €600,000 and 47% above; no personal or family minimums, no joint filing, contributions not deductible.",
+      "Only Spanish-source employment income is modeled; the regime's treatment of foreign income and wealth tax is not.",
+    ],
+  },
+  {
+    countryCode: "PT",
+    taxYear: 2025,
+    employmentType: "employee",
+    regime: "ifici",
+    regimeName: "IFICI (NHR successor)",
+    params: ptIficiParams,
+    sourceName: "Autoridade Tributária — art. 58.º-A EBF",
+    sourceUrl: "https://www.portaldasfinancas.gov.pt/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Applies for ten consecutive years from the year of registration as a Portuguese tax resident.",
+      "Requires not having been Portuguese tax resident in the previous five years, and employment in a listed eligible activity or entity.",
+      "Flat 20% on eligible employment income; no child credit, no quociente conjugal, no specific deduction.",
+      "Income outside the eligible activity is taxed on the general scale and is not modeled here.",
+    ],
+  },
+  {
+    countryCode: "NL",
+    taxYear: 2025,
+    employmentType: "employee",
+    regime: "ruling30",
+    regimeName: "30% ruling (30%-regeling)",
+    params: nlRuling30Params,
+    sourceName: "Belastingdienst — 30%-regeling",
+    sourceUrl: "https://www.belastingdienst.nl/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Applies for a maximum of five years from the start of the employment.",
+      "Requires recruitment from abroad (more than 150 km from the Dutch border for two of the preceding two years) and a taxable salary of at least €46,660 in 2025.",
+      "30% of salary paid tax-free, capped at the €246,000 WNT norm; the reduction to 27% announced for 2027 is not modeled.",
+      "Employer cost is unchanged — the exemption is a reallocation of the same gross salary.",
+    ],
+  },
+  {
+    countryCode: "PL",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regime: "ryczalt",
+    regimeName: "Ryczałt ewidencjonowany (12% IT)",
+    params: plRyczaltParams,
+    sourceName: "Ministerstwo Finansów / ZUS",
+    sourceUrl: "https://www.podatki.gov.pl/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Available from the tax year the taxpayer opts in, while revenue stays below the €2m annual cap; the cap is not enforced in the calculator.",
+      "12% rate for IT services (PKWiU 62.01/62.02); the 8.5% rate for other services is not modeled.",
+      "Tax is charged on revenue — business costs are not deductible, so this regime suits contractors with few costs.",
+      "Health contribution is a flat monthly amount by revenue tier; half of it is deductible from revenue.",
+    ],
+  },
+];
+
 const params2024: Record<string, unknown> = {
   DE: deParams2024,
   FR: frBase2024,
@@ -564,17 +697,27 @@ const params2024: Record<string, unknown> = {
   PT: ptParams2024,
   NL: nlParams2024,
   PL: plParams2024,
+  "ES:beckham": esBeckhamParams2024,
+  "PT:ifici": ptIficiParams2024,
+  "NL:ruling30": nlRuling30Params2024,
+  "PL:ryczalt": plRyczaltParams2024,
 };
 
-const rules2024: RuleSeed[] = rules2025.map((r) => ({
-  ...r,
-  taxYear: 2024,
-  params: params2024[r.countryCode],
-  assumptions: [
-    ...r.assumptions,
-    "2024 parameter set reconstructed from official published tables; draft until verified against an official calculator run.",
-  ],
-  status: "draft",
-}));
+const priorYear = (seeds: RuleSeed[]): RuleSeed[] =>
+  seeds.map((r) => ({
+    ...r,
+    taxYear: 2024,
+    params: params2024[r.regime ? `${r.countryCode}:${r.regime}` : r.countryCode],
+    assumptions: [
+      ...r.assumptions,
+      "2024 parameter set reconstructed from official published tables; draft until verified against an official calculator run.",
+    ],
+    status: "draft",
+  }));
 
-export const rules: RuleSeed[] = [...rules2025, ...rules2024];
+export const rules: RuleSeed[] = [
+  ...rules2025,
+  ...priorYear(rules2025),
+  ...regimeRules2025,
+  ...priorYear(regimeRules2025),
+];

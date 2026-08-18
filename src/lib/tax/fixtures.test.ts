@@ -18,7 +18,11 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
 const employeeRule = (code: string) =>
   asDoc(
     rules.find(
-      (r) => r.countryCode === code && r.employmentType === "employee" && r.taxYear === 2025,
+      (r) =>
+        r.countryCode === code &&
+        r.employmentType === "employee" &&
+        r.taxYear === 2025 &&
+        !r.regime,
     )!,
   );
 

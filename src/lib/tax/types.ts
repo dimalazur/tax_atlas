@@ -56,6 +56,8 @@ export interface TaxRuleDoc {
   countryCode: string;
   taxYear: number;
   employmentType: EmploymentType;
+  /** special-regime identifier; absent = the country's general regime */
+  regime?: string;
   regimeName: string;
   params: Record<string, unknown>;
   sourceName: string;

@@ -31,7 +31,7 @@ describe("historical rule data", () => {
     for (const et of ["employee", "self_employed"] as const) {
       it(`${code} ${et}: rules exist for 2025 and 2024`, () => {
         const years = rules
-          .filter((r) => r.countryCode === code && r.employmentType === et)
+          .filter((r) => r.countryCode === code && r.employmentType === et && !r.regime)
           .map((r) => r.taxYear)
           .sort();
         expect(years).toEqual([2024, 2025]);

@@ -74,7 +74,11 @@ describe("engine sanity", () => {
 
 describe("household mechanisms", () => {
   const employeeRule = (code: string) =>
-    asDoc(rules.find((r) => r.countryCode === code && r.employmentType === "employee")!);
+    asDoc(
+      rules.find(
+        (r) => r.countryCode === code && r.employmentType === "employee" && !r.regime,
+      )!,
+    );
 
   it.each(["DE", "FR", "PL", "PT"])(
     "%s: married single-earner household pays less tax than a single person on the same income",
