@@ -142,7 +142,7 @@ export function useHouseholdState(): HouseholdState {
   const snapshot: HouseholdSnapshot = useMemo(
     () => ({
       income: incomeStr,
-      currency: inputCurrency === "PLN" ? "PLN" : "EUR",
+      currency: inputCurrency,
       employmentType,
       maritalStatus,
       spouseIncome: spouseIncomeStr,

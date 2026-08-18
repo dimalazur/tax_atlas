@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankCountries, type Ruleset } from "./ranking";
-import { DEFAULT_SNAPSHOT, type HouseholdSnapshot } from "./snapshot";
+import { DEFAULT_SNAPSHOT, SUPPORTED_CURRENCIES, type HouseholdSnapshot } from "./snapshot";
 import { costOfLiving, countries, exchangeRates, rules, type RuleSeed } from "./data";
 import type { CostOfLivingDoc, TaxRuleDoc } from "./types";
 
@@ -109,6 +109,15 @@ describe("the household the visitor described", () => {
     const inEuro = netOf("DE", { income: "60000", currency: "EUR" });
     const inZloty = netOf("DE", { income: "60000", currency: "PLN" });
     expect(inZloty).toBeLessThan(inEuro);
+  });
+
+  it("honours every currency the form can offer, not just the euro", () => {
+    // Each non-euro currency has to move the answer; a currency silently read as
+    // euros would leave the net identical and go unnoticed on screen.
+    const inEuro = netOf("DE", { income: "60000", currency: "EUR" });
+    for (const currency of SUPPORTED_CURRENCIES.filter((c) => c !== "EUR")) {
+      expect(netOf("DE", { income: "60000", currency }), currency).not.toBeCloseTo(inEuro, 2);
+    }
   });
 
   it("honours a chosen region, and ignores one that does not exist", () => {
