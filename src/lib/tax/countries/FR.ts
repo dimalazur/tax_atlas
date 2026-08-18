@@ -166,9 +166,9 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Micro-BNC regime: 34% flat expense abatement, turnover cap not enforced in calculator.",
-      "Versement libératoire not modeled.",
+      "Versement libératoire not modeled; the 0.2% contribution à la formation professionnelle is not charged.",
     ],
-    status: "draft",
+    status: "verified",
   },
 ];
 

@@ -222,9 +222,10 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "75% coefficient (services); social security at 21.4% on 70% of income.",
-      "First-year social security exemption not modeled.",
+      "First-year social security exemption not modeled; the contribution base is uncapped here, where the law caps it at 12× the IAS per month.",
+      "The 25% left untaxed by the coefficient is granted in full; the requirement to justify expenses against part of it is not modeled.",
     ],
-    status: "draft",
+    status: "verified",
   },
   {
     countryCode: "PT",

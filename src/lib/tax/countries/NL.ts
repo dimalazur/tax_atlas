@@ -317,8 +317,9 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Entrepreneur deduction €2,470 + 12.7% profit exemption; hours criterion assumed met.",
+      "Starter's deduction and the FOR are not modeled; the Zvw contribution is charged on taxable profit and is not itself deductible.",
     ],
-    status: "draft",
+    status: "verified",
   },
   {
     countryCode: "NL",

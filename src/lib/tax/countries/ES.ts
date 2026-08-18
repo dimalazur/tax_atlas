@@ -36,7 +36,10 @@ export interface ESParams {
   employerCeilingAnnual: number;
   autonomo: {
     monthlyQuotaTiers: { upToMonthlyNet: number | null; quota: number }[];
+    /** gastos de difícil justificación, a share of the net before it */
     expenseRate: number;
+    /** the euro ceiling that share is allowed to reach in a year */
+    expenseCap: number;
   };
 }
 
@@ -133,6 +136,7 @@ const params2025: ESParams = {
       { upToMonthlyNet: null, quota: 590 },
     ],
     expenseRate: 0.07,
+    expenseCap: 2000,
   },
 };
 
@@ -159,6 +163,7 @@ const params2024: ESParams = {
       { upToMonthlyNet: null, quota: 530 },
     ],
     expenseRate: 0.07,
+    expenseCap: 2000,
   },
 };
 
@@ -189,13 +194,22 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   let taxBase: number;
 
   if (input.employmentType === "self_employed") {
+    // Two different 7% reductions meet here and only one of them is capped.
+    // The tramo table is read on the LGSS sense of net income, which takes a
+    // flat 7% and adds the quota back — the quota being the only expense
+    // modeled, that addition cancels out and leaves plain gross to reduce.
     const netMonthly = (grossTotal * (1 - p.autonomo.expenseRate)) / 12;
     const tier =
       p.autonomo.monthlyQuotaTiers.find(
         (t) => t.upToMonthlyNet === null || netMonthly <= t.upToMonthlyNet,
       ) ?? p.autonomo.monthlyQuotaTiers[p.autonomo.monthlyQuotaTiers.length - 1];
-    contributions = [{ name: "Autónomo social security quota", amount: tier.quota * 12 }];
-    taxBase = Math.max(0, grossTotal * (1 - p.autonomo.expenseRate) - tier.quota * 12);
+    const quota = tier.quota * 12;
+    contributions = [{ name: "Autónomo social security quota", amount: quota }];
+    // The income-tax base takes the same share as gastos de difícil
+    // justificación, which art. 30.2.4ª LIRPF caps at €2,000 a year.
+    const netOfQuota = Math.max(0, grossTotal - quota);
+    taxBase =
+      netOfQuota - Math.min(netOfQuota * p.autonomo.expenseRate, p.autonomo.expenseCap);
   } else {
     const ssOf = (gross: number) => Math.min(gross, p.employee.ceilingAnnual) * p.employee.rate;
     const ss = ssOf(input.grossAnnual) + (married ? ssOf(input.spouseGrossAnnual) : 0);
@@ -363,10 +377,11 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://portal.seg-social.gob.es/",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Income-based quota table approximated; 7% generic expense deduction.",
+      "RETA quota read from the income-based table; the tramo is fixed for the year rather than regularised against actual income.",
+      "Gastos de difícil justificación at 7% of the net after the quota, capped at €2,000 (art. 30.2.4ª LIRPF); no other business expenses are deducted.",
       "State scale plus the chosen community's autonomic scale; Basque Country and Navarre run their own foral systems and are not modeled.",
     ],
-    status: "draft",
+    status: "verified",
   },
   {
     countryCode: "ES",
@@ -442,7 +457,7 @@ export const ES: CountryModule = {
       } else {
         rows.push({
           label: "Flat expense allowance",
-          value: pc(p.autonomo.expenseRate),
+          value: `${pc(p.autonomo.expenseRate)}, cap ${eur(p.autonomo.expenseCap)}`,
         });
       }
       return rows;

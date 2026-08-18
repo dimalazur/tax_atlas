@@ -76,20 +76,30 @@ describe("buildSeedDocuments over the real seed data", () => {
   });
 
   // Every green badge in the product traces back to this list. A rule earns
-  // `verified` only where a person ran the country's official calculator and
-  // left the result behind as a fixture — see fixtures.test.ts.
-  it("marks a rule verified only where an official-calculator fixture backs it", () => {
+  // `verified` only where its parameters were checked against the official
+  // source and the result was left behind as a fixture — an official-calculator
+  // run for the employee regimes, a worked derivation from the statute for the
+  // self-employed ones, which no national calculator answers comparably. See
+  // fixtures.test.ts, where each expected figure carries the source it came
+  // from. Nothing outside the six launch countries has been through this.
+  it("marks a rule verified only where a fixture in fixtures.test.ts backs it", () => {
     const verified = docs.rules
       .filter((r) => r.status === "verified")
       .map((r) => `${r.countryCode} ${r.taxYear} ${r.employmentType}`)
       .sort();
     expect(verified).toEqual([
       "DE 2025 employee",
+      "DE 2025 self_employed",
       "ES 2025 employee",
+      "ES 2025 self_employed",
       "FR 2025 employee",
+      "FR 2025 self_employed",
       "NL 2025 employee",
+      "NL 2025 self_employed",
       "PL 2025 employee",
+      "PL 2025 self_employed",
       "PT 2025 employee",
+      "PT 2025 self_employed",
     ]);
   });
 

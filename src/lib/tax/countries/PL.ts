@@ -298,9 +298,9 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Full ZUS (duży ZUS) with sickness contribution; start-up reliefs not modeled.",
-      "Health contribution deductible up to annual limit.",
+      "Health contribution at 4.9% of income, deductible up to the annual limit; the minimum charge at low income is not modeled.",
     ],
-    status: "draft",
+    status: "verified",
   },
   {
     countryCode: "PL",

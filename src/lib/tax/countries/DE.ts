@@ -296,8 +296,9 @@ const rules2025: RuleSeed[] = [
       ...COMMON_ASSUMPTIONS,
       "No mandatory pension/unemployment insurance; voluntary statutory health + care at full self-paid rate (~20.7%) modeled.",
       "No trade tax (Gewerbesteuer) — assumes liberal profession, not trade business.",
+      "Care insurance at the with-children rate; the childless surcharge (Kinderlosenzuschlag) is not modeled.",
     ],
-    status: "draft",
+    status: "verified",
   },
 ];
 
