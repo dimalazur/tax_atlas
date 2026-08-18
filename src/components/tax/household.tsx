@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { selectRegion } from "@/lib/tax/engine";
-import type { EmploymentType, MaritalStatus, RegionOption, TaxRuleDoc } from "@/lib/tax/types";
+import type {
+  EligibilityProfile,
+  EmploymentType,
+  MaritalStatus,
+  RegionOption,
+  TaxRuleDoc,
+} from "@/lib/tax/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,6 +45,16 @@ export interface HouseholdState {
   regimes: Record<string, string>;
   /** an empty regime id returns the country to its general regime */
   setRegime: (countryCode: string, regimeId: string) => void;
+  /** tax years already spent resident in the destination country; "" = not answered */
+  yearsResidentStr: string;
+  setYearsResidentStr: (v: string) => void;
+  /** "yes" | "no" | "" for not answered */
+  recentlyResidentStr: string;
+  setRecentlyResidentStr: (v: string) => void;
+  /** confirm or withdraw one self-declared eligibility condition */
+  setDeclared: (checkId: string, value: boolean) => void;
+  /** the eligibility answers as the engine consumes them */
+  profile: EligibilityProfile;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
@@ -83,7 +99,28 @@ export function useHouseholdState(): HouseholdState {
   const [taxYearStr, setTaxYearStr] = useState("");
   const { map: regions, set: setRegion, setMap: setRegions } = usePerCountryChoice();
   const { map: regimes, set: setRegime, setMap: setRegimes } = usePerCountryChoice();
+  const [yearsResidentStr, setYearsResidentStr] = useState("");
+  const [recentlyResidentStr, setRecentlyResidentStr] = useState("");
+  const [declared, setDeclaredMap] = useState<Record<string, boolean>>({});
   const [urlReady, setUrlReady] = useState(false);
+
+  const setDeclared = useCallback((checkId: string, value: boolean) => {
+    setDeclaredMap((prev) => {
+      const next = { ...prev };
+      if (value) next[checkId] = true;
+      else delete next[checkId];
+      return next;
+    });
+  }, []);
+
+  const profile: EligibilityProfile = useMemo(
+    () => ({
+      yearsResident: yearsResidentStr === "" ? undefined : Number(yearsResidentStr),
+      recentlyResident: recentlyResidentStr === "" ? undefined : recentlyResidentStr === "yes",
+      declared,
+    }),
+    [yearsResidentStr, recentlyResidentStr, declared],
+  );
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -104,6 +141,16 @@ export function useHouseholdState(): HouseholdState {
     if (Object.keys(parsedRegions).length > 0) setRegions(parsedRegions);
     const parsedRegimes = parsePerCountry(q.get("regime"), /^([A-Za-z]{2}):([a-z0-9]{1,16})$/);
     if (Object.keys(parsedRegimes).length > 0) setRegimes(parsedRegimes);
+    const resident = q.get("resident");
+    if (resident && /^\d{1,2}$/.test(resident)) setYearsResidentStr(resident);
+    const prior = q.get("prior");
+    if (prior === "yes" || prior === "no") setRecentlyResidentStr(prior);
+    const declarations = (q.get("declare") ?? "")
+      .split(",")
+      .filter((id) => /^[a-z0-9-]{1,40}$/.test(id));
+    if (declarations.length > 0) {
+      setDeclaredMap(Object.fromEntries(declarations.map((id) => [id, true])));
+    }
     setUrlReady(true);
   }, [setRegions, setRegimes]);
 
@@ -122,8 +169,12 @@ export function useHouseholdState(): HouseholdState {
     if (regionStr) q.set("region", regionStr);
     const regimeStr = serializePerCountry(regimes);
     if (regimeStr) q.set("regime", regimeStr);
+    if (yearsResidentStr) q.set("resident", yearsResidentStr);
+    if (recentlyResidentStr) q.set("prior", recentlyResidentStr);
+    const declareStr = Object.keys(declared).sort().join(",");
+    if (declareStr) q.set("declare", declareStr);
     return `?${q.toString()}`;
-  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes]);
+  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared]);
 
   useEffect(() => {
     if (!urlReady) return;
@@ -149,6 +200,12 @@ export function useHouseholdState(): HouseholdState {
     setRegion,
     regimes,
     setRegime,
+    yearsResidentStr,
+    setYearsResidentStr,
+    recentlyResidentStr,
+    setRecentlyResidentStr,
+    setDeclared,
+    profile,
     search,
   };
 }
@@ -217,6 +274,9 @@ export function RegionSelect({
 /** the picker's stand-in for "no special regime" — Radix rejects an empty option value */
 const GENERAL_REGIME = "general";
 
+/** stand-in for an unanswered question, for the same reason */
+const UNANSWERED = "unanswered";
+
 /** special-regime picker for one country; renders nothing when the country offers none */
 export function RegimeSelect({
   countryCode,
@@ -243,16 +303,76 @@ export function RegimeSelect({
   );
 }
 
+/** the shared answers every regime's eligibility is judged from */
+export function EligibilityQuestions({ state }: { state: HouseholdState }) {
+  const {
+    yearsResidentStr,
+    setYearsResidentStr,
+    recentlyResidentStr,
+    setRecentlyResidentStr,
+  } = state;
+
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor="years-resident">Years already tax-resident there</Label>
+        <Select
+          value={yearsResidentStr || UNANSWERED}
+          onValueChange={(v) => setYearsResidentStr(v === UNANSWERED ? "" : v)}
+        >
+          <SelectTrigger id="years-resident">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={UNANSWERED}>Not answered</SelectItem>
+            <SelectItem value="0">Arriving this year</SelectItem>
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((n) => (
+              <SelectItem key={n} value={n}>
+                {n} {n === "1" ? "year" : "years"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Tax-resident there in the years before the move?</Label>
+        <RadioGroup
+          value={recentlyResidentStr || UNANSWERED}
+          onValueChange={(v) => setRecentlyResidentStr(v === UNANSWERED ? "" : v)}
+          className="flex flex-wrap gap-4 pt-1"
+        >
+          {[
+            { value: UNANSWERED, label: "Not answered" },
+            { value: "no", label: "No" },
+            { value: "yes", label: "Yes" },
+          ].map((o) => (
+            <div key={o.value} className="flex items-center gap-2">
+              <RadioGroupItem value={o.value} id={`prior-${o.value}`} />
+              <Label htmlFor={`prior-${o.value}`} className="font-normal">
+                {o.label}
+              </Label>
+            </div>
+          ))}
+        </RadioGroup>
+      </div>
+    </>
+  );
+}
+
 export function HouseholdForm({
   state,
   years,
   region,
   regime,
+  eligibility,
 }: {
   state: HouseholdState;
   years?: number[];
   region?: { countryCode: string; options: RegionOption[]; label: string };
   regime?: { countryCode: string; options: TaxRuleDoc[] };
+  /** show the shared eligibility questions — only where a special regime is offered */
+  eligibility?: boolean;
 }) {
   const {
     incomeStr,
@@ -370,6 +490,8 @@ export function HouseholdForm({
         {regime && <RegimeSelect {...regime} state={state} />}
 
         {region && <RegionSelect {...region} state={state} />}
+
+        {eligibility && <EligibilityQuestions state={state} />}
 
         {maritalStatus === "married" && (
           <div className="grid gap-2 sm:col-span-2">

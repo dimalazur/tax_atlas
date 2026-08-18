@@ -23,6 +23,8 @@ export default defineSchema({
     // special-regime identifier; absent = the country's general regime
     regime: v.optional(v.string()),
     regimeName: v.string(),
+    // structured conditions the regime is granted under; absent = nothing to check
+    eligibility: v.optional(v.any()),
     // country-specific parameter object consumed by the calculation engine
     params: v.any(),
     sourceName: v.string(),

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { HouseholdForm, useHouseholdState } from "@/components/tax/household";
+import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { MiniLineChart, type MiniSeries } from "@/components/tax/MiniLineChart";
 
 const GROSS_MIN_EUR = 10000;
@@ -267,6 +268,7 @@ export function CountryPageClient({ code }: { code: string }) {
       <HouseholdForm
         state={household}
         years={years}
+        eligibility={regimeOptions.length > 0}
         regime={
           regimeOptions.length > 0 ? { countryCode: code, options: regimeOptions } : undefined
         }
@@ -282,6 +284,10 @@ export function CountryPageClient({ code }: { code: string }) {
       />
 
       {!ruleset && <p className="text-sm text-muted-foreground">Loading tax rules…</p>}
+
+      {model && (
+        <RegimeEligibility regimes={regimeOptions} input={model.input} state={household} />
+      )}
 
       {model && country && rule && (
         <>

@@ -22,6 +22,46 @@ export interface RegionOption {
   note?: string;
 }
 
+interface EligibilityCheckBase {
+  id: string;
+  /** the condition in plain language, as published */
+  label: string;
+}
+
+/** one condition of a special regime, in a form the calculator can adjudicate */
+export type EligibilityCheck =
+  | (EligibilityCheckBase & { kind: "employmentType"; employmentType: EmploymentType })
+  | (EligibilityCheckBase & { kind: "maxYearsResident"; years: number })
+  | (EligibilityCheckBase & { kind: "notRecentlyResident"; years: number })
+  | (EligibilityCheckBase & { kind: "minimumGross"; amount: number })
+  | (EligibilityCheckBase & { kind: "maximumGross"; amount: number })
+  | (EligibilityCheckBase & { kind: "declared" });
+
+/** the visitor's answers, shared across every country's regimes */
+export interface EligibilityProfile {
+  /** tax years already spent as a resident of the destination country; 0 = arriving now */
+  yearsResident?: number;
+  /** whether the visitor was tax-resident there during the years a regime asks about */
+  recentlyResident?: boolean;
+  /** conditions the visitor has confirmed, by check id; a missing id is unanswered */
+  declared?: Record<string, boolean>;
+}
+
+export type EligibilityStatus = "eligible" | "ineligible" | "unknown";
+
+export interface EligibilityCheckResult {
+  id: string;
+  label: string;
+  status: "met" | "failed" | "unknown";
+}
+
+export interface EligibilityVerdict {
+  status: EligibilityStatus;
+  checks: EligibilityCheckResult[];
+  /** the condition that decided a non-eligible verdict */
+  reason?: string;
+}
+
 export interface ContributionLine {
   name: string;
   amount: number;
@@ -59,6 +99,8 @@ export interface TaxRuleDoc {
   /** special-regime identifier; absent = the country's general regime */
   regime?: string;
   regimeName: string;
+  /** conditions this regime is granted under; absent = no conditions to check */
+  eligibility?: EligibilityCheck[];
   params: Record<string, unknown>;
   sourceName: string;
   sourceUrl: string;

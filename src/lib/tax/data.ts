@@ -1,3 +1,5 @@
+import type { EligibilityCheck } from "./types";
+
 export const VERIFIED_AT = "2026-08-17";
 
 const regionalScaleNote = (community: string) =>
@@ -422,6 +424,113 @@ export const plRyczaltParams2024 = {
   ],
 };
 
+const eur0 = (n: number) => `€${new Intl.NumberFormat("en-IE").format(Math.round(n))}`;
+const pln0 = (n: number) => `${new Intl.NumberFormat("en-IE").format(Math.round(n))} zł`;
+
+export const beckhamEligibility: EligibilityCheck[] = [
+  {
+    id: "es-beckham-employee",
+    kind: "employmentType",
+    employmentType: "employee",
+    label: "Moving to Spain as an employee (the regime is not open to the self-employed).",
+  },
+  {
+    id: "es-beckham-not-resident",
+    kind: "notRecentlyResident",
+    years: 5,
+    label: "Not tax-resident in Spain in the five tax years before the move.",
+  },
+  {
+    id: "es-beckham-window",
+    kind: "maxYearsResident",
+    years: 6,
+    label: "Within the year of the move plus the following five tax years.",
+  },
+  {
+    id: "es-beckham-activity",
+    kind: "declared",
+    label:
+      "The move is linked to a qualifying employment contract, a directorship, or a recognised highly-qualified activity.",
+  },
+];
+
+export const ificiEligibility: EligibilityCheck[] = [
+  {
+    id: "pt-ifici-employee",
+    kind: "employmentType",
+    employmentType: "employee",
+    label: "Earning employment income in Portugal (self-employment is modeled separately).",
+  },
+  {
+    id: "pt-ifici-not-resident",
+    kind: "notRecentlyResident",
+    years: 5,
+    label: "Not Portuguese tax-resident in the five years before registering.",
+  },
+  {
+    id: "pt-ifici-window",
+    kind: "maxYearsResident",
+    years: 10,
+    label: "Within ten consecutive years of registering as a Portuguese tax resident.",
+  },
+  {
+    id: "pt-ifici-activity",
+    kind: "declared",
+    label:
+      "Working in a listed eligible activity — scientific research, innovation, or a qualifying company or role.",
+  },
+];
+
+const ruling30Eligibility = (p: typeof nlRuling30Params): EligibilityCheck[] => [
+  {
+    id: "nl-ruling30-employee",
+    kind: "employmentType",
+    employmentType: "employee",
+    label: "Employed by a Dutch withholding agent (the ruling does not apply to the self-employed).",
+  },
+  {
+    id: "nl-ruling30-window",
+    kind: "maxYearsResident",
+    years: 5,
+    label: "Within five years of the start of the Dutch employment.",
+  },
+  {
+    id: "nl-ruling30-salary",
+    kind: "minimumGross",
+    amount: Math.round(p.ruling.minimumTaxableSalary / (1 - p.ruling.exemptRate)),
+    label: `Gross salary of at least ${eur0(
+      p.ruling.minimumTaxableSalary / (1 - p.ruling.exemptRate),
+    )}, leaving the required taxable salary of ${eur0(p.ruling.minimumTaxableSalary)}.`,
+  },
+  {
+    id: "nl-ruling30-recruited",
+    kind: "declared",
+    label:
+      "Recruited from abroad, having lived more than 150 km from the Dutch border for at least 16 of the 24 months before starting.",
+  },
+];
+
+const ryczaltEligibility = (revenueCapPln: number): EligibilityCheck[] => [
+  {
+    id: "pl-ryczalt-self-employed",
+    kind: "employmentType",
+    employmentType: "self_employed",
+    label: "Running a business (działalność gospodarcza), not employed under a contract of work.",
+  },
+  {
+    id: "pl-ryczalt-cap",
+    kind: "maximumGross",
+    amount: revenueCapPln,
+    label: `Prior-year revenue below the €2m cap (${pln0(revenueCapPln)} at the conversion rate for this year).`,
+  },
+  {
+    id: "pl-ryczalt-activity",
+    kind: "declared",
+    label:
+      "The activity is IT services taxed at 12% (PKWiU 62.01/62.02) and is not one of the activities excluded from the regime.",
+  },
+];
+
 export type RuleSeed = {
   countryCode: string;
   taxYear: number;
@@ -429,6 +538,8 @@ export type RuleSeed = {
   /** special-regime identifier; absent = the country's general regime */
   regime?: string;
   regimeName: string;
+  /** conditions the regime is granted under; absent for a general regime */
+  eligibility?: EligibilityCheck[];
   params: unknown;
   sourceName: string;
   sourceUrl: string;
@@ -622,6 +733,7 @@ const regimeRules2025: RuleSeed[] = [
     employmentType: "employee",
     regime: "beckham",
     regimeName: "Beckham law (régimen de impatriados)",
+    eligibility: beckhamEligibility,
     params: esBeckhamParams,
     sourceName: "Agencia Tributaria — art. 93 Ley 35/2006",
     sourceUrl: "https://sede.agenciatributaria.gob.es/",
@@ -640,6 +752,7 @@ const regimeRules2025: RuleSeed[] = [
     employmentType: "employee",
     regime: "ifici",
     regimeName: "IFICI (NHR successor)",
+    eligibility: ificiEligibility,
     params: ptIficiParams,
     sourceName: "Autoridade Tributária — art. 58.º-A EBF",
     sourceUrl: "https://www.portaldasfinancas.gov.pt/",
@@ -658,6 +771,7 @@ const regimeRules2025: RuleSeed[] = [
     employmentType: "employee",
     regime: "ruling30",
     regimeName: "30% ruling (30%-regeling)",
+    eligibility: ruling30Eligibility(nlRuling30Params),
     params: nlRuling30Params,
     sourceName: "Belastingdienst — 30%-regeling",
     sourceUrl: "https://www.belastingdienst.nl/",
@@ -676,6 +790,7 @@ const regimeRules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regime: "ryczalt",
     regimeName: "Ryczałt ewidencjonowany (12% IT)",
+    eligibility: ryczaltEligibility(8569200),
     params: plRyczaltParams,
     sourceName: "Ministerstwo Finansów / ZUS",
     sourceUrl: "https://www.podatki.gov.pl/",
@@ -703,11 +818,20 @@ const params2024: Record<string, unknown> = {
   "PL:ryczalt": plRyczaltParams2024,
 };
 
+// conditions whose thresholds move with the tax year
+const eligibility2024: Record<string, EligibilityCheck[]> = {
+  "NL:ruling30": ruling30Eligibility(nlRuling30Params2024),
+  "PL:ryczalt": ryczaltEligibility(9218200),
+};
+
+const ruleKey = (r: RuleSeed) => (r.regime ? `${r.countryCode}:${r.regime}` : r.countryCode);
+
 const priorYear = (seeds: RuleSeed[]): RuleSeed[] =>
   seeds.map((r) => ({
     ...r,
     taxYear: 2024,
-    params: params2024[r.regime ? `${r.countryCode}:${r.regime}` : r.countryCode],
+    params: params2024[ruleKey(r)],
+    eligibility: eligibility2024[ruleKey(r)] ?? r.eligibility,
     assumptions: [
       ...r.assumptions,
       "2024 parameter set reconstructed from official published tables; draft until verified against an official calculator run.",

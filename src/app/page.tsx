@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { SweepChart } from "@/components/tax/SweepChart";
+import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import {
   HouseholdForm,
   RegimeSelect,
@@ -57,6 +58,7 @@ interface RankedResult {
   priorYear: { year: number; netEUR: number } | null;
   regionOptions: RegionOption[];
   regimeOptions: TaxRuleDoc[];
+  input: HouseholdInput;
 }
 
 export default function Home() {
@@ -141,6 +143,7 @@ export default function Home() {
           priorYear,
           regionOptions: availableRegions(rule),
           regimeOptions,
+          input,
         });
       } catch {
         // country without a working calculator is skipped
@@ -169,7 +172,11 @@ export default function Home() {
         </p>
       </header>
 
-      <HouseholdForm state={household} years={years} />
+      <HouseholdForm
+        state={household}
+        years={years}
+        eligibility={results?.some((r) => r.regimeOptions.length > 0)}
+      />
 
       {results === null && (
         <p className="text-sm text-muted-foreground">Loading tax rules…</p>
@@ -311,6 +318,11 @@ function CountryCard({
 
           <CollapsibleContent>
             <Separator className="my-4" />
+            <RegimeEligibility
+              regimes={r.regimeOptions}
+              input={r.input}
+              state={household}
+            />
             {(r.regimeOptions.length > 0 || r.regionOptions.length > 1) && (
               <div className="mb-4 grid max-w-md gap-4 sm:grid-cols-2">
                 {r.regimeOptions.length > 0 && (
