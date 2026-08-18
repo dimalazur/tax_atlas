@@ -86,7 +86,6 @@ const calcIS = perPerson({
   },
 });
 
-
 const isRegions: ISRegion[] = [
   {
     code: "AVG",

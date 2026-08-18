@@ -37,7 +37,6 @@ export interface Household<P> {
   /** everyone's gross added up: what the first and last steps bookend */
   grossTotal: number;
   employmentType: EmploymentType;
-  people: P[];
   /** one figure summed across every assessment */
   total: (pick: (person: P) => number) => number;
 }
@@ -98,7 +97,6 @@ export function perPerson<Params, P, R extends RegionOption = RegionOption>(
     const { incomeTax, contributions, steps, employerCost } = country.household(params, {
       grossTotal,
       employmentType: input.employmentType,
-      people,
       total: (pick) => people.reduce((a, person) => a + pick(person), 0),
     });
 

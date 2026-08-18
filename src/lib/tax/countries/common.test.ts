@@ -178,4 +178,31 @@ describe("the per-person calling convention", () => {
     // the low earner's unused 3000 of relief comes off the high earner's bill
     expect(together.incomeTax).toBeCloseTo(6000 + 1000 - 3000, 6);
   });
+
+  it("leaves a single household's bill alone, since it can only inherit from itself", () => {
+    // the twist runs unconditionally, so a country writing one need not ask
+    // whether the household is married — this is what makes that safe
+    const spending = perPerson({
+      assess: (p: FlatParams, { gross }: PersonContext) => ({
+        tax: gross * p.rate,
+        spare: Math.max(0, 20000 - gross) * p.rate,
+      }),
+      adjust: (people) => {
+        const spare = people.reduce((a, x) => a + x.spare, 0);
+        return people.map((x) => ({ ...x, tax: Math.max(0, x.tax - (spare - x.spare)) }));
+      },
+      household: (_p, { total }) => ({
+        incomeTax: total((x) => x.tax),
+        contributions: [],
+        steps: [],
+      }),
+    });
+
+    for (const gross of [0, 5000, 20000, 80000]) {
+      expect(spending(ruleWith(params), household({ grossAnnual: gross })).incomeTax).toBeCloseTo(
+        gross * params.rate,
+        6,
+      );
+    }
+  });
 });
