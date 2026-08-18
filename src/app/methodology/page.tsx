@@ -69,7 +69,7 @@ export default function MethodologyPage() {
               <CardContent className="px-4 sm:px-6">
                 <div className="flex flex-col gap-4">
                   {rules.map((rule) => (
-                    <div key={`${rule.countryCode}-${rule.employmentType}`}>
+                    <div key={`${rule.countryCode}-${rule.employmentType}-${rule.taxYear}`}>
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="font-medium">
                           {rule.employmentType === "employee" ? "Employee" : "Self-employed"}
