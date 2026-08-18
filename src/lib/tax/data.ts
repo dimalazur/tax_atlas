@@ -158,6 +158,134 @@ export const plParams = {
   },
 };
 
+export const deParams2024 = {
+  zones: [
+    { type: "zero", upTo: 11784 },
+    { type: "quad", upTo: 17005, a: 954.8, b: 1400, c: 0, x0: 11784 },
+    { type: "quad", upTo: 66760, a: 181.19, b: 2397, c: 991.21, x0: 17005 },
+    { type: "lin", upTo: 277825, rate: 0.42, minus: 10636.31 },
+    { type: "lin", upTo: null, rate: 0.45, minus: 18971.06 },
+  ],
+  employeeAllowance: 1230,
+  childAllowancePerChild: 9312,
+  social: {
+    pensionRate: 0.093,
+    pensionCeiling: 90600,
+    unemploymentRate: 0.013,
+    healthRate: 0.0815,
+    healthCeiling: 62100,
+    careRate: 0.017,
+  },
+  employerSocialRate: 0.2065,
+  selfEmployed: { healthCareRate: 0.204, healthCeiling: 62100 },
+};
+
+export const frBase2024 = {
+  brackets: [
+    { upTo: 11294, rate: 0 },
+    { upTo: 28797, rate: 0.11 },
+    { upTo: 82341, rate: 0.3 },
+    { upTo: 177106, rate: 0.41 },
+    { upTo: null, rate: 0.45 },
+  ],
+  employee: {
+    contributionLines: [
+      { name: "Retirement & complementary pension", rate: 0.1131 },
+      { name: "CSG / CRDS", rate: 0.0953 },
+    ],
+    deductibleRate: 0.1799,
+    abatementRate: 0.1,
+    abatementCap: 14171,
+  },
+  employerRate: 0.42,
+  micro: { socialRate: 0.231, abatementRate: 0.34, abatementMin: 305 },
+  halfPartCapPerChild: null,
+};
+
+export const esParams2024 = {
+  ...esParams,
+  employee: { rate: 0.0647, ceilingAnnual: 56646 },
+  employerRate: 0.3098,
+  employerCeilingAnnual: 56646,
+  autonomo: {
+    monthlyQuotaTiers: [
+      { upToMonthlyNet: 670, quota: 230 },
+      { upToMonthlyNet: 900, quota: 250 },
+      { upToMonthlyNet: 1166.7, quota: 267 },
+      { upToMonthlyNet: 1300, quota: 291 },
+      { upToMonthlyNet: 1700, quota: 294 },
+      { upToMonthlyNet: 1850, quota: 320 },
+      { upToMonthlyNet: 2030, quota: 325 },
+      { upToMonthlyNet: 2330, quota: 330 },
+      { upToMonthlyNet: 2760, quota: 340 },
+      { upToMonthlyNet: 3190, quota: 360 },
+      { upToMonthlyNet: 3620, quota: 380 },
+      { upToMonthlyNet: 4050, quota: 400 },
+      { upToMonthlyNet: 6000, quota: 445 },
+      { upToMonthlyNet: null, quota: 530 },
+    ],
+    expenseRate: 0.07,
+  },
+};
+
+export const ptParams2024 = {
+  brackets: [
+    { upTo: 7703, rate: 0.1325 },
+    { upTo: 11623, rate: 0.18 },
+    { upTo: 16472, rate: 0.23 },
+    { upTo: 21321, rate: 0.26 },
+    { upTo: 27146, rate: 0.3275 },
+    { upTo: 39791, rate: 0.37 },
+    { upTo: 43000, rate: 0.435 },
+    { upTo: 80000, rate: 0.45 },
+    { upTo: null, rate: 0.48 },
+  ],
+  specificDeduction: 4104,
+  childCredit: 600,
+  employeeSocialRate: 0.11,
+  employerRate: 0.2375,
+  selfEmployed: { taxableCoefficient: 0.75, socialEffectiveRate: 0.1498 },
+};
+
+export const nlParams2024 = {
+  brackets: [
+    { upTo: 75518, rate: 0.3697 },
+    { upTo: null, rate: 0.495 },
+  ],
+  generalCredit: { max: 3362, phaseOutFrom: 24812, phaseOutRate: 0.0663 },
+  labourCredit: {
+    pieces: [
+      { upTo: 11490, rate: 0.08425 },
+      { upTo: 24820, rate: 0.31433 },
+      { upTo: 39957, rate: 0.02471 },
+      { upTo: 124934, rate: -0.0651 },
+      { upTo: null, rate: 0 },
+    ],
+  },
+  employerRate: 0.18,
+  employerRateCeiling: 71628,
+  selfEmployed: {
+    entrepreneurDeduction: 3750,
+    profitExemptionRate: 0.1331,
+    zvwRate: 0.0532,
+    zvwCeiling: 71628,
+  },
+};
+
+export const plParams2024 = {
+  employee: {
+    ...plParams.employee,
+    zusPensionDisabilityCeiling: 234720,
+  },
+  employerRate: 0.2048,
+  linear: {
+    rate: 0.19,
+    zusAnnual: 19203.84,
+    healthRate: 0.049,
+    healthDeductibleLimit: 11600,
+  },
+};
+
 export type RuleSeed = {
   countryCode: string;
   taxYear: number;
@@ -167,13 +295,14 @@ export type RuleSeed = {
   sourceName: string;
   sourceUrl: string;
   assumptions: string[];
+  status?: "draft" | "verified";
 };
 
 export const commonAssumptions = [
   "Household resident for the full tax year; all income is employment/business income.",
 ];
 
-export const rules: RuleSeed[] = [
+const rules2025: RuleSeed[] = [
   {
     countryCode: "DE",
     taxYear: 2025,
@@ -345,3 +474,25 @@ export const rules: RuleSeed[] = [
     ],
   },
 ];
+
+const params2024: Record<string, unknown> = {
+  DE: deParams2024,
+  FR: frBase2024,
+  ES: esParams2024,
+  PT: ptParams2024,
+  NL: nlParams2024,
+  PL: plParams2024,
+};
+
+const rules2024: RuleSeed[] = rules2025.map((r) => ({
+  ...r,
+  taxYear: 2024,
+  params: params2024[r.countryCode],
+  assumptions: [
+    ...r.assumptions,
+    "2024 parameter set reconstructed from official published tables; draft until verified against an official calculator run.",
+  ],
+  status: "draft",
+}));
+
+export const rules: RuleSeed[] = [...rules2025, ...rules2024];

@@ -15,7 +15,7 @@ export const run = internalMutation({
       await ctx.db.insert("taxRules", {
         ...r,
         verifiedAt: VERIFIED_AT,
-        status: "verified",
+        status: r.status ?? "verified",
       });
     }
 

@@ -691,6 +691,27 @@ const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => C
   PL: calcPL,
 };
 
+/** picks the rule for the requested tax year, falling back to the latest available */
+export function selectRule(
+  rules: TaxRuleDoc[],
+  countryCode: string,
+  employmentType: string,
+  taxYear?: number,
+): TaxRuleDoc | undefined {
+  const candidates = rules.filter(
+    (r) => r.countryCode === countryCode && r.employmentType === employmentType,
+  );
+  if (candidates.length === 0) return undefined;
+  return (
+    candidates.find((r) => r.taxYear === taxYear) ??
+    candidates.reduce((a, b) => (b.taxYear > a.taxYear ? b : a))
+  );
+}
+
+export function availableTaxYears(rules: TaxRuleDoc[]): number[] {
+  return [...new Set(rules.map((r) => r.taxYear))].sort((a, b) => b - a);
+}
+
 export function calculate(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const fn = calculators[rule.countryCode];
   if (!fn) throw new Error(`No calculator for country ${rule.countryCode}`);
