@@ -117,8 +117,25 @@ export interface CountryDoc {
   active: boolean;
 }
 
+export interface Housing {
+  location: "capital" | "national";
+  bedrooms: 1 | 2 | 3;
+}
+
+export interface RentTable {
+  /** the city the capital figures are for */
+  capitalName: string;
+  /** monthly rent in EUR by number of bedrooms */
+  capital: Record<1 | 2 | 3, number>;
+  national: Record<1 | 2 | 3, number>;
+  sourceName: string;
+  sourceUrl: string;
+}
+
 export interface CostOfLivingDoc {
   countryCode: string;
+  /** market rent estimates; absent where the country has none */
+  rents?: RentTable;
   /** Eurostat comparative price level for household consumption, EU27 = 100 */
   priceLevel: number;
   referenceYear: number;

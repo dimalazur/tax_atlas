@@ -41,6 +41,8 @@ export default defineSchema({
     // Eurostat comparative price level for household consumption, EU27 = 100
     priceLevel: v.number(),
     referenceYear: v.number(),
+    // market rent estimates by location and dwelling size, with their own source
+    rents: v.optional(v.any()),
     sourceName: v.string(),
     sourceUrl: v.string(),
     verifiedAt: v.string(),

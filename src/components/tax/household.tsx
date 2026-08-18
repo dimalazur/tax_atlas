@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { parseHousing } from "@/lib/tax/cost";
 import { selectRegion } from "@/lib/tax/engine";
 import type {
   EligibilityProfile,
@@ -58,6 +59,9 @@ export interface HouseholdState {
   /** rank by purchasing power instead of nominal euros */
   adjustPrices: boolean;
   setAdjustPrices: (v: boolean) => void;
+  /** chosen dwelling as a URL value, e.g. "capital-2"; "" = housing not counted */
+  housingStr: string;
+  setHousingStr: (v: string) => void;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
@@ -106,6 +110,7 @@ export function useHouseholdState(): HouseholdState {
   const [recentlyResidentStr, setRecentlyResidentStr] = useState("");
   const [declared, setDeclaredMap] = useState<Record<string, boolean>>({});
   const [adjustPrices, setAdjustPrices] = useState(false);
+  const [housingStr, setHousingStr] = useState("");
   const [urlReady, setUrlReady] = useState(false);
 
   const setDeclared = useCallback((checkId: string, value: boolean) => {
@@ -156,6 +161,8 @@ export function useHouseholdState(): HouseholdState {
       setDeclaredMap(Object.fromEntries(declarations.map((id) => [id, true])));
     }
     if (q.get("col") === "1") setAdjustPrices(true);
+    const housing = q.get("housing");
+    if (housing && parseHousing(housing)) setHousingStr(housing);
     setUrlReady(true);
   }, [setRegions, setRegimes]);
 
@@ -179,8 +186,9 @@ export function useHouseholdState(): HouseholdState {
     const declareStr = Object.keys(declared).sort().join(",");
     if (declareStr) q.set("declare", declareStr);
     if (adjustPrices) q.set("col", "1");
+    if (housingStr) q.set("housing", housingStr);
     return `?${q.toString()}`;
-  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices]);
+  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices, housingStr]);
 
   useEffect(() => {
     if (!urlReady) return;
@@ -214,6 +222,8 @@ export function useHouseholdState(): HouseholdState {
     profile,
     adjustPrices,
     setAdjustPrices,
+    housingStr,
+    setHousingStr,
     search,
   };
 }

@@ -44,6 +44,7 @@ export default function MethodologyPage() {
           <li>Expat regimes beyond the four modeled (Beckham, IFICI, 30% ruling, ryczałt) — and for those four, only the conditions a short questionnaire can settle.</li>
           <li>Deductions beyond the standard ones: mortgage, pensions, donations, professional expenses above flat allowances.</li>
           <li>Capital, rental, or foreign income; wealth taxes; VAT and consumption taxes.</li>
+          <li>Cost of living beyond the price-level index and the rent table — utilities, transport, childcare and healthcare are not counted.</li>
           <li>Tax residency rules and treaties — results assume full-year residency in each country.</li>
         </ul>
       </section>
@@ -140,6 +141,56 @@ export default function MethodologyPage() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {ruleset && ruleset.costOfLiving?.some((c) => c.rents) && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-lg font-semibold">Rents</h2>
+          <p className="mb-2 text-sm text-muted-foreground">
+            Used only by the optional &ldquo;subtract rent&rdquo; comparison. These are
+            market estimates for a typical furnished flat, not quotes — a real lease can
+            differ widely by district, condition and timing. Monthly EUR ·{" "}
+            <a
+              href={ruleset.costOfLiving.find((c) => c.rents)!.rents.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4"
+            >
+              {ruleset.costOfLiving.find((c) => c.rents)!.rents.sourceName}
+            </a>
+          </p>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
+                  <th className="px-3 py-2 font-medium">Country</th>
+                  <th className="px-3 py-2 font-medium">Capital</th>
+                  <th className="px-3 py-2 font-medium">1 / 2 / 3-bed, capital</th>
+                  <th className="px-3 py-2 font-medium">1 / 2 / 3-bed, national</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ruleset.costOfLiving
+                  .filter((c) => c.rents)
+                  .map((c) => (
+                    <tr key={c.countryCode} className="border-b last:border-b-0">
+                      <td className="px-3 py-2">
+                        {ruleset.countries.find((x) => x.code === c.countryCode)?.name ??
+                          c.countryCode}
+                      </td>
+                      <td className="px-3 py-2">{c.rents.capitalName}</td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                        {[1, 2, 3].map((b) => c.rents.capital[b]).join(" / ")}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                        {[1, 2, 3].map((b) => c.rents.national[b]).join(" / ")}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

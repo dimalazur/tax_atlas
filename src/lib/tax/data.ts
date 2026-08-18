@@ -85,14 +85,61 @@ const PRICE_LEVEL_SOURCE = {
   referenceYear: 2024,
 };
 
+const RENT_SOURCE = {
+  sourceName: "Numbeo — median asking rents for a furnished apartment",
+  sourceUrl: "https://www.numbeo.com/cost-of-living/",
+};
+
+/** monthly EUR asking rents for a typical flat; market estimates, never quotes */
+const rents = (
+  capitalName: string,
+  capital: [number, number, number],
+  national: [number, number, number],
+) => ({
+  capitalName,
+  capital: { 1: capital[0], 2: capital[1], 3: capital[2] },
+  national: { 1: national[0], 2: national[1], 3: national[2] },
+  ...RENT_SOURCE,
+});
+
 /** price levels are transcribed from the published Eurostat table, not yet re-verified */
 export const costOfLiving = [
-  { countryCode: "DE", priceLevel: 109.1, ...PRICE_LEVEL_SOURCE },
-  { countryCode: "FR", priceLevel: 108.6, ...PRICE_LEVEL_SOURCE },
-  { countryCode: "ES", priceLevel: 91.4, ...PRICE_LEVEL_SOURCE },
-  { countryCode: "PT", priceLevel: 88.9, ...PRICE_LEVEL_SOURCE },
-  { countryCode: "NL", priceLevel: 115.6, ...PRICE_LEVEL_SOURCE },
-  { countryCode: "PL", priceLevel: 60.4, ...PRICE_LEVEL_SOURCE },
+  {
+    countryCode: "DE",
+    priceLevel: 109.1,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Berlin", [1250, 1750, 2300], [900, 1250, 1600]),
+  },
+  {
+    countryCode: "FR",
+    priceLevel: 108.6,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Paris", [1350, 2000, 2700], [800, 1100, 1400]),
+  },
+  {
+    countryCode: "ES",
+    priceLevel: 91.4,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Madrid", [1250, 1750, 2300], [850, 1150, 1450]),
+  },
+  {
+    countryCode: "PT",
+    priceLevel: 88.9,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Lisbon", [1300, 1850, 2400], [850, 1150, 1450]),
+  },
+  {
+    countryCode: "NL",
+    priceLevel: 115.6,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Amsterdam", [1900, 2600, 3300], [1250, 1650, 2050]),
+  },
+  {
+    countryCode: "PL",
+    priceLevel: 60.4,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Warsaw", [900, 1250, 1650], [650, 900, 1150]),
+  },
 ];
 
 export const countries = [

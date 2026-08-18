@@ -12,7 +12,13 @@ import {
   marginalRate,
   selectRule,
 } from "@/lib/tax/engine";
-import { adjustForPrices, priceLevelOf } from "@/lib/tax/cost";
+import {
+  HOUSING_CHOICES,
+  adjustForPrices,
+  annualRent,
+  parseHousing,
+  priceLevelOf,
+} from "@/lib/tax/cost";
 import { countryContent } from "@/lib/tax/countryContent";
 import type {
   CountryResult,
@@ -62,8 +68,12 @@ interface RankedResult {
   input: HouseholdInput;
   /** EU27 = 100; undefined when the country has no published level */
   priceLevel?: number;
-  /** net restated in EU-average prices */
-  adjustedEUR: number;
+  /** a year of rent for the chosen dwelling; undefined when housing is not counted */
+  rentEUR?: number;
+  /** which dwelling that rent is for, e.g. "Berlin, 2-bedroom" */
+  rentLabel?: string;
+  /** the figure the ranking uses, after whichever adjustments are switched on */
+  comparedEUR: number;
 }
 
 export default function Home() {
@@ -82,11 +92,14 @@ export default function Home() {
     regimes,
     adjustPrices,
     setAdjustPrices,
+    housingStr,
+    setHousingStr,
     search,
   } = household;
 
   const years = ruleset ? availableTaxYears(ruleset.rules as unknown as TaxRuleDoc[]) : [];
   const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
+  const housing = parseHousing(housingStr);
 
   const results: RankedResult[] | null = useMemo(() => {
     if (!ruleset) return null;
@@ -127,6 +140,14 @@ export default function Home() {
         const grossLocal = input.grossAnnual + input.spouseGrossAnnual;
         const toEUR = (n: number) => n / localFactor;
         const priceLevel = priceLevelOf(ruleset.costOfLiving ?? [], country.code);
+        const rentEUR = annualRent(ruleset.costOfLiving ?? [], country.code, housing);
+        const capitalName = (ruleset.costOfLiving ?? []).find(
+          (c) => c.countryCode === country.code,
+        )?.rents?.capitalName;
+        const rentLabel =
+          housing && rentEUR !== undefined
+            ? `${housing.location === "capital" ? (capitalName ?? "capital") : "national average"}, ${housing.bedrooms}-bedroom`
+            : undefined;
         const prevRule = selectRule(
           allRules,
           country.code,
@@ -153,16 +174,19 @@ export default function Home() {
           regimeOptions,
           input,
           priceLevel,
-          adjustedEUR: adjustForPrices(toEUR(result.netAnnual), priceLevel),
+          rentEUR,
+          rentLabel,
+          comparedEUR: adjustForPrices(
+            toEUR(result.netAnnual) - (rentEUR ?? 0),
+            adjustPrices ? priceLevel : undefined,
+          ),
         });
       } catch {
         // country without a working calculator is skipped
       }
     }
-    return out.sort((a, b) =>
-      adjustPrices ? b.adjustedEUR - a.adjustedEUR : b.netEUR - a.netEUR,
-    );
-  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes, adjustPrices]);
+    return out.sort((a, b) => b.comparedEUR - a.comparedEUR);
+  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes, adjustPrices, housing]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -201,9 +225,31 @@ export default function Home() {
             />
             <span>Adjust for local prices (purchasing power)</span>
           </label>
-          {adjustPrices && (
-            <span className="text-xs text-muted-foreground">
-              Ranked by net income restated in EU-average prices.
+          <label className="flex items-center gap-2">
+            <span>Subtract rent for</span>
+            <select
+              className="rounded-md border bg-background px-2 py-1 text-sm"
+              value={housingStr}
+              onChange={(e) => setHousingStr(e.target.value)}
+            >
+              <option value="">no housing</option>
+              {HOUSING_CHOICES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(adjustPrices || housing) && (
+            <span className="w-full text-xs text-muted-foreground">
+              Ranked by {housing ? "net income after rent" : "net income"}
+              {adjustPrices && " restated in EU-average prices"}.
+              {adjustPrices && housing && (
+                <>
+                  {" "}
+                  The price index already includes housing, so the two adjustments overlap.
+                </>
+              )}
             </span>
           )}
         </div>
@@ -339,15 +385,19 @@ function CountryCard({
               </div>
               <div className="text-right">
                 <div className="text-lg font-semibold tabular-nums">
-                  {fmt(adjustPrices ? r.adjustedEUR : r.netEUR, "EUR")}
+                  {fmt(r.comparedEUR, "EUR")}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {adjustPrices ? "at EU-average prices" : "net / year"}
+                  {r.rentEUR !== undefined ? "after rent" : "net"}
+                  {adjustPrices ? ", EU-average prices" : " / year"}
                 </div>
-                {adjustPrices && (
+                {(adjustPrices || r.rentEUR !== undefined) && (
                   <div className="text-xs text-muted-foreground">
                     {fmt(r.netEUR, "EUR")} nominal
-                    {r.priceLevel !== undefined && <> · prices {r.priceLevel}</>}
+                    {r.rentEUR !== undefined && <> · rent {fmt(r.rentEUR, "EUR")}</>}
+                    {adjustPrices && r.priceLevel !== undefined && (
+                      <> · prices {r.priceLevel}</>
+                    )}
                   </div>
                 )}
               </div>
@@ -404,6 +454,19 @@ function CountryCard({
               ))}
               <Separator className="my-1" />
               <BreakdownRow label="Net take-home" value={fmt(r.netEUR, "EUR")} strong />
+              {r.rentEUR !== undefined && (
+                <>
+                  <BreakdownRow
+                    label={`Rent — ${r.rentLabel} (${fmt(r.rentEUR / 12, "EUR")}/month)`}
+                    value={`− ${fmt(r.rentEUR, "EUR")}`}
+                  />
+                  <BreakdownRow
+                    label="Left after housing"
+                    value={fmt(r.netEUR - r.rentEUR, "EUR")}
+                    strong
+                  />
+                </>
+              )}
               <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
                 <span>Marginal rate: {pct(r.marginal)}</span>
                 {r.result.employerCostAnnual !== null && (

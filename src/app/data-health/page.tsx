@@ -210,6 +210,25 @@ export default function DataHealthPage() {
                   </a>
                 </p>
               ))}
+              {ruleset.costOfLiving.some((c) => c.rents) && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Rent estimates for {ruleset.costOfLiving.filter((c) => c.rents).length}{" "}
+                  countries share the same status and verification date ·{" "}
+                  <a
+                    href={ruleset.costOfLiving.find((c) => c.rents)!.rents.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    {ruleset.costOfLiving.find((c) => c.rents)!.rents.sourceName}
+                  </a>{" "}
+                  — market estimates, not quotes; see the{" "}
+                  <Link href="/methodology" className="underline underline-offset-4">
+                    methodology page
+                  </Link>{" "}
+                  for the table.
+                </p>
+              )}
             </section>
           )}
 
