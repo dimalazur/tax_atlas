@@ -1,7 +1,8 @@
 # Spec 001 — Europe Tax Comparison Calculator
 
-Status: `ready-for-agent`
+Status: `delivered` (see [Delivery Record](#delivery-record))
 Date: 2026-08-17
+Delivered: 2026-08-18
 Origin: grilling session + competitor research ([tax-calculator-landscape.md](../research/tax-calculator-landscape.md))
 
 ## Problem Statement
@@ -79,4 +80,30 @@ Launch scope: Germany, France, Spain, Portugal, Netherlands, Poland.
 
 - The competitive moat identified in research is **trust**: provenance-first UX plus a hand-verified, versioned dataset. Nothing in this spec should trade that away for coverage breadth.
 - The engine/params split means adding a country is: one calculator function + one parameter document + fixtures; adding a special regime later is a new rule row with its own regime name, params, and provenance.
-- All 12 seeded rules currently carry `status: draft`. The next milestone after this spec is the verification pass: check each country against its official calculator, add the corresponding fixtures, and flip statuses to `verified`.
+- The verification pass this spec named as its next milestone is done: all 12 launch rules carry `status: verified`, each backed by a fixture. See the Delivery Record below for how the two employment types were verified differently.
+
+## Delivery Record
+
+*Added 2026-08-18. What actually shipped against this spec, and where later specs have moved the ground under it.*
+
+### The verification pass
+
+The closing note above asked for each country to be checked against its official calculator and flipped to `verified`. All 12 launch rules — Germany, France, Spain, Portugal, Netherlands and Poland, employee and self-employed, tax year 2025 — now carry that status, and `provenance.test.ts` pins the roster so a rule cannot wear the badge without a fixture behind it.
+
+The two employment types did not get the same treatment, and the difference is worth stating rather than leaving for someone to discover. The employee regimes were checked against the official calculators this spec names. The self-employed regimes have no comparable national calculator, so each was verified by deriving the tax independently from the statute and comparing against the engine — which catches a wrong step order but not a wrong published rate. The derivation was calibrated first: at €60k single it reproduces the official employee nets within €6 for ES/PT/NL/PL, drifting €256 (DE) and €216 (FR) exactly where those rules declare their approximations. A maintainer countersigning the six self-employed rules against primary sources would be worth more than repeating the derivation.
+
+### The three testing seams
+
+All three are built.
+
+- **Primary — the pure engine**: `src/lib/tax/fixtures.test.ts`, 38 tests across the household shapes this spec lists, plus the property checks in `engine.test.ts`. Fixture tolerances are tight enough to pin the rounding rules; a €1 error in the German splitting table fails exactly one fixture.
+- **Secondary — the freshness mutation**: `convex/freshness.test.ts` through `convex-test`, with the staleness *policy* separated into `provenance.test.ts` where the clock is a parameter. The exact 180-day boundary is only pinnable there; the mutation reads the wall clock, so its tests bracket the window at 179 and 181 days.
+- **Third — UI end-to-end**: `e2e/`, Playwright against the real dev stack, run with `npm run test:e2e`. It covers each clause of the third-seam bullet above. The suite only reads, so it cannot seed the backend it needs; `e2e/global-setup.ts` checks the backend is up and seeded and says how to fix it when it isn't.
+
+### Superseded by later specs
+
+Read this spec's scope statements against specs 002 and 003 before treating anything here as current.
+
+- **Launch scope of six countries** — spec 002 extended coverage to seventeen. The six remain the anchor for the verified roster and the e2e assertions.
+- **Story 22's "no unreviewed data ever reaches users"** — spec 002 deliberately reversed the *consequence* while keeping the *rule*. Automation may now write parameters through a gate, and what it writes is live and badged `unreviewed`; it can never award itself `verified`. Human approval remains the only trusted write path, and per spec 002's story 101 it stays a command-line action rather than an in-browser one — an in-browser review interface and the admin authentication it would need are explicitly out of scope there.
+- **Several out-of-scope items** — expat regimes, cost of living, saved comparisons and per-country pages were all reversed by spec 002, which marks each reversal in its own decision list.
