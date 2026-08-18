@@ -445,7 +445,7 @@ const rules2025: RuleSeed[] = [
     countryCode: "ES",
     taxYear: 2025,
     employmentType: "employee",
-    regimeName: "Standard (state + average regional scale)",
+    regimeName: "Standard (state + regional scale)",
     params: esParams,
     sourceName: "Agencia Tributaria",
     sourceUrl: "https://sede.agenciatributaria.gob.es/",

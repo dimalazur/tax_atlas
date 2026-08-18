@@ -71,6 +71,8 @@ function deZoneRows(p: DEParams): BracketRow[] {
 export interface CountryContent {
   /** how this country's system works, in plain language */
   mechanism: Record<EmploymentType, string[]>;
+  /** what this country's region options mean, as a form label */
+  regionLabel?: string;
   bracketTable: (
     params: unknown,
     employmentType: EmploymentType,
@@ -85,6 +87,7 @@ export interface CountryContent {
 
 export const countryContent: Record<string, CountryContent> = {
   DE: {
+    regionLabel: "Church tax",
     mechanism: {
       employee: [
         "Income tax follows the official §32a EStG formula: a tax-free basic allowance, two progressive zones where the marginal rate climbs smoothly from 14% to 42%, then flat 42% and 45% zones.",
@@ -165,6 +168,7 @@ export const countryContent: Record<string, CountryContent> = {
   },
 
   ES: {
+    regionLabel: "Autonomous community",
     mechanism: {
       employee: [
         "IRPF uses the combined state + regional scale. Instead of a tax-free bracket, Spain taxes the full base and then subtracts the tax computed on the personal and family minimum (mínimo personal y familiar) — €5,550 per adult plus rising amounts per child.",

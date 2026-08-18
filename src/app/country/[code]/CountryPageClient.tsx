@@ -4,7 +4,13 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
-import { availableTaxYears, calculate, marginalRate, selectRule } from "@/lib/tax/engine";
+import {
+  availableRegions,
+  availableTaxYears,
+  calculate,
+  marginalRate,
+  selectRule,
+} from "@/lib/tax/engine";
 import { countryContent } from "@/lib/tax/countryContent";
 import type { HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +36,7 @@ export function CountryPageClient({ code }: { code: string }) {
     spouseIncomeStr,
     children,
     taxYearStr,
+    regions,
     search,
   } = household;
 
@@ -43,6 +50,8 @@ export function CountryPageClient({ code }: { code: string }) {
   const otherType = employmentType === "employee" ? "self_employed" : "employee";
   const rule = selectRule(allRules, code, employmentType, taxYear);
   const otherRule = selectRule(allRules, code, otherType, taxYear);
+  const regionOptions = rule ? availableRegions(rule) : [];
+  const regionCode = regions[code];
 
   const eurPln =
     ruleset?.exchangeRates.find((r) => r.base === "EUR" && r.quote === "PLN")?.rate ?? 4.26;
@@ -65,6 +74,7 @@ export function CountryPageClient({ code }: { code: string }) {
       maritalStatus,
       children: Number(children),
       employmentType,
+      region: regionCode,
     };
     const result = calculate(rule, input);
     const grossTotal = grossLocal + spouseLocal;
@@ -149,6 +159,7 @@ export function CountryPageClient({ code }: { code: string }) {
     maritalStatus,
     children,
     employmentType,
+    regionCode,
   ]);
 
   if (ruleset && !country) {
@@ -234,7 +245,19 @@ export function CountryPageClient({ code }: { code: string }) {
         )}
       </header>
 
-      <HouseholdForm state={household} years={years} />
+      <HouseholdForm
+        state={household}
+        years={years}
+        region={
+          regionOptions.length > 1
+            ? {
+                countryCode: code,
+                options: regionOptions,
+                label: content?.regionLabel ?? "Region",
+              }
+            : undefined
+        }
+      />
 
       {!ruleset && <p className="text-sm text-muted-foreground">Loading tax rules…</p>}
 
@@ -372,7 +395,7 @@ export function CountryPageClient({ code }: { code: string }) {
 
           <div className="mb-8 grid gap-4 sm:grid-cols-2">
             {(() => {
-              const table = content.bracketTable(rule.params, employmentType);
+              const table = content.bracketTable(rule.params, employmentType, regionCode);
               return (
                 table && (
                   <Card className="py-4">
@@ -404,7 +427,7 @@ export function CountryPageClient({ code }: { code: string }) {
                 <h3 className="mb-2 text-sm font-semibold">Key parameters</h3>
                 <table className="w-full text-sm">
                   <tbody>
-                    {content.parameters(rule.params, employmentType).map((row) => (
+                    {content.parameters(rule.params, employmentType, regionCode).map((row) => (
                       <tr key={row.label} className="border-b last:border-b-0">
                         <td className="py-1.5 pr-2 text-muted-foreground">{row.label}</td>
                         <td className="py-1.5 text-right tabular-nums">{row.value}</td>
@@ -433,7 +456,7 @@ export function CountryPageClient({ code }: { code: string }) {
             </a>
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-            {rule.assumptions.map((a: string) => (
+            {(model?.result.notes ?? rule.assumptions).map((a: string) => (
               <li key={a}>{a}</li>
             ))}
           </ul>

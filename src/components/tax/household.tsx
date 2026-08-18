@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import type { EmploymentType, MaritalStatus } from "@/lib/tax/types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { EmploymentType, MaritalStatus, RegionOption } from "@/lib/tax/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +30,10 @@ export interface HouseholdState {
   /** empty string = latest available tax year */
   taxYearStr: string;
   setTaxYearStr: (v: string) => void;
+  /** country code → chosen region code; a missing country uses its default region */
+  regions: Record<string, string>;
+  /** an empty region code returns the country to its default region */
+  setRegion: (countryCode: string, regionCode: string) => void;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
@@ -43,7 +47,17 @@ export function useHouseholdState(): HouseholdState {
   const [spouseIncomeStr, setSpouseIncomeStr] = useState("0");
   const [children, setChildren] = useState("0");
   const [taxYearStr, setTaxYearStr] = useState("");
+  const [regions, setRegions] = useState<Record<string, string>>({});
   const [urlReady, setUrlReady] = useState(false);
+
+  const setRegion = useCallback((countryCode: string, regionCode: string) => {
+    setRegions((prev) => {
+      const next = { ...prev };
+      if (regionCode) next[countryCode] = regionCode;
+      else delete next[countryCode];
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -59,6 +73,12 @@ export function useHouseholdState(): HouseholdState {
     if (kids && Number(kids) <= 5) setChildren(kids);
     const year = q.get("year");
     if (year && /^\d{4}$/.test(year)) setTaxYearStr(year);
+    const parsedRegions: Record<string, string> = {};
+    for (const pair of (q.get("region") ?? "").split(",")) {
+      const m = /^([A-Za-z]{2}):([A-Za-z0-9]{1,8})$/.exec(pair);
+      if (m) parsedRegions[m[1].toUpperCase()] = m[2].toUpperCase();
+    }
+    if (Object.keys(parsedRegions).length > 0) setRegions(parsedRegions);
     setUrlReady(true);
   }, []);
 
@@ -73,8 +93,13 @@ export function useHouseholdState(): HouseholdState {
     }
     if (children !== "0") q.set("children", children);
     if (taxYearStr) q.set("year", taxYearStr);
+    const regionStr = Object.keys(regions)
+      .sort()
+      .map((c) => `${c}:${regions[c]}`)
+      .join(",");
+    if (regionStr) q.set("region", regionStr);
     return `?${q.toString()}`;
-  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr]);
+  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions]);
 
   useEffect(() => {
     if (!urlReady) return;
@@ -96,11 +121,61 @@ export function useHouseholdState(): HouseholdState {
     setChildren,
     taxYearStr,
     setTaxYearStr,
+    regions,
+    setRegion,
     search,
   };
 }
 
-export function HouseholdForm({ state, years }: { state: HouseholdState; years?: number[] }) {
+/** region picker for one country; renders nothing when the country has no regional variation */
+export function RegionSelect({
+  countryCode,
+  options,
+  label,
+  state,
+}: {
+  countryCode: string;
+  options: RegionOption[];
+  label: string;
+  state: HouseholdState;
+}) {
+  if (options.length < 2) return null;
+  const fallback = options.find((o) => o.default) ?? options[0];
+  const chosen = state.regions[countryCode];
+  const value = options.some((o) => o.code === chosen) ? chosen : fallback.code;
+  const id = `region-${countryCode.toLowerCase()}`;
+
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        value={value}
+        onValueChange={(v) => state.setRegion(countryCode, v === fallback.code ? "" : v)}
+      >
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.code} value={o.code}>
+              {o.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+export function HouseholdForm({
+  state,
+  years,
+  region,
+}: {
+  state: HouseholdState;
+  years?: number[];
+  region?: { countryCode: string; options: RegionOption[]; label: string };
+}) {
   const {
     incomeStr,
     setIncomeStr,
@@ -213,6 +288,8 @@ export function HouseholdForm({ state, years }: { state: HouseholdState; years?:
             </Select>
           </div>
         )}
+
+        {region && <RegionSelect {...region} state={state} />}
 
         {maritalStatus === "married" && (
           <div className="grid gap-2 sm:col-span-2">

@@ -32,6 +32,8 @@ interface Props {
   eurPln: number;
   currentIncomeEUR: number;
   taxYear?: number;
+  /** country code → chosen region code */
+  regions?: Record<string, string>;
 }
 
 interface Series {
@@ -50,6 +52,7 @@ export function SweepChart({
   eurPln,
   currentIncomeEUR,
   taxYear,
+  regions,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -73,13 +76,14 @@ export function SweepChart({
           maritalStatus,
           children,
           employmentType,
+          region: regions?.[country.code],
         };
         return { gross, net: calculate(rule, input).netAnnual / localFactor };
       });
       out.push({ country, color: i % 6, points });
     });
     return out;
-  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, eurPln, grossValues, taxYear]);
+  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, eurPln, grossValues, taxYear, regions]);
 
   const yMax = useMemo(
     () => Math.max(...series.flatMap((s) => s.points.map((p) => p.net)), 1),
