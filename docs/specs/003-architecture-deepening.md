@@ -1,7 +1,8 @@
 # Spec 003: Architecture Deepening
 
-Status: ready-for-agent
+Status: `delivered` (see [Delivery Record](#delivery-record))
 Date: 2026-08-18
+Delivered: 2026-08-18
 Builds on: [Spec 001 — Europe Tax Comparison Calculator](001-europe-tax-comparison-calculator.md), [Spec 002 — Depth & Trust Expansion](002-depth-and-trust-expansion.md)
 
 ## Problem Statement
@@ -141,3 +142,34 @@ Increment 1 is first because it is small and fixes the trust bug; 2 is an indepe
 - The data-health page will look *worse* after increment 1 — fewer green badges. That is the feature: the page stops reporting the seed run and starts reporting reality. Twelve rules currently hold `verified` by default; only six have an official-calculator fixture behind them, so the verified count lands at 6 of 54 until a re-verification pass runs.
 - Increments 3+4 are the same migration seen from two sides; an implementer may interleave them per country (move the country, then deepen its calculator) rather than treating them as separate passes.
 - The hover-shift chart fix (committed just before this spec) was applied to both chart components separately — a live demonstration of why increment 2 exists.
+
+## Delivery Record
+
+*Added 2026-08-18, from an audit of the code against each increment.*
+
+All six increments shipped. The engine's public interface held — no existing test's *call* was edited, which was the migration's stated safety condition.
+
+### Increment by increment
+
+1. **Honest seed defaults and one rule document type.** `buildSeedDocuments` in `provenance.ts` defaults an unstated status to `draft`; `RuleSeed` is now `Omit<TaxRuleDoc, …>` rather than a second declaration; `STALE_AFTER_DAYS` is exported once from `provenance.ts` and consumed by both the freshness cron and the data-health page; `toRuleDoc`/`toRuleDocs` is the single database-seam adapter. The schema carries no dead starter table.
+2. **Chart consolidation.** `SweepChart` keeps only rules → series and delegates rendering to `MiniLineChart`; `chartTheme.ts` owns the palette and the CSS-variable convention.
+3. **One module per country.** Seventeen modules under `countries/`, each exporting one `CountryModule`. The registry in `countries/index.ts` derives the calculator dictionary, the seed list, the content lookup and the currency list from a single array — registration is one entry in one place rather than four. The array itself is still hand-written rather than glob-assembled, which is the story's *effect* met by a slightly different means than its wording implies.
+4. **Per-person combinator.** `perPerson` in `countries/common.ts`, with joint-assessment countries hand-written as the spec directed.
+5. **Page seams.** `rankCountries(ruleset, snapshot)` and `buildCountryModel(…)` are pure functions in the tax layer. A country whose rule throws returns in `failed` and is rendered as a named failure on both the comparison and the data-health page — the silent catch-and-drop is gone.
+6. **Data module split by change driver.** `data.ts` is 19 lines of assembly; `exchangeRates.ts`, `costOfLiving.ts`, `priorYear.ts` and `countries/history.ts` each hold one change driver. Cost-of-living and FX carry their own verification dates.
+
+### Not taken up
+
+**Story 27 — rate/amount parameter types.** No country module adopted the distinction, and `updates.ts` still infers kind from magnitude (`isRate`). The spec called this opportunistic and explicitly not required, so this is a deferral rather than a gap; it does mean the update gate's bounds checks remain heuristic for every country.
+
+### What has moved since
+
+- **The safety net grew.** The spec counted 631 tests across 13 suites; there are now 759 across 22 files, including the two seams spec 001 was still missing.
+- **`convex-test` is now a dependency.** The spec put a backend harness out of scope, "revisit only if those transitions grow policy" — that judgement stands for `propose`/`approve`/`revert`, which remain untested and unchanged. The harness arrived for a different mutation (the freshness job, spec 002 story 43), so the cost of revisiting has dropped even though the reason has not.
+- **The re-verification pass this spec deferred has run.** Further Notes predicted "the verified count lands at 6 of 54 until a re-verification pass runs". It is now 12 of 54: the six employee rules against official calculators, the six self-employed rules against independent statute derivations. See spec 001's Delivery Record for why those two are not the same standard of evidence.
+
+### The one thing story 6 does not reach
+
+Story 6 asked that each *dataset* carry its own verification date, and it does. But rules share a single `VERIFIED_AT` constant in `data.ts` that `buildSeedDocuments` stamps onto all 54 of them, and no country module states a date of its own. So a per-*rule* verification date is not expressible: the twelve rules checked on 2026-08-18 display 2026-08-17 along with everything else, and the data-health page's "oldest verification" still reports the seed run rather than the checking for rules — the exact thing story 6 was written against, solved for two datasets out of three.
+
+Making the date per-rule is a small change to the seed shape (`verifiedAt` moves from the assembly constant onto the seed, defaulting to it) and is worth doing before the next verification pass, since until then every pass is unrecordable.
