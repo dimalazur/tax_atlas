@@ -29,6 +29,7 @@ Eight increments, in recommended build order, each shippable independently:
 6. **Employer-cost / reverse view** — a mode that ranks countries by total employer cost for a given gross, and a gross-for-net solver ("what gross yields €X net here?").
 7. **More countries** — Italy, Austria, Czechia, Romania, following the established engine + verification pattern.
 8. **Test hardening** — the two agreed-but-unbuilt seams from Spec 001: convex-test coverage for the freshness mutation and a Playwright e2e suite for the core UI flows.
+9. **Historical tax years** — prior-year rule sets (starting with 2024) selectable across the app, with a year-over-year net delta wherever two consecutive years exist. *(Added 2026-08-18, reversing the original out-of-scope decision.)*
 
 ## User Stories
 
@@ -101,6 +102,14 @@ Eight increments, in recommended build order, each shippable independently:
 44. As the maintainer, I want a Playwright suite covering the core loop (enter income → ranked cards; change household → re-rank; reload a shared URL → same state; open methodology), so that UI regressions are caught before users see them.
 45. As the maintainer, I want e2e tests to run against seeded local data, so that they are deterministic and don't depend on production state.
 
+### Historical tax years
+
+46. As a user who filed last year, I want to switch the whole comparison to a previous tax year, so that I can check the numbers against a payslip or return I actually have.
+47. As a user, I want the selected tax year included in shareable URLs, so that a shared link reproduces the same year I was looking at.
+48. As a user, I want each result card and country page to state which tax year produced its numbers, so that a screenshot can never silently mix years.
+49. As a user, I want a year-over-year net delta (absolute and percent) wherever both years exist for my inputs, so that I can see whether a country got better or worse for me.
+50. As a skeptical user, I want prior-year rules to carry the same provenance and verification status as current ones — and to be visibly badged until verified, so that history never dilutes the trust standard.
+
 ## Implementation Decisions
 
 - **Build order** is the numbered order above; each increment ships and is committed independently (small, human-style commits per established convention).
@@ -111,13 +120,14 @@ Eight increments, in recommended build order, each shippable independently:
 - **Cost-of-living adjustment** uses Eurostat comparative price level indices stored in a new small Convex table (country, index value, reference year, provenance fields), seeded like everything else and shown on the data health page. Adjustment is a display-layer division; the engine stays price-unaware.
 - **Employer-cost view** is a view-mode switch on the comparison page. Employer cost already comes from the engine. Gross-for-net is a numeric solver (bisection over the monotonic net function) in the pure TS layer, not per-country closed forms.
 - **New countries** follow the Spec 001 pattern exactly: pure calculator per country, params-as-data with provenance, official-source verification pass with fixture tests before status flips to verified, local currency handled via the existing exchange-rate table (CZK, RON added alongside PLN).
+- **Historical tax years** reuse the existing schema: `taxYear` is already on every rule document, so history is additional rule documents, not a schema change. Rule selection everywhere goes through one year-aware helper (requested year, falling back to the latest available); the selected year joins the shared URL-parameter scheme. Prior-year rules are seeded as `draft` until they pass the same official-source verification as current rules, so the existing status badges and the data health page surface them honestly. The year-over-year delta is display-layer subtraction of two engine results; the engine stays year-unaware.
 - **No auth, no persistence of user inputs beyond URLs, local anonymous Convex** — all unchanged from Spec 001.
 
 ## Testing Decisions
 
 Good tests assert external behavior at the highest existing seam, never implementation details. The three seams agreed in Spec 001 remain the only seams; nothing new is introduced:
 
-- **Engine seam (vitest, primary)** — extended for: each special regime (sanity + at least one official fixture per regime), each new country (same sanity/property battery + official fixture as the existing six), the gross-for-net solver (round-trips: net(solve(target)) ≈ target across countries and incomes), and computation-step output (steps sum/compose to the final net). Prior art: the existing engine sanity tests and official-calculator fixture tests.
+- **Engine seam (vitest, primary)** — extended for: each special regime (sanity + at least one official fixture per regime), each new country (same sanity/property battery + official fixture as the existing six), the gross-for-net solver (round-trips: net(solve(target)) ≈ target across countries and incomes), computation-step output (steps sum/compose to the final net), and year-aware rule selection (exact year honored, missing year falls back to latest; every historical rule passes the same step invariants as current rules). Prior art: the existing engine sanity tests and official-calculator fixture tests.
 - **Convex seam (convex-test)** — the staleness mutation: rules verified recently stay verified, rules older than the threshold flip to stale, draft rules are untouched. Seeding invariants: every rule (including regimes) carries provenance; price-index rows carry provenance.
 - **UI seam (Playwright)** — the core loop against seeded local data: income entry → ranked cards; household change → re-rank; shared-URL reload → identical state; regime toggle → badge and re-rank; pair view → headline delta present; cost-of-living toggle → re-sort with both figures shown; data health page → counts match seeded statuses. Screenshot-free, assertion-based (roles/text), deterministic.
 
@@ -125,7 +135,7 @@ Client-side display math (currency conversion, price-level division, per-rule ag
 
 ## Out of Scope
 
-- Historical tax years or year-over-year comparison (current year only).
+- Tax years before 2024 (history starts one year back; deeper history only with a verification pass per year).
 - Wealth, capital-gains, inheritance, property, or corporate taxes — labor income only.
 - Regional variation within countries (Spanish autonomous communities, German church tax opt-outs, Italian regional/municipal surcharges are averaged or stated as assumptions, per the Spec 001 approach).
 - Regime eligibility *checking* — the UI states conditions; it does not adjudicate whether the user qualifies.
