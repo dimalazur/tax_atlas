@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { calculate } from "@/lib/tax/engine";
+import { calculate, selectRule } from "@/lib/tax/engine";
 import type { EmploymentType, HouseholdInput, MaritalStatus, TaxRuleDoc } from "@/lib/tax/types";
 
 const SERIES_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"];
@@ -31,6 +31,7 @@ interface Props {
   children: number;
   eurPln: number;
   currentIncomeEUR: number;
+  taxYear?: number;
 }
 
 interface Series {
@@ -48,6 +49,7 @@ export function SweepChart({
   children,
   eurPln,
   currentIncomeEUR,
+  taxYear,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -61,9 +63,7 @@ export function SweepChart({
   const series: Series[] = useMemo(() => {
     const out: Series[] = [];
     countries.forEach((country, i) => {
-      const rule = rules.find(
-        (r) => r.countryCode === country.code && r.employmentType === employmentType,
-      );
+      const rule = selectRule(rules, country.code, employmentType, taxYear);
       if (!rule) return;
       const localFactor = country.currency === "PLN" ? eurPln : 1;
       const points = grossValues.map((gross) => {
@@ -79,7 +79,7 @@ export function SweepChart({
       out.push({ country, color: i % 6, points });
     });
     return out;
-  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, eurPln, grossValues]);
+  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, eurPln, grossValues, taxYear]);
 
   const yMax = useMemo(
     () => Math.max(...series.flatMap((s) => s.points.map((p) => p.net)), 1),

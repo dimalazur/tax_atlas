@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { calculate, marginalRate } from "@/lib/tax/engine";
+import { availableTaxYears, calculate, marginalRate, selectRule } from "@/lib/tax/engine";
 import type {
   CountryResult,
   HouseholdInput,
@@ -40,6 +40,7 @@ interface RankedResult {
   effectiveRate: number;
   marginal: number;
   toEUR: (n: number) => number;
+  priorYear: { year: number; netEUR: number } | null;
 }
 
 export default function Home() {
@@ -53,8 +54,12 @@ export default function Home() {
     maritalStatus,
     spouseIncomeStr,
     children,
+    taxYearStr,
     search,
   } = household;
+
+  const years = ruleset ? availableTaxYears(ruleset.rules as unknown as TaxRuleDoc[]) : [];
+  const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
 
   const results: RankedResult[] | null = useMemo(() => {
     if (!ruleset) return null;
@@ -70,11 +75,10 @@ export default function Home() {
     const incomeEUR = income * (toEURFactor[inputCurrency] ?? 1);
     const spouseEUR = spouseIncome * (toEURFactor[inputCurrency] ?? 1);
 
+    const allRules = ruleset.rules as unknown as TaxRuleDoc[];
     const out: RankedResult[] = [];
     for (const country of ruleset.countries) {
-      const rule = ruleset.rules.find(
-        (r) => r.countryCode === country.code && r.employmentType === employmentType,
-      ) as TaxRuleDoc | undefined;
+      const rule = selectRule(allRules, country.code, employmentType, taxYear);
       if (!rule) continue;
 
       const localFactor = fromEURFactor[country.currency] ?? 1;
@@ -90,6 +94,11 @@ export default function Home() {
         const result = calculate(rule, input);
         const grossLocal = input.grossAnnual + input.spouseGrossAnnual;
         const toEUR = (n: number) => n / localFactor;
+        const prevRule = selectRule(allRules, country.code, employmentType, rule.taxYear - 1);
+        const priorYear =
+          prevRule && prevRule.taxYear === rule.taxYear - 1
+            ? { year: prevRule.taxYear, netEUR: toEUR(calculate(prevRule, input).netAnnual) }
+            : null;
         out.push({
           country,
           rule,
@@ -100,13 +109,14 @@ export default function Home() {
           effectiveRate: grossLocal > 0 ? 1 - result.netAnnual / grossLocal : 0,
           marginal: marginalRate(rule, input, 1000 * localFactor),
           toEUR,
+          priorYear,
         });
       } catch {
         // country without a working calculator is skipped
       }
     }
     return out.sort((a, b) => b.netEUR - a.netEUR);
-  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children]);
+  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -128,7 +138,7 @@ export default function Home() {
         </p>
       </header>
 
-      <HouseholdForm state={household} />
+      <HouseholdForm state={household} years={years} />
 
       {results === null && (
         <p className="text-sm text-muted-foreground">Loading tax rules…</p>
@@ -183,6 +193,7 @@ export default function Home() {
                     )?.rate ?? 4.26)
                   : 1)
               }
+              taxYear={taxYear}
             />
           </CardContent>
         </Card>
@@ -269,6 +280,15 @@ function CountryCard({ rank, r, search }: { rank: number; r: RankedResult; searc
                 {r.result.employerCostAnnual !== null && (
                   <span>
                     Total employer cost: {fmt(r.toEUR(r.result.employerCostAnnual), "EUR")}
+                  </span>
+                )}
+                {r.priorYear && (
+                  <span>
+                    vs {r.priorYear.year}: {r.netEUR >= r.priorYear.netEUR ? "+" : "−"}
+                    {fmt(Math.abs(r.netEUR - r.priorYear.netEUR), "EUR")} net (
+                    {r.netEUR >= r.priorYear.netEUR ? "+" : "−"}
+                    {((Math.abs(r.netEUR - r.priorYear.netEUR) / r.priorYear.netEUR) * 100).toFixed(1)}
+                    %)
                   </span>
                 )}
               </div>

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
-import { calculate, marginalRate } from "@/lib/tax/engine";
+import { availableTaxYears, calculate, marginalRate, selectRule } from "@/lib/tax/engine";
 import { countryContent } from "@/lib/tax/countryContent";
 import type { HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
@@ -29,16 +29,20 @@ export function CountryPageClient({ code }: { code: string }) {
     maritalStatus,
     spouseIncomeStr,
     children,
+    taxYearStr,
     search,
   } = household;
 
   const country = ruleset?.countries.find((c) => c.code === code);
-  const rule = ruleset?.rules.find(
-    (r) => r.countryCode === code && r.employmentType === employmentType,
-  ) as TaxRuleDoc | undefined;
-  const otherRule = ruleset?.rules.find(
-    (r) => r.countryCode === code && r.employmentType !== employmentType,
-  ) as TaxRuleDoc | undefined;
+  const allRules = useMemo(
+    () => (ruleset?.rules ?? []) as unknown as TaxRuleDoc[],
+    [ruleset],
+  );
+  const years = ruleset ? availableTaxYears(allRules) : [];
+  const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
+  const otherType = employmentType === "employee" ? "self_employed" : "employee";
+  const rule = selectRule(allRules, code, employmentType, taxYear);
+  const otherRule = selectRule(allRules, code, otherType, taxYear);
 
   const eurPln =
     ruleset?.exchangeRates.find((r) => r.base === "EUR" && r.quote === "PLN")?.rate ?? 4.26;
@@ -64,6 +68,12 @@ export function CountryPageClient({ code }: { code: string }) {
     };
     const result = calculate(rule, input);
     const grossTotal = grossLocal + spouseLocal;
+
+    const prevRule = selectRule(allRules, code, employmentType, rule.taxYear - 1);
+    const priorYear =
+      prevRule && prevRule.taxYear === rule.taxYear - 1
+        ? { year: prevRule.taxYear, net: calculate(prevRule, input).netAnnual }
+        : null;
 
     const grossValues: number[] = [];
     for (let g = GROSS_MIN_EUR; g <= GROSS_MAX_EUR; g += STEP_EUR) {
@@ -124,11 +134,14 @@ export function CountryPageClient({ code }: { code: string }) {
       marginal: marginalRate(rule, input, 1000 * localFactor),
       rateSeries,
       regimeSeries,
+      priorYear,
     };
   }, [
     country,
     rule,
     otherRule,
+    allRules,
+    code,
     eurPln,
     inputCurrency,
     incomeStr,
@@ -221,7 +234,7 @@ export function CountryPageClient({ code }: { code: string }) {
         )}
       </header>
 
-      <HouseholdForm state={household} />
+      <HouseholdForm state={household} years={years} />
 
       {!ruleset && <p className="text-sm text-muted-foreground">Loading tax rules…</p>}
 
@@ -238,6 +251,20 @@ export function CountryPageClient({ code }: { code: string }) {
                   {currency !== "EUR" && (
                     <div className="text-xs text-muted-foreground">
                       ≈ {fmtEUR(model.result.netAnnual / model.localFactor)}
+                    </div>
+                  )}
+                  {model.priorYear && (
+                    <div className="text-xs text-muted-foreground">
+                      vs {model.priorYear.year}:{" "}
+                      {model.result.netAnnual >= model.priorYear.net ? "+" : "−"}
+                      {fmt(Math.abs(model.result.netAnnual - model.priorYear.net))} (
+                      {model.result.netAnnual >= model.priorYear.net ? "+" : "−"}
+                      {(
+                        (Math.abs(model.result.netAnnual - model.priorYear.net) /
+                          model.priorYear.net) *
+                        100
+                      ).toFixed(1)}
+                      %)
                     </div>
                   )}
                 </div>

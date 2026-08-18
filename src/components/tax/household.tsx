@@ -27,6 +27,9 @@ export interface HouseholdState {
   setSpouseIncomeStr: (v: string) => void;
   children: string;
   setChildren: (v: string) => void;
+  /** empty string = latest available tax year */
+  taxYearStr: string;
+  setTaxYearStr: (v: string) => void;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
@@ -39,6 +42,7 @@ export function useHouseholdState(): HouseholdState {
   const [maritalStatus, setMaritalStatus] = useState<MaritalStatus>("single");
   const [spouseIncomeStr, setSpouseIncomeStr] = useState("0");
   const [children, setChildren] = useState("0");
+  const [taxYearStr, setTaxYearStr] = useState("");
   const [urlReady, setUrlReady] = useState(false);
 
   useEffect(() => {
@@ -53,6 +57,8 @@ export function useHouseholdState(): HouseholdState {
     if (spouse) setSpouseIncomeStr(spouse);
     const kids = num(q.get("children"));
     if (kids && Number(kids) <= 5) setChildren(kids);
+    const year = q.get("year");
+    if (year && /^\d{4}$/.test(year)) setTaxYearStr(year);
     setUrlReady(true);
   }, []);
 
@@ -66,8 +72,9 @@ export function useHouseholdState(): HouseholdState {
       q.set("spouse", spouseIncomeStr || "0");
     }
     if (children !== "0") q.set("children", children);
+    if (taxYearStr) q.set("year", taxYearStr);
     return `?${q.toString()}`;
-  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children]);
+  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr]);
 
   useEffect(() => {
     if (!urlReady) return;
@@ -87,11 +94,13 @@ export function useHouseholdState(): HouseholdState {
     setSpouseIncomeStr,
     children,
     setChildren,
+    taxYearStr,
+    setTaxYearStr,
     search,
   };
 }
 
-export function HouseholdForm({ state }: { state: HouseholdState }) {
+export function HouseholdForm({ state, years }: { state: HouseholdState; years?: number[] }) {
   const {
     incomeStr,
     setIncomeStr,
@@ -105,6 +114,8 @@ export function HouseholdForm({ state }: { state: HouseholdState }) {
     setSpouseIncomeStr,
     children,
     setChildren,
+    taxYearStr,
+    setTaxYearStr,
   } = state;
 
   return (
@@ -180,6 +191,28 @@ export function HouseholdForm({ state }: { state: HouseholdState }) {
             </SelectContent>
           </Select>
         </div>
+
+        {years && years.length > 1 && (
+          <div className="grid gap-2">
+            <Label htmlFor="tax-year">Tax year</Label>
+            <Select
+              value={taxYearStr || String(years[0])}
+              onValueChange={(v) => setTaxYearStr(v === String(years[0]) ? "" : v)}
+            >
+              <SelectTrigger id="tax-year">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {years.map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                    {y === years[0] ? " (current)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         {maritalStatus === "married" && (
           <div className="grid gap-2 sm:col-span-2">
