@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import {
+  availableRegimes,
   availableRegions,
   availableTaxYears,
   calculate,
@@ -27,7 +28,12 @@ import {
 } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { SweepChart } from "@/components/tax/SweepChart";
-import { HouseholdForm, RegionSelect, useHouseholdState } from "@/components/tax/household";
+import {
+  HouseholdForm,
+  RegimeSelect,
+  RegionSelect,
+  useHouseholdState,
+} from "@/components/tax/household";
 
 const fmt = (n: number, currency: string) =>
   new Intl.NumberFormat("en-IE", {
@@ -50,6 +56,7 @@ interface RankedResult {
   toEUR: (n: number) => number;
   priorYear: { year: number; netEUR: number } | null;
   regionOptions: RegionOption[];
+  regimeOptions: TaxRuleDoc[];
 }
 
 export default function Home() {
@@ -65,6 +72,7 @@ export default function Home() {
     children,
     taxYearStr,
     regions,
+    regimes,
     search,
   } = household;
 
@@ -88,7 +96,11 @@ export default function Home() {
     const allRules = ruleset.rules as unknown as TaxRuleDoc[];
     const out: RankedResult[] = [];
     for (const country of ruleset.countries) {
-      const rule = selectRule(allRules, country.code, employmentType, taxYear);
+      const regimeOptions = availableRegimes(allRules, country.code, employmentType, taxYear);
+      const chosenRegime = regimes[country.code];
+      const rule =
+        selectRule(allRules, country.code, employmentType, taxYear, chosenRegime) ??
+        selectRule(allRules, country.code, employmentType, taxYear);
       if (!rule) continue;
 
       const localFactor = fromEURFactor[country.currency] ?? 1;
@@ -105,7 +117,13 @@ export default function Home() {
         const result = calculate(rule, input);
         const grossLocal = input.grossAnnual + input.spouseGrossAnnual;
         const toEUR = (n: number) => n / localFactor;
-        const prevRule = selectRule(allRules, country.code, employmentType, rule.taxYear - 1);
+        const prevRule = selectRule(
+          allRules,
+          country.code,
+          employmentType,
+          rule.taxYear - 1,
+          rule.regime,
+        );
         const priorYear =
           prevRule && prevRule.taxYear === rule.taxYear - 1
             ? { year: prevRule.taxYear, netEUR: toEUR(calculate(prevRule, input).netAnnual) }
@@ -122,13 +140,14 @@ export default function Home() {
           toEUR,
           priorYear,
           regionOptions: availableRegions(rule),
+          regimeOptions,
         });
       } catch {
         // country without a working calculator is skipped
       }
     }
     return out.sort((a, b) => b.netEUR - a.netEUR);
-  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions]);
+  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -213,6 +232,7 @@ export default function Home() {
               }
               taxYear={taxYear}
               regions={regions}
+              regimes={regimes}
             />
           </CardContent>
         </Card>
@@ -255,7 +275,12 @@ function CountryCard({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold">{r.country.name}</span>
-                  <Badge variant="secondary" className="font-normal">{r.rule.regimeName}</Badge>
+                  <Badge
+                    variant={r.rule.regime ? "default" : "secondary"}
+                    className="font-normal"
+                  >
+                    {r.rule.regime ? `special regime · ${r.rule.regimeName}` : r.rule.regimeName}
+                  </Badge>
                   {r.rule.status !== "verified" && (
                     <Badge
                       variant="outline"
@@ -286,14 +311,23 @@ function CountryCard({
 
           <CollapsibleContent>
             <Separator className="my-4" />
-            {r.regionOptions.length > 1 && (
-              <div className="mb-4 max-w-xs">
-                <RegionSelect
-                  countryCode={r.country.code}
-                  options={r.regionOptions}
-                  label={countryContent[r.country.code]?.regionLabel ?? "Region"}
-                  state={household}
-                />
+            {(r.regimeOptions.length > 0 || r.regionOptions.length > 1) && (
+              <div className="mb-4 grid max-w-md gap-4 sm:grid-cols-2">
+                {r.regimeOptions.length > 0 && (
+                  <RegimeSelect
+                    countryCode={r.country.code}
+                    options={r.regimeOptions}
+                    state={household}
+                  />
+                )}
+                {r.regionOptions.length > 1 && (
+                  <RegionSelect
+                    countryCode={r.country.code}
+                    options={r.regionOptions}
+                    label={countryContent[r.country.code]?.regionLabel ?? "Region"}
+                    state={household}
+                  />
+                )}
               </div>
             )}
             <div className="grid gap-1.5 text-sm">

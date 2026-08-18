@@ -1,10 +1,14 @@
 import { esScale, selectRegion } from "./engine";
 import type {
   DEParams,
+  ESBeckhamParams,
   ESParams,
   FRParams,
   NLParams,
+  NLRuling30Params,
   PLParams,
+  PLRyczaltParams,
+  PTIficiParams,
   PTParams,
 } from "./engine";
 import type { Bracket, EmploymentType } from "./types";
@@ -331,6 +335,112 @@ export const countryContent: Record<string, CountryContent> = {
           value: p.employee.childCredits.map((c) => pln(c)).join(" / "),
         },
         { label: "Employer ZUS", value: `≈ ${pc(p.employerRate, 1)}` },
+      ];
+    },
+  },
+};
+
+export interface RegimeContent {
+  /** how this special regime works, in plain language */
+  mechanism: string[];
+  bracketTable: (params: unknown) => BracketTable | null;
+  parameters: (params: unknown) => ParameterRow[];
+}
+
+/** per-regime explanations, keyed by the regime identifier on the rule */
+export const regimeContent: Record<string, RegimeContent> = {
+  beckham: {
+    mechanism: [
+      "Employment income is taxed at a flat 24% up to €600,000 and 47% above it, instead of the state plus autonomic progressive scale.",
+      "The personal and family minimums, joint filing and the regional scale do not apply — every euro is taxed from the first one, so the regime only pays off above roughly €60,000.",
+      "Social security is unchanged: the same contributions as any employee, and they are not deductible from the taxable base.",
+    ],
+    bracketTable: (params) => ({
+      title: "Flat scale (régimen de impatriados)",
+      rows: bracketRows((params as ESBeckhamParams).brackets, eur),
+      note: "Applied to each person's employment income separately.",
+    }),
+    parameters: (params) => {
+      const p = params as ESBeckhamParams;
+      return [
+        { label: "Social security (employee)", value: `${pc(p.employee.rate, 2)} up to ${eur(p.employee.ceilingAnnual)}` },
+        { label: "Employer social rate", value: pc(p.employerRate) },
+      ];
+    },
+  },
+
+  ifici: {
+    mechanism: [
+      "Eligible employment income is taxed at a flat 20% instead of the progressive IRS scale, which tops out at 48%.",
+      "The dedução específica, the child credit and the quociente conjugal do not apply — the flat rate replaces the whole computation.",
+      "Social security is unchanged at the standard employee rate.",
+    ],
+    bracketTable: (params) => ({
+      title: "Flat rate (IFICI)",
+      rows: [{ range: "all eligible employment income", rate: pc((params as PTIficiParams).flatRate) }],
+    }),
+    parameters: (params) => {
+      const p = params as PTIficiParams;
+      return [
+        { label: "Flat rate on eligible income", value: pc(p.flatRate) },
+        { label: "Social security (employee)", value: pc(p.employeeSocialRate) },
+        { label: "Employer social rate", value: pc(p.employerRate) },
+      ];
+    },
+  },
+
+  ruling30: {
+    mechanism: [
+      "Up to 30% of the salary is paid as a tax-free allowance for extraterritorial costs; only the remaining 70% is taxed in box 1.",
+      "The exemption is capped: 30% is taken of salary up to the WNT norm, so the benefit stops growing above that ceiling.",
+      "Because the taxable salary falls, the general and labour tax credits are recomputed on the lower figure — part of the benefit is given back through credit phase-out.",
+      "The employer pays the same gross salary either way; the ruling reallocates it rather than reducing it.",
+    ],
+    bracketTable: (params) => ({
+      title: "Box 1 scale (applied to the taxed 70%)",
+      rows: bracketRows((params as NLRuling30Params).brackets, eur),
+    }),
+    parameters: (params) => {
+      const p = params as NLRuling30Params;
+      return [
+        { label: "Tax-free share of salary", value: pc(p.ruling.exemptRate) },
+        { label: "Capped at salary of", value: eur(p.ruling.salaryCap) },
+        { label: "Maximum tax-free amount", value: eur(p.ruling.salaryCap * p.ruling.exemptRate) },
+        { label: "Minimum taxable salary required", value: eur(p.ruling.minimumTaxableSalary) },
+        { label: "Employer social rate", value: pc(p.employerRate) },
+      ];
+    },
+  },
+
+  ryczalt: {
+    mechanism: [
+      "Tax is a flat 12% of revenue for IT services — business costs are not deductible, which is why the regime suits contractors with few expenses.",
+      "ZUS contributions are the same flat annual amount as the linear regime and are deducted from revenue before the rate applies.",
+      "The health contribution is a fixed monthly amount that steps up at two revenue thresholds; half of what is paid is deductible from revenue.",
+      "There is no tax-free amount, no child credit and no joint filing.",
+    ],
+    bracketTable: (params) => {
+      const p = params as PLRyczaltParams;
+      let lower = 0;
+      return {
+        title: "Health contribution by annual revenue",
+        rows: p.healthTiers.map((t) => {
+          const range =
+            t.upToRevenue === null
+              ? `above ${pln(lower)}`
+              : `${pln(lower)} – ${pln(t.upToRevenue)}`;
+          lower = t.upToRevenue ?? lower;
+          return { range, rate: `${pln(t.monthly)} / month` };
+        }),
+        note: "Half of the health contribution is deductible from revenue.",
+      };
+    },
+    parameters: (params) => {
+      const p = params as PLRyczaltParams;
+      return [
+        { label: "Rate on revenue (IT services)", value: pc(p.rate) },
+        { label: "ZUS contributions (flat, annual)", value: pln(p.zusAnnual) },
+        { label: "Health contribution deductible", value: pc(p.healthDeductibleShare) },
       ];
     },
   },

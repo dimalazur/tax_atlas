@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import {
+  availableRegimes,
   availableRegions,
   availableTaxYears,
   calculate,
   marginalRate,
   selectRule,
 } from "@/lib/tax/engine";
-import { countryContent } from "@/lib/tax/countryContent";
+import { countryContent, regimeContent } from "@/lib/tax/countryContent";
 import type { HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +38,7 @@ export function CountryPageClient({ code }: { code: string }) {
     children,
     taxYearStr,
     regions,
+    regimes,
     search,
   } = household;
 
@@ -48,7 +50,11 @@ export function CountryPageClient({ code }: { code: string }) {
   const years = ruleset ? availableTaxYears(allRules) : [];
   const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
   const otherType = employmentType === "employee" ? "self_employed" : "employee";
-  const rule = selectRule(allRules, code, employmentType, taxYear);
+  const regimeOptions = availableRegimes(allRules, code, employmentType, taxYear);
+  const regimeId = regimes[code];
+  const rule =
+    selectRule(allRules, code, employmentType, taxYear, regimeId) ??
+    selectRule(allRules, code, employmentType, taxYear);
   const otherRule = selectRule(allRules, code, otherType, taxYear);
   const regionOptions = rule ? availableRegions(rule) : [];
   const regionCode = regions[code];
@@ -79,7 +85,7 @@ export function CountryPageClient({ code }: { code: string }) {
     const result = calculate(rule, input);
     const grossTotal = grossLocal + spouseLocal;
 
-    const prevRule = selectRule(allRules, code, employmentType, rule.taxYear - 1);
+    const prevRule = selectRule(allRules, code, employmentType, rule.taxYear - 1, rule.regime);
     const priorYear =
       prevRule && prevRule.taxYear === rule.taxYear - 1
         ? { year: prevRule.taxYear, net: calculate(prevRule, input).netAnnual }
@@ -191,6 +197,19 @@ export function CountryPageClient({ code }: { code: string }) {
   const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${Math.round(n)}`);
 
   const content = countryContent[code];
+  // a special regime replaces the general explanation, bracket table and parameters
+  const regimeInfo = rule?.regime ? regimeContent[rule.regime] : undefined;
+  const mechanism = regimeInfo?.mechanism ?? content?.mechanism[employmentType];
+  const bracketTable = !rule
+    ? null
+    : regimeInfo
+      ? regimeInfo.bracketTable(rule.params)
+      : (content?.bracketTable(rule.params, employmentType, regionCode) ?? null);
+  const parameterRows = !rule
+    ? []
+    : regimeInfo
+      ? regimeInfo.parameters(rule.params)
+      : (content?.parameters(rule.params, employmentType, regionCode) ?? []);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -227,8 +246,8 @@ export function CountryPageClient({ code }: { code: string }) {
         </h1>
         {rule && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="font-normal">
-              {rule.regimeName}
+            <Badge variant={rule.regime ? "default" : "secondary"} className="font-normal">
+              {rule.regime ? `special regime · ${rule.regimeName}` : rule.regimeName}
             </Badge>
             <Badge variant="secondary" className="font-normal">
               tax year {rule.taxYear}
@@ -248,6 +267,9 @@ export function CountryPageClient({ code }: { code: string }) {
       <HouseholdForm
         state={household}
         years={years}
+        regime={
+          regimeOptions.length > 0 ? { countryCode: code, options: regimeOptions } : undefined
+        }
         region={
           regionOptions.length > 1
             ? {
@@ -382,52 +404,47 @@ export function CountryPageClient({ code }: { code: string }) {
         </>
       )}
 
-      {country && rule && content && (
+      {country && rule && mechanism && (
         <>
           <section className="mb-8">
-            <h2 className="mb-2 text-lg font-semibold">How it works</h2>
+            <h2 className="mb-2 text-lg font-semibold">
+              {regimeInfo ? `How the ${rule.regimeName} works` : "How it works"}
+            </h2>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-              {content.mechanism[employmentType].map((line) => (
+              {mechanism.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           </section>
 
           <div className="mb-8 grid gap-4 sm:grid-cols-2">
-            {(() => {
-              const table = content.bracketTable(rule.params, employmentType, regionCode);
-              return (
-                table && (
-                  <Card className="py-4">
-                    <CardContent className="px-4 sm:px-6">
-                      <h3 className="mb-2 text-sm font-semibold">{table.title}</h3>
-                      <table className="w-full text-sm">
-                        <tbody>
-                          {table.rows.map((row) => (
-                            <tr key={row.range} className="border-b last:border-b-0">
-                              <td className="py-1.5 pr-2 text-muted-foreground">
-                                {row.range}
-                              </td>
-                              <td className="py-1.5 text-right tabular-nums">{row.rate}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {table.note && (
-                        <p className="mt-2 text-xs text-muted-foreground">{table.note}</p>
-                      )}
-                    </CardContent>
-                  </Card>
-                )
-              );
-            })()}
+            {bracketTable && (
+              <Card className="py-4">
+                <CardContent className="px-4 sm:px-6">
+                  <h3 className="mb-2 text-sm font-semibold">{bracketTable.title}</h3>
+                  <table className="w-full text-sm">
+                    <tbody>
+                      {bracketTable.rows.map((row) => (
+                        <tr key={row.range} className="border-b last:border-b-0">
+                          <td className="py-1.5 pr-2 text-muted-foreground">{row.range}</td>
+                          <td className="py-1.5 text-right tabular-nums">{row.rate}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {bracketTable.note && (
+                    <p className="mt-2 text-xs text-muted-foreground">{bracketTable.note}</p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             <Card className="py-4">
               <CardContent className="px-4 sm:px-6">
                 <h3 className="mb-2 text-sm font-semibold">Key parameters</h3>
                 <table className="w-full text-sm">
                   <tbody>
-                    {content.parameters(rule.params, employmentType, regionCode).map((row) => (
+                    {parameterRows.map((row) => (
                       <tr key={row.label} className="border-b last:border-b-0">
                         <td className="py-1.5 pr-2 text-muted-foreground">{row.label}</td>
                         <td className="py-1.5 text-right tabular-nums">{row.value}</td>

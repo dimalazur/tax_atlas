@@ -156,7 +156,7 @@ export default function DataHealthPage() {
                     const country = countryOf(rule.countryCode);
                     return (
                       <tr
-                        key={`${rule.countryCode}-${rule.employmentType}-${rule.taxYear}`}
+                        key={`${rule.countryCode}-${rule.employmentType}-${rule.taxYear}-${rule.regime ?? "general"}`}
                         className="border-b last:border-b-0"
                       >
                         <td className="whitespace-nowrap px-3 py-2">

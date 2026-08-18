@@ -34,6 +34,8 @@ interface Props {
   taxYear?: number;
   /** country code → chosen region code */
   regions?: Record<string, string>;
+  /** country code → chosen special regime */
+  regimes?: Record<string, string>;
 }
 
 interface Series {
@@ -53,6 +55,7 @@ export function SweepChart({
   currentIncomeEUR,
   taxYear,
   regions,
+  regimes,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -66,7 +69,9 @@ export function SweepChart({
   const series: Series[] = useMemo(() => {
     const out: Series[] = [];
     countries.forEach((country, i) => {
-      const rule = selectRule(rules, country.code, employmentType, taxYear);
+      const rule =
+        selectRule(rules, country.code, employmentType, taxYear, regimes?.[country.code]) ??
+        selectRule(rules, country.code, employmentType, taxYear);
       if (!rule) return;
       const localFactor = country.currency === "PLN" ? eurPln : 1;
       const points = grossValues.map((gross) => {
@@ -83,7 +88,7 @@ export function SweepChart({
       out.push({ country, color: i % 6, points });
     });
     return out;
-  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, eurPln, grossValues, taxYear, regions]);
+  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, eurPln, grossValues, taxYear, regions, regimes]);
 
   const yMax = useMemo(
     () => Math.max(...series.flatMap((s) => s.points.map((p) => p.net)), 1),

@@ -41,7 +41,7 @@ export default function MethodologyPage() {
         </ul>
         <h2 className="mb-2 mt-6 text-lg font-semibold">What it does not model (yet)</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>Special expat regimes (Beckham Law, NHR/IFICI, 30% ruling…), regional variation within countries, church taxes.</li>
+          <li>Expat regimes beyond the four modeled (Beckham, IFICI, 30% ruling, ryczałt) — and for those four, only the conditions a short questionnaire can settle.</li>
           <li>Deductions beyond the standard ones: mortgage, pensions, donations, professional expenses above flat allowances.</li>
           <li>Capital, rental, or foreign income; wealth taxes; VAT and consumption taxes.</li>
           <li>Tax residency rules and treaties — results assume full-year residency in each country.</li>
@@ -69,7 +69,9 @@ export default function MethodologyPage() {
               <CardContent className="px-4 sm:px-6">
                 <div className="flex flex-col gap-4">
                   {rules.map((rule) => (
-                    <div key={`${rule.countryCode}-${rule.employmentType}-${rule.taxYear}`}>
+                    <div
+                      key={`${rule.countryCode}-${rule.employmentType}-${rule.taxYear}-${rule.regime ?? "general"}`}
+                    >
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="font-medium">
                           {rule.employmentType === "employee" ? "Employee" : "Self-employed"}

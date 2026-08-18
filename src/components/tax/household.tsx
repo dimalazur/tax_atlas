@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { EmploymentType, MaritalStatus, RegionOption } from "@/lib/tax/types";
+import { selectRegion } from "@/lib/tax/engine";
+import type { EmploymentType, MaritalStatus, RegionOption, TaxRuleDoc } from "@/lib/tax/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,9 +35,42 @@ export interface HouseholdState {
   regions: Record<string, string>;
   /** an empty region code returns the country to its default region */
   setRegion: (countryCode: string, regionCode: string) => void;
+  /** country code → chosen special regime; a missing country uses its general regime */
+  regimes: Record<string, string>;
+  /** an empty regime id returns the country to its general regime */
+  setRegime: (countryCode: string, regimeId: string) => void;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
+
+/** a country-code → choice map, where an empty choice drops the country entirely */
+function usePerCountryChoice() {
+  const [map, setMap] = useState<Record<string, string>>({});
+  const set = useCallback((countryCode: string, value: string) => {
+    setMap((prev) => {
+      const next = { ...prev };
+      if (value) next[countryCode] = value;
+      else delete next[countryCode];
+      return next;
+    });
+  }, []);
+  return { map, set, setMap };
+}
+
+function parsePerCountry(raw: string | null, pattern: RegExp): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const pair of (raw ?? "").split(",")) {
+    const m = pattern.exec(pair);
+    if (m) out[m[1].toUpperCase()] = m[2];
+  }
+  return out;
+}
+
+const serializePerCountry = (map: Record<string, string>) =>
+  Object.keys(map)
+    .sort()
+    .map((c) => `${c}:${map[c]}`)
+    .join(",");
 
 /** household inputs synced with the shared ?income=…&type=… URL scheme */
 export function useHouseholdState(): HouseholdState {
@@ -47,17 +81,9 @@ export function useHouseholdState(): HouseholdState {
   const [spouseIncomeStr, setSpouseIncomeStr] = useState("0");
   const [children, setChildren] = useState("0");
   const [taxYearStr, setTaxYearStr] = useState("");
-  const [regions, setRegions] = useState<Record<string, string>>({});
+  const { map: regions, set: setRegion, setMap: setRegions } = usePerCountryChoice();
+  const { map: regimes, set: setRegime, setMap: setRegimes } = usePerCountryChoice();
   const [urlReady, setUrlReady] = useState(false);
-
-  const setRegion = useCallback((countryCode: string, regionCode: string) => {
-    setRegions((prev) => {
-      const next = { ...prev };
-      if (regionCode) next[countryCode] = regionCode;
-      else delete next[countryCode];
-      return next;
-    });
-  }, []);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -73,14 +99,13 @@ export function useHouseholdState(): HouseholdState {
     if (kids && Number(kids) <= 5) setChildren(kids);
     const year = q.get("year");
     if (year && /^\d{4}$/.test(year)) setTaxYearStr(year);
-    const parsedRegions: Record<string, string> = {};
-    for (const pair of (q.get("region") ?? "").split(",")) {
-      const m = /^([A-Za-z]{2}):([A-Za-z0-9]{1,8})$/.exec(pair);
-      if (m) parsedRegions[m[1].toUpperCase()] = m[2].toUpperCase();
-    }
+    const parsedRegions = parsePerCountry(q.get("region"), /^([A-Za-z]{2}):([A-Za-z0-9]{1,8})$/);
+    for (const c of Object.keys(parsedRegions)) parsedRegions[c] = parsedRegions[c].toUpperCase();
     if (Object.keys(parsedRegions).length > 0) setRegions(parsedRegions);
+    const parsedRegimes = parsePerCountry(q.get("regime"), /^([A-Za-z]{2}):([a-z0-9]{1,16})$/);
+    if (Object.keys(parsedRegimes).length > 0) setRegimes(parsedRegimes);
     setUrlReady(true);
-  }, []);
+  }, [setRegions, setRegimes]);
 
   const search = useMemo(() => {
     const q = new URLSearchParams();
@@ -93,13 +118,12 @@ export function useHouseholdState(): HouseholdState {
     }
     if (children !== "0") q.set("children", children);
     if (taxYearStr) q.set("year", taxYearStr);
-    const regionStr = Object.keys(regions)
-      .sort()
-      .map((c) => `${c}:${regions[c]}`)
-      .join(",");
+    const regionStr = serializePerCountry(regions);
     if (regionStr) q.set("region", regionStr);
+    const regimeStr = serializePerCountry(regimes);
+    if (regimeStr) q.set("regime", regimeStr);
     return `?${q.toString()}`;
-  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions]);
+  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes]);
 
   useEffect(() => {
     if (!urlReady) return;
@@ -123,8 +147,47 @@ export function useHouseholdState(): HouseholdState {
     setTaxYearStr,
     regions,
     setRegion,
+    regimes,
+    setRegime,
     search,
   };
+}
+
+/** one country's choice among named options, where picking the default clears the URL entry */
+function PerCountryChoice({
+  id,
+  label,
+  options,
+  value,
+  fallbackValue,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  options: { value: string; label: string }[];
+  value: string;
+  fallbackValue: string;
+  onChange: (value: string) => void;
+}) {
+  if (options.length < 2) return null;
+
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={(v) => onChange(v === fallbackValue ? "" : v)}>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
 }
 
 /** region picker for one country; renders nothing when the country has no regional variation */
@@ -139,31 +202,44 @@ export function RegionSelect({
   label: string;
   state: HouseholdState;
 }) {
-  if (options.length < 2) return null;
-  const fallback = options.find((o) => o.default) ?? options[0];
-  const chosen = state.regions[countryCode];
-  const value = options.some((o) => o.code === chosen) ? chosen : fallback.code;
-  const id = `region-${countryCode.toLowerCase()}`;
-
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Select
-        value={value}
-        onValueChange={(v) => state.setRegion(countryCode, v === fallback.code ? "" : v)}
-      >
-        <SelectTrigger id={id}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o.code} value={o.code}>
-              {o.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <PerCountryChoice
+      id={`region-${countryCode.toLowerCase()}`}
+      label={label}
+      options={options.map((o) => ({ value: o.code, label: o.name }))}
+      value={selectRegion(options, state.regions[countryCode])?.code ?? ""}
+      fallbackValue={selectRegion(options)?.code ?? ""}
+      onChange={(v) => state.setRegion(countryCode, v)}
+    />
+  );
+}
+
+/** the picker's stand-in for "no special regime" — Radix rejects an empty option value */
+const GENERAL_REGIME = "general";
+
+/** special-regime picker for one country; renders nothing when the country offers none */
+export function RegimeSelect({
+  countryCode,
+  options,
+  state,
+}: {
+  countryCode: string;
+  options: TaxRuleDoc[];
+  state: HouseholdState;
+}) {
+  const chosen = state.regimes[countryCode] ?? "";
+  return (
+    <PerCountryChoice
+      id={`regime-${countryCode.toLowerCase()}`}
+      label="Tax regime"
+      options={[
+        { value: GENERAL_REGIME, label: "General regime" },
+        ...options.map((r) => ({ value: r.regime as string, label: r.regimeName })),
+      ]}
+      value={options.some((r) => r.regime === chosen) ? chosen : GENERAL_REGIME}
+      fallbackValue={GENERAL_REGIME}
+      onChange={(v) => state.setRegime(countryCode, v)}
+    />
   );
 }
 
@@ -171,10 +247,12 @@ export function HouseholdForm({
   state,
   years,
   region,
+  regime,
 }: {
   state: HouseholdState;
   years?: number[];
   region?: { countryCode: string; options: RegionOption[]; label: string };
+  regime?: { countryCode: string; options: TaxRuleDoc[] };
 }) {
   const {
     incomeStr,
@@ -288,6 +366,8 @@ export function HouseholdForm({
             </Select>
           </div>
         )}
+
+        {regime && <RegimeSelect {...regime} state={state} />}
 
         {region && <RegionSelect {...region} state={state} />}
 
