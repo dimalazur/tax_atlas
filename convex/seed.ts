@@ -1,5 +1,5 @@
 import { internalMutation } from "./_generated/server";
-import { VERIFIED_AT, costOfLiving, countries, rules } from "../src/lib/tax/data";
+import { VERIFIED_AT, costOfLiving, countries, exchangeRates, rules } from "../src/lib/tax/data";
 
 export const run = internalMutation({
   args: {},
@@ -27,14 +27,7 @@ export const run = internalMutation({
       });
     }
 
-    await ctx.db.insert("exchangeRates", {
-      base: "EUR",
-      quote: "PLN",
-      rate: 4.26,
-      sourceName: "European Central Bank reference rate",
-      sourceUrl: "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-pln.en.html",
-      verifiedAt: VERIFIED_AT,
-    });
+    for (const fx of exchangeRates) await ctx.db.insert("exchangeRates", fx);
 
     return { countries: countries.length, rules: rules.length };
   },

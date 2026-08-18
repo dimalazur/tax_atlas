@@ -527,7 +527,7 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
     { label: "Taxable income", amount: taxableTotal },
     { label: "Tax before credits", amount: taxBeforeCredits },
-    { label: "Child tax credit", amount: -childCredit },
+    { label: "Child tax credit", amount: -childCredit || 0 },
     { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
     { label: "Net income", amount: net },
   ];
@@ -880,7 +880,7 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       { label: "Health contribution (9%)", amount: a.health + b.health, kind: "deduction" as const },
       { label: "Tax base", amount: a.taxBase + b.taxBase },
       { label: "Tax before credits", amount: taxBeforeCredits },
-      { label: "Child tax credit", amount: -childCredit },
+      { label: "Child tax credit", amount: -childCredit || 0 },
       { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
       { label: "Net income", amount: net },
     ],
@@ -947,6 +947,386 @@ function calcPLRyczalt(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 // Registry
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Italy — IRPEF with the employment credit and regional/municipal surcharges
+// ---------------------------------------------------------------------------
+
+export interface ITRegion extends RegionOption {
+  /** addizionale regionale, as a rate on taxable income */
+  regionalRate: number;
+  /** addizionale comunale of the region's main city */
+  municipalRate: number;
+}
+
+/** one piece of the detrazione da lavoro dipendente: fixed + extra × (from − income) / over */
+export interface ITCreditPiece {
+  upTo: number | null;
+  fixed: number;
+  extra?: number;
+  from?: number;
+  over?: number;
+}
+
+export interface ITParams {
+  brackets: Bracket[];
+  employeeSocialRate: number;
+  employerRate: number;
+  employmentCredit: ITCreditPiece[];
+  selfEmployed: { socialRate: number };
+  regions: ITRegion[];
+}
+
+function itEmploymentCredit(pieces: ITCreditPiece[], income: number): number {
+  let lower = 0;
+  for (const piece of pieces) {
+    const upper = piece.upTo ?? Infinity;
+    if (income > lower && income <= upper) {
+      const taper =
+        piece.extra && piece.from && piece.over
+          ? (piece.extra * (piece.from - income)) / piece.over
+          : 0;
+      return Math.max(0, piece.fixed + taper);
+    }
+    lower = upper;
+  }
+  return 0;
+}
+
+function calcITPerson(p: ITParams, gross: number, employmentType: string, surcharge: number) {
+  if (gross <= 0) return { social: 0, taxable: 0, irpef: 0, credit: 0, local: 0 };
+  const employee = employmentType === "employee";
+  const social = gross * (employee ? p.employeeSocialRate : p.selfEmployed.socialRate);
+  const taxable = Math.max(0, gross - social);
+  const gross_ = progressiveTax(p.brackets, taxable);
+  const credit = employee ? Math.min(gross_, itEmploymentCredit(p.employmentCredit, taxable)) : 0;
+  return {
+    social,
+    taxable,
+    irpef: Math.max(0, gross_ - credit),
+    credit,
+    local: taxable * surcharge,
+  };
+}
+
+function calcIT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as ITParams;
+  const region = selectRegion(p.regions ?? [], input.region);
+  const surcharge = (region?.regionalRate ?? 0) + (region?.municipalRate ?? 0);
+  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
+  const married = input.maritalStatus === "married";
+
+  // IRPEF is assessed individually; a couple is two separate assessments
+  const people = [
+    calcITPerson(p, input.grossAnnual, input.employmentType, surcharge),
+    ...(married ? [calcITPerson(p, input.spouseGrossAnnual, input.employmentType, surcharge)] : []),
+  ];
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+  const total = (pick: (person: (typeof people)[number]) => number) =>
+    people.reduce((a, person) => a + pick(person), 0);
+
+  const social = total((x) => x.social);
+  const irpef = total((x) => x.irpef);
+  const local = total((x) => x.local);
+  const incomeTax = irpef + local;
+  const contributions = [
+    {
+      name: input.employmentType === "employee" ? "INPS (employee)" : "Gestione separata",
+      amount: social,
+    },
+  ];
+  const net = grossTotal - incomeTax - social;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
+    notes,
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social contributions", amount: social, kind: "deduction" as const },
+      { label: "Taxable income", amount: total((x) => x.taxable) },
+      { label: "IRPEF before credits", amount: irpef + total((x) => x.credit) },
+      { label: "Employment credit", amount: -total((x) => x.credit) || 0 },
+      { label: "IRPEF", amount: irpef },
+      { label: "Regional & municipal surcharge", amount: local },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Austria — progressive scale with the 13th/14th salary taxed at 6%
+// ---------------------------------------------------------------------------
+
+export interface ATParams {
+  brackets: Bracket[];
+  socialRate: number;
+  /** annual ceiling on regular pay (12 × the monthly maximum base) */
+  socialCeilingRegular: number;
+  /** annual ceiling on the two special payments */
+  socialCeilingSpecial: number;
+  /** share of annual gross paid as the 13th and 14th salaries */
+  specialPaymentShare: number;
+  specialPaymentRate: number;
+  specialPaymentFree: number;
+  trafficCredit: number;
+  familyBonusPerChild: number;
+  employerRate: number;
+  selfEmployed: {
+    socialRate: number;
+    ceilingAnnual: number;
+    profitAllowanceRate: number;
+    profitAllowanceCap: number;
+  };
+}
+
+function calcATPerson(p: ATParams, gross: number, employmentType: string, children: number) {
+  if (gross <= 0) return { social: 0, taxable: 0, tax: 0, specialTax: 0, credits: 0 };
+
+  if (employmentType === "self_employed") {
+    const social = Math.min(gross, p.selfEmployed.ceilingAnnual) * p.selfEmployed.socialRate;
+    const allowance = Math.min(
+      (gross - social) * p.selfEmployed.profitAllowanceRate,
+      p.selfEmployed.profitAllowanceCap,
+    );
+    const taxable = Math.max(0, gross - social - allowance);
+    const bonus = children * p.familyBonusPerChild;
+    const before = progressiveTax(p.brackets, taxable);
+    const credits = Math.min(before, bonus);
+    return { social, taxable, tax: Math.max(0, before - credits), specialTax: 0, credits };
+  }
+
+  const special = gross * p.specialPaymentShare;
+  const regular = gross - special;
+  const social =
+    Math.min(regular, p.socialCeilingRegular) * p.socialRate +
+    Math.min(special, p.socialCeilingSpecial) * p.socialRate;
+  const socialSpecial = Math.min(special, p.socialCeilingSpecial) * p.socialRate;
+  const taxable = Math.max(0, regular - (social - socialSpecial));
+  const before = progressiveTax(p.brackets, taxable);
+  const credits = Math.min(
+    before,
+    p.trafficCredit + children * p.familyBonusPerChild,
+  );
+  const specialTax =
+    Math.max(0, special - socialSpecial - p.specialPaymentFree) * p.specialPaymentRate;
+  return { social, taxable, tax: Math.max(0, before - credits), specialTax, credits };
+}
+
+function calcAT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as ATParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  // assessed individually; the family bonus is claimed once per child
+  const people = [
+    calcATPerson(p, input.grossAnnual, input.employmentType, input.children),
+    ...(married ? [calcATPerson(p, input.spouseGrossAnnual, input.employmentType, 0)] : []),
+  ];
+  const total = (pick: (person: (typeof people)[number]) => number) =>
+    people.reduce((a, person) => a + pick(person), 0);
+
+  const social = total((x) => x.social);
+  const incomeTax = total((x) => x.tax) + total((x) => x.specialTax);
+  const contributions = [
+    {
+      name:
+        input.employmentType === "employee"
+          ? "Sozialversicherung (employee)"
+          : "GSVG (self-employed)",
+      amount: social,
+    },
+  ];
+  const net = grossTotal - incomeTax - social;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social contributions", amount: social, kind: "deduction" as const },
+      { label: "Taxable ordinary income", amount: total((x) => x.taxable) },
+      { label: "Tax on ordinary income", amount: total((x) => x.tax) },
+      { label: "Tax on the 13th/14th salary (6%)", amount: total((x) => x.specialTax) },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Czechia — two rates on gross, flat personal credit and per-child credits
+// ---------------------------------------------------------------------------
+
+export interface CZParams {
+  brackets: Bracket[];
+  employeeSocialRate: number;
+  employeeHealthRate: number;
+  socialCeiling: number;
+  employerSocialRate: number;
+  employerHealthRate: number;
+  personalCredit: number;
+  /** credit for the first, second, third-and-later child */
+  childCredits: number[];
+  selfEmployed: {
+    expenseRate: number;
+    socialBaseShare: number;
+    socialRate: number;
+    healthBaseShare: number;
+    healthRate: number;
+  };
+}
+
+const czChildCredit = (credits: number[], children: number) => {
+  let total = 0;
+  for (let i = 0; i < children; i++) total += credits[Math.min(i, credits.length - 1)];
+  return total;
+};
+
+function calcCZPerson(p: CZParams, gross: number, employmentType: string, children: number) {
+  if (gross <= 0) return { social: 0, health: 0, taxable: 0, before: 0, credits: 0, tax: 0 };
+
+  const self = employmentType === "self_employed";
+  const profit = self ? gross * (1 - p.selfEmployed.expenseRate) : gross;
+  const social = self
+    ? profit * p.selfEmployed.socialBaseShare * p.selfEmployed.socialRate
+    : Math.min(gross, p.socialCeiling) * p.employeeSocialRate;
+  const health = self
+    ? profit * p.selfEmployed.healthBaseShare * p.selfEmployed.healthRate
+    : gross * p.employeeHealthRate;
+
+  const taxable = profit;
+  const before = progressiveTax(p.brackets, taxable);
+  const credits = Math.min(before, p.personalCredit + czChildCredit(p.childCredits, children));
+  return { social, health, taxable, before, credits, tax: Math.max(0, before - credits) };
+}
+
+function calcCZ(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as CZParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const people = [
+    calcCZPerson(p, input.grossAnnual, input.employmentType, input.children),
+    ...(married ? [calcCZPerson(p, input.spouseGrossAnnual, input.employmentType, 0)] : []),
+  ];
+  const total = (pick: (person: (typeof people)[number]) => number) =>
+    people.reduce((a, person) => a + pick(person), 0);
+
+  const incomeTax = total((x) => x.tax);
+  const contributions = [
+    { name: "Social insurance", amount: total((x) => x.social) },
+    { name: "Health insurance", amount: total((x) => x.health) },
+  ];
+  const net = grossTotal - incomeTax - sum(contributions);
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee"
+        ? grossTotal * (1 + p.employerSocialRate + p.employerHealthRate)
+        : null,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social & health insurance", amount: sum(contributions), kind: "deduction" as const },
+      { label: "Tax base", amount: total((x) => x.taxable) },
+      { label: "Tax before credits", amount: total((x) => x.before) },
+      { label: "Personal & child credits", amount: -total((x) => x.credits) || 0 },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Romania — flat 10% after contributions, which carry most of the burden
+// ---------------------------------------------------------------------------
+
+export interface ROParams {
+  rate: number;
+  casRate: number;
+  cassRate: number;
+  employerRate: number;
+  selfEmployed: {
+    casRate: number;
+    cassRate: number;
+    minimumWageMonthly: number;
+    /** months of minimum wage forming the pension base at each income step */
+    casBaseMonths: number[];
+    casThresholdMonths: number[];
+  };
+}
+
+function calcROPerson(p: ROParams, gross: number, employmentType: string) {
+  if (gross <= 0) return { cas: 0, cass: 0, taxable: 0, tax: 0 };
+
+  if (employmentType === "self_employed") {
+    const minimumWage = p.selfEmployed.minimumWageMonthly;
+    const step = p.selfEmployed.casThresholdMonths.findIndex(
+      (months) => gross < months * minimumWage,
+    );
+    const months =
+      step === -1
+        ? p.selfEmployed.casBaseMonths[p.selfEmployed.casBaseMonths.length - 1]
+        : (p.selfEmployed.casBaseMonths[step - 1] ?? 0);
+    const cas = months * minimumWage * p.selfEmployed.casRate;
+    const cass = gross * p.selfEmployed.cassRate;
+    const taxable = Math.max(0, gross - cas - cass);
+    return { cas, cass, taxable, tax: taxable * p.rate };
+  }
+
+  const cas = gross * p.casRate;
+  const cass = gross * p.cassRate;
+  const taxable = Math.max(0, gross - cas - cass);
+  return { cas, cass, taxable, tax: taxable * p.rate };
+}
+
+function calcRO(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as ROParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const people = [
+    calcROPerson(p, input.grossAnnual, input.employmentType),
+    ...(married ? [calcROPerson(p, input.spouseGrossAnnual, input.employmentType)] : []),
+  ];
+  const total = (pick: (person: (typeof people)[number]) => number) =>
+    people.reduce((a, person) => a + pick(person), 0);
+
+  const incomeTax = total((x) => x.tax);
+  const contributions = [
+    { name: "Pension contribution (CAS)", amount: total((x) => x.cas) },
+    { name: "Health contribution (CASS)", amount: total((x) => x.cass) },
+  ];
+  const net = grossTotal - incomeTax - sum(contributions);
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Pension & health contributions", amount: sum(contributions), kind: "deduction" as const },
+      { label: "Taxable income", amount: total((x) => x.taxable) },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
 const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => CountryResult> = {
   DE: calcDE,
   FR: calcFR,
@@ -954,6 +1334,10 @@ const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => C
   PT: calcPT,
   NL: calcNL,
   PL: calcPL,
+  IT: calcIT,
+  AT: calcAT,
+  CZ: calcCZ,
+  RO: calcRO,
   "ES:beckham": calcESBeckham,
   "PT:ifici": calcPTIfici,
   "NL:ruling30": calcNLRuling30,

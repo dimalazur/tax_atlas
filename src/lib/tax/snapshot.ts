@@ -2,13 +2,19 @@ import { parseHousing } from "./cost";
 import type { EmploymentType, MaritalStatus } from "./types";
 
 /**
+ * The currencies the URL scheme accepts. Kept here rather than derived from the
+ * seed data so the parser stays free of it; a test holds the two in step.
+ */
+export const SUPPORTED_CURRENCIES = ["EUR", "PLN", "CZK", "RON"];
+
+/**
  * The household inputs as the address bar carries them. Saved comparisons store
  * the same query string, so this module is both the URL serializer and the
  * validator for anything read back out of the database.
  */
 export interface HouseholdSnapshot {
   income: string;
-  currency: "EUR" | "PLN";
+  currency: string;
   employmentType: EmploymentType;
   maritalStatus: MaritalStatus;
   spouseIncome: string;
@@ -78,7 +84,9 @@ export function parseSnapshot(search: string | URLSearchParams): HouseholdSnapsh
 
   return {
     income: digits(q.get("income"), 9, DEFAULT_SNAPSHOT.income),
-    currency: q.get("currency") === "PLN" ? "PLN" : "EUR",
+    currency: SUPPORTED_CURRENCIES.includes(q.get("currency") ?? "")
+      ? (q.get("currency") as string)
+      : DEFAULT_SNAPSHOT.currency,
     employmentType:
       q.get("type") === "self_employed" ? "self_employed" : ("employee" as EmploymentType),
     maritalStatus,

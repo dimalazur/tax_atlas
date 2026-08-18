@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculate } from "./engine";
-import { rules, type RuleSeed } from "./data";
+import { countries, exchangeRates, rules, type RuleSeed } from "./data";
+import { rateFor } from "./currency";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
 // Every calculator must narrate its computation as an ordered list of labeled
@@ -14,10 +15,13 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   status: "verified",
 });
 
-const plScale = (eur: number) => Math.round(eur * 4.26);
+const localise = (countryCode: string) => {
+  const rate = rateFor(exchangeRates, countries.find((c) => c.code === countryCode)?.currency ?? "EUR");
+  return (eur: number) => Math.round(eur * rate);
+};
 
 const inputsFor = (countryCode: string, employmentType: "employee" | "self_employed") => {
-  const s = countryCode === "PL" ? plScale : (x: number) => x;
+  const s = localise(countryCode);
   const household: HouseholdInput[] = [
     {
       grossAnnual: s(60000),

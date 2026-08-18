@@ -1,4 +1,4 @@
-import type { EligibilityCheck } from "./types";
+import type { EligibilityCheck, ExchangeRateDoc } from "./types";
 
 export const VERIFIED_AT = "2026-08-17";
 
@@ -140,6 +140,30 @@ export const costOfLiving = [
     ...PRICE_LEVEL_SOURCE,
     rents: rents("Warsaw", [900, 1250, 1650], [650, 900, 1150]),
   },
+  {
+    countryCode: "IT",
+    priceLevel: 98.6,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Rome", [1200, 1700, 2200], [800, 1050, 1350]),
+  },
+  {
+    countryCode: "AT",
+    priceLevel: 113.6,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Vienna", [1100, 1500, 1900], [850, 1150, 1450]),
+  },
+  {
+    countryCode: "CZ",
+    priceLevel: 79.6,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Prague", [1000, 1350, 1750], [700, 950, 1200]),
+  },
+  {
+    countryCode: "RO",
+    priceLevel: 58.0,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Bucharest", [500, 700, 900], [350, 500, 650]),
+  },
 ];
 
 export const countries = [
@@ -149,7 +173,28 @@ export const countries = [
   { code: "PT", name: "Portugal", currency: "EUR", flag: "🇵🇹", active: true },
   { code: "NL", name: "Netherlands", currency: "EUR", flag: "🇳🇱", active: true },
   { code: "PL", name: "Poland", currency: "PLN", flag: "🇵🇱", active: true },
+  { code: "IT", name: "Italy", currency: "EUR", flag: "🇮🇹", active: true },
+  { code: "AT", name: "Austria", currency: "EUR", flag: "🇦🇹", active: true },
+  { code: "CZ", name: "Czechia", currency: "CZK", flag: "🇨🇿", active: true },
+  { code: "RO", name: "Romania", currency: "RON", flag: "🇷🇴", active: true },
 ];
+
+const FX_SOURCE = {
+  sourceName: "European Central Bank reference rates",
+  sourceUrl:
+    "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+  verifiedAt: VERIFIED_AT,
+};
+
+/** units of the quoted currency per euro; every non-euro country needs one */
+export const exchangeRates: ExchangeRateDoc[] = [
+  { base: "EUR", quote: "PLN", rate: 4.26, ...FX_SOURCE },
+  { base: "EUR", quote: "CZK", rate: 24.9, ...FX_SOURCE },
+  { base: "EUR", quote: "RON", rate: 4.98, ...FX_SOURCE },
+];
+
+/** the currencies a visitor may enter an income in */
+export const currencies = [...new Set(countries.map((c) => c.currency))];
 
 export const deParams = {
   zones: [
@@ -487,6 +532,120 @@ export const plRyczaltParams2024 = {
   ],
 };
 
+const surchargeNote = (where: string) =>
+  `Addizionale regionale and comunale rates for ${where} transcribed from the published tables; municipal rates vary by comune and exemption thresholds are not modeled.`;
+
+export const itRegions = [
+  {
+    code: "AVG",
+    name: "National average",
+    default: true,
+    regionalRate: 0.0173,
+    municipalRate: 0.0065,
+  },
+  {
+    code: "LAZ",
+    name: "Lazio (Rome)",
+    regionalRate: 0.0333,
+    municipalRate: 0.009,
+    note: surchargeNote("Lazio and the comune of Rome"),
+  },
+  {
+    code: "LOM",
+    name: "Lombardy (Milan)",
+    regionalRate: 0.0123,
+    municipalRate: 0.008,
+    note: surchargeNote("Lombardy and the comune of Milan"),
+  },
+  {
+    code: "CAM",
+    name: "Campania (Naples)",
+    regionalRate: 0.0333,
+    municipalRate: 0.008,
+    note: surchargeNote("Campania and the comune of Naples"),
+  },
+];
+
+export const itParams = {
+  brackets: [
+    { upTo: 28000, rate: 0.23 },
+    { upTo: 50000, rate: 0.35 },
+    { upTo: null, rate: 0.43 },
+  ],
+  employeeSocialRate: 0.0919,
+  employerRate: 0.3,
+  employmentCredit: [
+    { upTo: 15000, fixed: 1955 },
+    { upTo: 28000, fixed: 1910, extra: 1190, from: 28000, over: 13000 },
+    { upTo: 50000, fixed: 0, extra: 1910, from: 50000, over: 22000 },
+    { upTo: null, fixed: 0 },
+  ],
+  selfEmployed: { socialRate: 0.2607 },
+  regions: itRegions,
+};
+
+export const atParams = {
+  brackets: [
+    { upTo: 13308, rate: 0 },
+    { upTo: 21617, rate: 0.2 },
+    { upTo: 35836, rate: 0.3 },
+    { upTo: 69166, rate: 0.4 },
+    { upTo: 103072, rate: 0.48 },
+    { upTo: 1000000, rate: 0.5 },
+    { upTo: null, rate: 0.55 },
+  ],
+  socialRate: 0.1812,
+  socialCeilingRegular: 77400,
+  socialCeilingSpecial: 12900,
+  specialPaymentShare: 2 / 14,
+  specialPaymentRate: 0.06,
+  specialPaymentFree: 620,
+  trafficCredit: 487,
+  familyBonusPerChild: 2000,
+  employerRate: 0.293,
+  selfEmployed: {
+    socialRate: 0.2683,
+    ceilingAnnual: 90300,
+    profitAllowanceRate: 0.15,
+    profitAllowanceCap: 4950,
+  },
+};
+
+export const czParams = {
+  brackets: [
+    { upTo: 1676052, rate: 0.15 },
+    { upTo: null, rate: 0.23 },
+  ],
+  employeeSocialRate: 0.071,
+  employeeHealthRate: 0.045,
+  socialCeiling: 2234736,
+  employerSocialRate: 0.248,
+  employerHealthRate: 0.09,
+  personalCredit: 30840,
+  childCredits: [15204, 22320, 27840],
+  selfEmployed: {
+    expenseRate: 0.6,
+    socialBaseShare: 0.55,
+    socialRate: 0.292,
+    healthBaseShare: 0.5,
+    healthRate: 0.135,
+  },
+};
+
+export const roParams = {
+  rate: 0.1,
+  casRate: 0.25,
+  cassRate: 0.1,
+  employerRate: 0.0225,
+  selfEmployed: {
+    casRate: 0.25,
+    cassRate: 0.1,
+    minimumWageMonthly: 4050,
+    casThresholdMonths: [12, 24],
+    casBaseMonths: [12, 24],
+  },
+};
+
 const eur0 = (n: number) => `€${new Intl.NumberFormat("en-IE").format(Math.round(n))}`;
 const pln0 = (n: number) => `${new Intl.NumberFormat("en-IE").format(Math.round(n))} zł`;
 
@@ -787,6 +946,139 @@ const rules2025: RuleSeed[] = [
       "Health contribution deductible up to annual limit.",
     ],
   },
+  {
+    countryCode: "IT",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Lavoro dipendente (IRPEF)",
+    params: itParams,
+    sourceName: "Agenzia delle Entrate — IRPEF",
+    sourceUrl: "https://www.agenziaentrate.gov.it/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "IRPEF is assessed individually; there is no joint filing, so a couple is two separate assessments.",
+      "Detrazione da lavoro dipendente modeled on its published formula; the trattamento integrativo and other bonuses are not.",
+      "Assegno Unico Universale for children is a benefit paid outside the tax system and is not counted.",
+      "INPS employee contribution applied at the standard rate with no assessment ceiling.",
+      "Regional and municipal surcharges default to a national average; picking a region applies that region's published rates.",
+    ],
+  },
+  {
+    countryCode: "IT",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Lavoro autonomo (regime ordinario)",
+    params: itParams,
+    sourceName: "Agenzia delle Entrate / INPS gestione separata",
+    sourceUrl: "https://www.agenziaentrate.gov.it/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Gestione separata contribution at the standard rate for professionals without their own pension fund.",
+      "Regime forfettario (the 5%/15% flat regime) is not modeled — this is the ordinary regime.",
+      "Business expenses beyond contributions are not deducted.",
+    ],
+  },
+  {
+    countryCode: "AT",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Angestellte (Einkommensteuer)",
+    params: atParams,
+    sourceName: "Bundesministerium für Finanzen",
+    sourceUrl: "https://www.bmf.gv.at/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Annual gross is assumed to be paid in 14 instalments: two of them are the 13th and 14th salaries, taxed at 6% above the free amount.",
+      "Verkehrsabsetzbetrag and Familienbonus Plus applied; Alleinverdiener/Alleinerzieherabsetzbetrag and the SV-Rückerstattung are not.",
+      "Social insurance capped at the monthly maximum base, applied separately to regular and special payments.",
+      "Assessment is individual; Austria has no joint taxation.",
+    ],
+  },
+  {
+    countryCode: "AT",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Selbständige (GSVG)",
+    params: atParams,
+    sourceName: "Bundesministerium für Finanzen / SVS",
+    sourceUrl: "https://www.bmf.gv.at/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "GSVG contributions at the standard combined rate up to the annual maximum base.",
+      "Basic Gewinnfreibetrag applied at 15% up to its cap; the investment-linked part is not modeled.",
+      "No 13th/14th salary treatment — the 6% rate applies to employment income only.",
+    ],
+  },
+  {
+    countryCode: "CZ",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Zaměstnanec (daň z příjmů)",
+    params: czParams,
+    sourceName: "Finanční správa České republiky",
+    sourceUrl: "https://www.financnisprava.cz/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Tax base is gross pay (the super-gross base was abolished in 2021).",
+      "Personal credit and per-child credits applied; the child credit is capped at the tax due rather than paid out as a bonus.",
+      "Social insurance capped at 48× the average wage; health insurance has no ceiling.",
+      "Figures are in Czech koruna.",
+    ],
+  },
+  {
+    countryCode: "CZ",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "OSVČ (paušální výdaje 60 %)",
+    params: czParams,
+    sourceName: "Finanční správa / ČSSZ",
+    sourceUrl: "https://www.financnisprava.cz/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Lump-sum expenses at 60% of revenue (živnost volná), without the statutory expense cap.",
+      "Contribution bases at 55% of profit for social and 50% for health insurance; statutory minimum bases are not enforced.",
+      "The paušální daň flat-tax regime is not modeled.",
+    ],
+  },
+  {
+    countryCode: "RO",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Salariat (impozit 10%)",
+    params: roParams,
+    sourceName: "Agenția Națională de Administrare Fiscală",
+    sourceUrl: "https://www.anaf.ro/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Personal deduction, which phases out with income and dependants, is not modeled.",
+      "The IT sector income-tax exemption is treated as ended and is not applied.",
+      "Employer pays only the work-insurance contribution (CAM); the burden sits almost entirely on the employee.",
+      "Figures are in Romanian lei.",
+    ],
+  },
+  {
+    countryCode: "RO",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "PFA (sistem real)",
+    params: roParams,
+    sourceName: "Agenția Națională de Administrare Fiscală",
+    sourceUrl: "https://www.anaf.ro/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Pension contribution charged on a base of 12 or 24 minimum wages according to income, not on actual income.",
+      "Health contribution charged on income without the statutory floor and ceiling.",
+      "Business expenses beyond contributions are not deducted.",
+    ],
+  },
 ];
 
 const regimeRules2025: RuleSeed[] = [
@@ -889,18 +1181,21 @@ const eligibility2024: Record<string, EligibilityCheck[]> = {
 
 const ruleKey = (r: RuleSeed) => (r.regime ? `${r.countryCode}:${r.regime}` : r.countryCode);
 
+/** history exists only where a prior-year table has been transcribed; never inferred */
 const priorYear = (seeds: RuleSeed[]): RuleSeed[] =>
-  seeds.map((r) => ({
-    ...r,
-    taxYear: 2024,
-    params: params2024[ruleKey(r)],
-    eligibility: eligibility2024[ruleKey(r)] ?? r.eligibility,
-    assumptions: [
-      ...r.assumptions,
-      "2024 parameter set reconstructed from official published tables; draft until verified against an official calculator run.",
-    ],
-    status: "draft",
-  }));
+  seeds
+    .filter((r) => params2024[ruleKey(r)] !== undefined)
+    .map((r) => ({
+      ...r,
+      taxYear: 2024,
+      params: params2024[ruleKey(r)],
+      eligibility: eligibility2024[ruleKey(r)] ?? r.eligibility,
+      assumptions: [
+        ...r.assumptions,
+        "2024 parameter set reconstructed from official published tables; draft until verified against an official calculator run.",
+      ],
+      status: "draft" as const,
+    }));
 
 export const rules: RuleSeed[] = [
   ...rules2025,

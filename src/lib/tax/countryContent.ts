@@ -1,15 +1,20 @@
 import { esScale, selectRegion } from "./engine";
 import type {
+  ATParams,
+  CZParams,
   DEParams,
   ESBeckhamParams,
   ESParams,
   FRParams,
+  ITParams,
+  ITRegion,
   NLParams,
   NLRuling30Params,
   PLParams,
   PLRyczaltParams,
   PTIficiParams,
   PTParams,
+  ROParams,
 } from "./engine";
 import type { Bracket, EmploymentType } from "./types";
 
@@ -38,6 +43,12 @@ const eur = (n: number) =>
 
 const pln = (n: number) =>
   `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} zł`;
+
+const czk = (n: number) =>
+  `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} Kč`;
+
+const ron = (n: number) =>
+  `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} lei`;
 
 const pc = (r: number, digits = 1) => `${(r * 100).toFixed(digits).replace(/\.0+$/, "")}%`;
 
@@ -335,6 +346,158 @@ export const countryContent: Record<string, CountryContent> = {
           value: p.employee.childCredits.map((c) => pln(c)).join(" / "),
         },
         { label: "Employer ZUS", value: `≈ ${pc(p.employerRate, 1)}` },
+      ];
+    },
+  },
+
+  IT: {
+    regionLabel: "Region (surcharges)",
+    mechanism: {
+      employee: [
+        "IRPEF runs on three brackets — 23%, 35% and 43% — applied to income after INPS contributions, which come off the gross first.",
+        "The detrazione da lavoro dipendente is a tax credit that shrinks as income rises and reaches zero at €50,000, which is what makes low Italian salaries taxed far more lightly than the headline 23% suggests.",
+        "On top of IRPEF sit a regional and a municipal surcharge, worth one to four points depending on where you live — pick a region to see its own rates.",
+        "There is no joint filing: a couple is two separate assessments, and support for children arrives as the Assegno Unico benefit rather than through the tax return.",
+      ],
+      self_employed: [
+        "The ordinary regime taxes professional income on the same IRPEF scale after the Gestione Separata contribution, without the employment credit.",
+        "The regime forfettario — a 5% or 15% substitute tax for small revenues — is not modeled here, and is usually far better for those who qualify.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "IRPEF brackets",
+      rows: bracketRows((params as ITParams).brackets, eur),
+      note: "Applied to income after social contributions.",
+    }),
+    parameters: (params, et, regionCode) => {
+      const p = params as ITParams;
+      const region = selectRegion((p.regions ?? []) as ITRegion[], regionCode);
+      const rows: ParameterRow[] = [];
+      if (et === "employee") {
+        rows.push(
+          { label: "INPS (employee)", value: pc(p.employeeSocialRate, 2) },
+          { label: "Employment credit (maximum)", value: eur(p.employmentCredit[0].fixed) },
+          { label: "Employment credit ends at", value: eur(50000) },
+          { label: "Employer contributions", value: `≈ ${pc(p.employerRate)}` },
+        );
+      } else {
+        rows.push({ label: "Gestione separata", value: pc(p.selfEmployed.socialRate, 2) });
+      }
+      if (region) {
+        rows.push(
+          { label: `Regional surcharge (${region.name})`, value: pc(region.regionalRate, 2) },
+          { label: "Municipal surcharge", value: pc(region.municipalRate, 2) },
+        );
+      }
+      return rows;
+    },
+  },
+
+  AT: {
+    mechanism: {
+      employee: [
+        "Seven brackets take the marginal rate from 0% to 55%, applied to income after social insurance — but only to the twelve ordinary monthly salaries.",
+        "The 13th and 14th salaries (Urlaubs- and Weihnachtsgeld) are taxed at just 6% within the Jahressechstel, which is why an Austrian net is noticeably higher than the scale alone implies.",
+        "The Verkehrsabsetzbetrag and the Familienbonus Plus are credits deducted from the tax itself, so each child is worth up to €2,000 off the bill.",
+        "Assessment is individual — Austria has no joint taxation for couples.",
+      ],
+      self_employed: [
+        "The same scale applies to profit after GSVG contributions, with the basic Gewinnfreibetrag exempting 15% of profit up to its cap.",
+        "There is no 13th/14th salary and so no 6% rate — the concession belongs to employment income.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Einkommensteuer brackets",
+      rows: bracketRows((params as ATParams).brackets, eur),
+      note: "Applied to ordinary income; the 13th/14th salary is taxed separately at 6%.",
+    }),
+    parameters: (params, et) => {
+      const p = params as ATParams;
+      if (et === "self_employed") {
+        return [
+          { label: "GSVG contributions", value: `${pc(p.selfEmployed.socialRate, 2)} up to ${eur(p.selfEmployed.ceilingAnnual)}` },
+          { label: "Gewinnfreibetrag", value: `${pc(p.selfEmployed.profitAllowanceRate)} of profit, max ${eur(p.selfEmployed.profitAllowanceCap)}` },
+          { label: "Familienbonus Plus (per child)", value: eur(p.familyBonusPerChild) },
+        ];
+      }
+      return [
+        { label: "Social insurance (employee)", value: pc(p.socialRate, 2) },
+        { label: "Contribution ceiling (ordinary pay)", value: eur(p.socialCeilingRegular) },
+        { label: "13th/14th salary rate", value: `${pc(p.specialPaymentRate)} above ${eur(p.specialPaymentFree)}` },
+        { label: "Verkehrsabsetzbetrag", value: eur(p.trafficCredit) },
+        { label: "Familienbonus Plus (per child)", value: eur(p.familyBonusPerChild) },
+        { label: "Employer cost on top", value: `≈ ${pc(p.employerRate)}` },
+      ];
+    },
+  },
+
+  CZ: {
+    mechanism: {
+      employee: [
+        "Two rates only: 15% on the tax base and 23% above 36× the average wage. The base is gross pay — the notorious super-gross base was abolished in 2021.",
+        "Everyone gets the sleva na poplatníka, a flat credit of 30,840 Kč off the tax itself, which exempts modest incomes entirely.",
+        "Children add further credits, rising with each child; social insurance is capped at 48× the average wage while health insurance is not capped at all.",
+      ],
+      self_employed: [
+        "Modeled as a trade with 60% lump-sum expenses: only 40% of revenue is profit, and contributions are charged on a fraction of that profit again.",
+        "That double reduction is why Czech contracting is taxed so lightly compared with employment; the paušální daň regime is not modeled here.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Income tax rates",
+      rows: bracketRows((params as CZParams).brackets, czk),
+    }),
+    parameters: (params, et) => {
+      const p = params as CZParams;
+      if (et === "self_employed") {
+        return [
+          { label: "Lump-sum expenses", value: pc(p.selfEmployed.expenseRate) },
+          { label: "Social insurance", value: `${pc(p.selfEmployed.socialRate, 1)} of ${pc(p.selfEmployed.socialBaseShare)} of profit` },
+          { label: "Health insurance", value: `${pc(p.selfEmployed.healthRate, 1)} of ${pc(p.selfEmployed.healthBaseShare)} of profit` },
+          { label: "Personal credit", value: czk(p.personalCredit) },
+        ];
+      }
+      return [
+        { label: "Social insurance (employee)", value: `${pc(p.employeeSocialRate, 1)} up to ${czk(p.socialCeiling)}` },
+        { label: "Health insurance (employee)", value: pc(p.employeeHealthRate, 1) },
+        { label: "Personal credit", value: czk(p.personalCredit) },
+        { label: "Child credits (1st / 2nd / 3rd+)", value: p.childCredits.map(czk).join(" / ") },
+        { label: "Employer contributions", value: pc(p.employerSocialRate + p.employerHealthRate, 1) },
+      ];
+    },
+  },
+
+  RO: {
+    mechanism: {
+      employee: [
+        "A single 10% rate on income after contributions — but the contributions are where the money goes: 25% pension and 10% health, both paid by the employee.",
+        "That structure gives Romania a low headline rate and an employee burden of about 41% all the same, while the employer pays only the 2.25% work-insurance contribution.",
+        "The personal deduction, which tapers with income and dependants, is not modeled, so low incomes are shown slightly worse than they are.",
+      ],
+      self_employed: [
+        "A PFA pays the same 10% on income after contributions, but the pension contribution is charged on a fixed base of 12 or 24 minimum wages rather than on actual income.",
+        "That makes the effective rate fall as income rises — the opposite shape to a progressive system.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Income tax rate",
+      rows: [{ range: "all income", rate: pc((params as ROParams).rate) }],
+      note: "Applied after pension and health contributions.",
+    }),
+    parameters: (params, et) => {
+      const p = params as ROParams;
+      if (et === "self_employed") {
+        return [
+          { label: "Pension (CAS)", value: `${pc(p.selfEmployed.casRate)} of 12 or 24 minimum wages` },
+          { label: "Health (CASS)", value: pc(p.selfEmployed.cassRate) },
+          { label: "Minimum wage", value: `${ron(p.selfEmployed.minimumWageMonthly)} / month` },
+        ];
+      }
+      return [
+        { label: "Pension (CAS)", value: pc(p.casRate) },
+        { label: "Health (CASS)", value: pc(p.cassRate) },
+        { label: "Income tax", value: pc(p.rate) },
+        { label: "Employer contribution (CAM)", value: pc(p.employerRate, 2) },
       ];
     },
   },

@@ -348,12 +348,15 @@ export function EligibilityQuestions({ state }: { state: HouseholdState }) {
 export function HouseholdForm({
   state,
   years,
+  currencies,
   region,
   regime,
   eligibility,
 }: {
   state: HouseholdState;
   years?: number[];
+  /** currencies an income may be entered in; defaults to the euro alone */
+  currencies?: string[];
   region?: { countryCode: string; options: RegionOption[]; label: string };
   regime?: { countryCode: string; options: TaxRuleDoc[] };
   /** show the shared eligibility questions — only where a special regime is offered */
@@ -393,8 +396,11 @@ export function HouseholdForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="EUR">EUR</SelectItem>
-                <SelectItem value="PLN">PLN</SelectItem>
+                {(currencies ?? ["EUR"]).map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

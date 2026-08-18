@@ -20,8 +20,10 @@ import {
   priceLevelOf,
 } from "@/lib/tax/cost";
 import { countryContent } from "@/lib/tax/countryContent";
+import { fromEUR, rateFor, toEUR } from "@/lib/tax/currency";
 import type {
   CountryResult,
+  ExchangeRateDoc,
   HouseholdInput,
   RegionOption,
   TaxRuleDoc,
@@ -52,6 +54,9 @@ const fmt = (n: number, currency: string) =>
   }).format(n);
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+
+/** the sweep chart has one distinct colour per series and never cycles them */
+const SWEEP_COUNTRIES = 6;
 
 interface RankedResult {
   country: { code: string; name: string; currency: string; flag: string };
@@ -99,6 +104,7 @@ export default function Home() {
   } = household;
 
   const years = ruleset ? availableTaxYears(ruleset.rules as unknown as TaxRuleDoc[]) : [];
+  const currencies = ruleset ? [...new Set(ruleset.countries.map((c) => c.currency))] : ["EUR"];
   const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
   const housing = parseHousing(housingStr);
 
@@ -108,13 +114,9 @@ export default function Home() {
     const spouseIncome = maritalStatus === "married" ? Number(spouseIncomeStr) || 0 : 0;
     if (income <= 0) return [];
 
-    const eurPln =
-      ruleset.exchangeRates.find((r) => r.base === "EUR" && r.quote === "PLN")?.rate ?? 4.26;
-    const toEURFactor: Record<string, number> = { EUR: 1, PLN: 1 / eurPln };
-    const fromEURFactor: Record<string, number> = { EUR: 1, PLN: eurPln };
-
-    const incomeEUR = income * (toEURFactor[inputCurrency] ?? 1);
-    const spouseEUR = spouseIncome * (toEURFactor[inputCurrency] ?? 1);
+    const rates = ruleset.exchangeRates as unknown as ExchangeRateDoc[];
+    const incomeEUR = toEUR(income, inputCurrency, rates);
+    const spouseEUR = toEUR(spouseIncome, inputCurrency, rates);
 
     const allRules = ruleset.rules as unknown as TaxRuleDoc[];
     const out: RankedResult[] = [];
@@ -126,7 +128,7 @@ export default function Home() {
         selectRule(allRules, country.code, employmentType, taxYear);
       if (!rule) continue;
 
-      const localFactor = fromEURFactor[country.currency] ?? 1;
+      const localFactor = rateFor(rates, country.currency);
       const input: HouseholdInput = {
         grossAnnual: incomeEUR * localFactor,
         spouseGrossAnnual: spouseEUR * localFactor,
@@ -139,7 +141,7 @@ export default function Home() {
       try {
         const result = calculate(rule, input);
         const grossLocal = input.grossAnnual + input.spouseGrossAnnual;
-        const toEUR = (n: number) => n / localFactor;
+        const localToEUR = (n: number) => n / localFactor;
         const priceLevel = priceLevelOf(ruleset.costOfLiving ?? [], country.code);
         const rentEUR = annualRent(ruleset.costOfLiving ?? [], country.code, housing);
         const capitalName = (ruleset.costOfLiving ?? []).find(
@@ -158,18 +160,18 @@ export default function Home() {
         );
         const priorYear =
           prevRule && prevRule.taxYear === rule.taxYear - 1
-            ? { year: prevRule.taxYear, netEUR: toEUR(calculate(prevRule, input).netAnnual) }
+            ? { year: prevRule.taxYear, netEUR: localToEUR(calculate(prevRule, input).netAnnual) }
             : null;
         out.push({
           country,
           rule,
           result,
-          grossEUR: toEUR(grossLocal),
-          netEUR: toEUR(result.netAnnual),
+          grossEUR: localToEUR(grossLocal),
+          netEUR: localToEUR(result.netAnnual),
           netLocal: result.netAnnual,
           effectiveRate: grossLocal > 0 ? 1 - result.netAnnual / grossLocal : 0,
           marginal: marginalRate(rule, input, 1000 * localFactor),
-          toEUR,
+          toEUR: localToEUR,
           priorYear,
           regionOptions: availableRegions(rule),
           regimeOptions,
@@ -178,7 +180,7 @@ export default function Home() {
           rentEUR,
           rentLabel,
           comparedEUR: adjustForPrices(
-            toEUR(result.netAnnual) - (rentEUR ?? 0),
+            localToEUR(result.netAnnual) - (rentEUR ?? 0),
             adjustPrices ? priceLevel : undefined,
           ),
         });
@@ -215,6 +217,7 @@ export default function Home() {
       <HouseholdForm
         state={household}
         years={years}
+        currencies={currencies}
         eligibility={results?.some((r) => r.regimeOptions.length > 0)}
       />
 
@@ -290,37 +293,30 @@ export default function Home() {
             <p className="mb-4 text-xs text-muted-foreground">
               Household net (EUR) as the primary gross income varies, with your other
               inputs held fixed. The dashed line marks your current income.
+              {results.length > SWEEP_COUNTRIES &&
+                ` Showing the ${SWEEP_COUNTRIES} highest-ranked countries at your income — open a country page for the rest.`}
             </p>
             <SweepChart
-              countries={ruleset.countries}
+              countries={results.slice(0, SWEEP_COUNTRIES).map((r) => r.country)}
               rules={ruleset.rules as unknown as TaxRuleDoc[]}
               employmentType={employmentType}
               maritalStatus={maritalStatus}
               spouseGrossEUR={
                 maritalStatus === "married"
-                  ? (Number(spouseIncomeStr) || 0) *
-                    (inputCurrency === "PLN"
-                      ? 1 /
-                        (ruleset.exchangeRates.find(
-                          (fx) => fx.base === "EUR" && fx.quote === "PLN",
-                        )?.rate ?? 4.26)
-                      : 1)
+                  ? toEUR(
+                      Number(spouseIncomeStr) || 0,
+                      inputCurrency,
+                      ruleset.exchangeRates as unknown as ExchangeRateDoc[],
+                    )
                   : 0
               }
               children={Number(children)}
-              eurPln={
-                ruleset.exchangeRates.find((fx) => fx.base === "EUR" && fx.quote === "PLN")
-                  ?.rate ?? 4.26
-              }
-              currentIncomeEUR={
-                (Number(incomeStr) || 0) *
-                (inputCurrency === "PLN"
-                  ? 1 /
-                    (ruleset.exchangeRates.find(
-                      (fx) => fx.base === "EUR" && fx.quote === "PLN",
-                    )?.rate ?? 4.26)
-                  : 1)
-              }
+              rates={ruleset.exchangeRates as unknown as ExchangeRateDoc[]}
+              currentIncomeEUR={toEUR(
+                Number(incomeStr) || 0,
+                inputCurrency,
+                ruleset.exchangeRates as unknown as ExchangeRateDoc[],
+              )}
               taxYear={taxYear}
               regions={regions}
               regimes={regimes}

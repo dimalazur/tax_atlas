@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { adjustForPrices, priceLevelOf } from "./cost";
-import { costOfLiving } from "./data";
+import { costOfLiving, countries } from "./data";
 
 // Purchasing power is a display-layer restatement of net income: nominal euros
 // divided by a published price level. The engine stays price-unaware; this
@@ -8,7 +8,7 @@ import { costOfLiving } from "./data";
 
 const docs = costOfLiving;
 
-const COUNTRIES = ["DE", "FR", "ES", "PT", "NL", "PL"];
+const COUNTRIES = countries.map((c) => c.code);
 
 describe("price level data", () => {
   it("covers every country the calculator ranks", () => {

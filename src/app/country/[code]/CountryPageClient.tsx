@@ -13,7 +13,8 @@ import {
   selectRule,
 } from "@/lib/tax/engine";
 import { countryContent, regimeContent } from "@/lib/tax/countryContent";
-import type { HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
+import { rateFor } from "@/lib/tax/currency";
+import type { ExchangeRateDoc, HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -60,15 +61,13 @@ export function CountryPageClient({ code }: { code: string }) {
   const regionOptions = rule ? availableRegions(rule) : [];
   const regionCode = regions[code];
 
-  const eurPln =
-    ruleset?.exchangeRates.find((r) => r.base === "EUR" && r.quote === "PLN")?.rate ?? 4.26;
+  const rates = (ruleset?.exchangeRates ?? []) as unknown as ExchangeRateDoc[];
 
   const model = useMemo(() => {
     if (!country || !rule) return null;
 
-    const localFactor = country.currency === "PLN" ? eurPln : 1;
-    const inputFactor =
-      (inputCurrency === "PLN" ? 1 / eurPln : 1) * localFactor;
+    const localFactor = rateFor(rates, country.currency);
+    const inputFactor = localFactor / rateFor(rates, inputCurrency);
 
     const grossLocal = (Number(incomeStr) || 0) * inputFactor;
     const spouseLocal =
@@ -159,7 +158,7 @@ export function CountryPageClient({ code }: { code: string }) {
     otherRule,
     allRules,
     code,
-    eurPln,
+    rates,
     inputCurrency,
     incomeStr,
     spouseIncomeStr,
@@ -268,6 +267,7 @@ export function CountryPageClient({ code }: { code: string }) {
       <HouseholdForm
         state={household}
         years={years}
+        currencies={ruleset ? [...new Set(ruleset.countries.map((c) => c.currency))] : undefined}
         eligibility={regimeOptions.length > 0}
         regime={
           regimeOptions.length > 0 ? { countryCode: code, options: regimeOptions } : undefined

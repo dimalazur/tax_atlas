@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculate, marginalRate } from "./engine";
-import { rules, type RuleSeed } from "./data";
+import { countries, exchangeRates, rules, type RuleSeed } from "./data";
+import { rateFor } from "./currency";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
@@ -18,8 +19,9 @@ const single = (grossAnnual: number, employmentType: TaxRuleDoc["employmentType"
   employmentType,
 });
 
-// Poland's rules are in PLN — scale test incomes so they are comparable
-const scale = (code: string) => (code === "PL" ? 4.26 : 1);
+// rules are written in local currency — scale test incomes so they are comparable
+const scale = (code: string) =>
+  rateFor(exchangeRates, countries.find((c) => c.code === code)?.currency ?? "EUR");
 
 describe("engine sanity", () => {
   for (const rule of rules) {
@@ -97,7 +99,24 @@ describe("household mechanisms", () => {
     },
   );
 
-  it.each(["DE", "FR", "ES", "PT", "PL"])(
+  it.each(["IT", "AT", "CZ", "RO"])(
+    "%s: assessment is individual — a single-earner couple is taxed like one single person",
+    (code) => {
+      const k = scale(code);
+      const doc = employeeRule(code);
+      const singleR = calculate(doc, single(80000 * k, "employee"));
+      const marriedR = calculate(doc, {
+        grossAnnual: 80000 * k,
+        spouseGrossAnnual: 0,
+        maritalStatus: "married",
+        children: 0,
+        employmentType: "employee",
+      });
+      expect(marriedR.incomeTax).toBeCloseTo(singleR.incomeTax, 5);
+    },
+  );
+
+  it.each(["DE", "FR", "ES", "PT", "PL", "AT", "CZ"])(
     "%s: children reduce the tax bill",
     (code) => {
       const k = scale(code);

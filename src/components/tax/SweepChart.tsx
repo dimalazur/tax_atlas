@@ -2,7 +2,14 @@
 
 import { useMemo, useRef, useState } from "react";
 import { calculate, selectRule } from "@/lib/tax/engine";
-import type { EmploymentType, HouseholdInput, MaritalStatus, TaxRuleDoc } from "@/lib/tax/types";
+import { rateFor } from "@/lib/tax/currency";
+import type {
+  EmploymentType,
+  ExchangeRateDoc,
+  HouseholdInput,
+  MaritalStatus,
+  TaxRuleDoc,
+} from "@/lib/tax/types";
 
 const SERIES_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"];
 const SERIES_DARK = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300"];
@@ -29,7 +36,7 @@ interface Props {
   maritalStatus: MaritalStatus;
   spouseGrossEUR: number;
   children: number;
-  eurPln: number;
+  rates: ExchangeRateDoc[];
   currentIncomeEUR: number;
   taxYear?: number;
   /** country code → chosen region code */
@@ -51,7 +58,7 @@ export function SweepChart({
   maritalStatus,
   spouseGrossEUR,
   children,
-  eurPln,
+  rates,
   currentIncomeEUR,
   taxYear,
   regions,
@@ -73,7 +80,7 @@ export function SweepChart({
         selectRule(rules, country.code, employmentType, taxYear, regimes?.[country.code]) ??
         selectRule(rules, country.code, employmentType, taxYear);
       if (!rule) return;
-      const localFactor = country.currency === "PLN" ? eurPln : 1;
+      const localFactor = rateFor(rates, country.currency);
       const points = grossValues.map((gross) => {
         const input: HouseholdInput = {
           grossAnnual: gross * localFactor,
@@ -88,7 +95,7 @@ export function SweepChart({
       out.push({ country, color: i % 6, points });
     });
     return out;
-  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, eurPln, grossValues, taxYear, regions, regimes]);
+  }, [countries, rules, employmentType, maritalStatus, spouseGrossEUR, children, rates, grossValues, taxYear, regions, regimes]);
 
   const yMax = useMemo(
     () => Math.max(...series.flatMap((s) => s.points.map((p) => p.net)), 1),
