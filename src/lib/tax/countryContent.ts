@@ -13,6 +13,8 @@ import type {
   ESParams,
   FRParams,
   IEParams,
+  ISParams,
+  ISRegion,
   ITParams,
   ITRegion,
   NLParams,
@@ -63,6 +65,9 @@ const sek = (n: number) =>
   `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} kr`;
 
 const dkk = (n: number) =>
+  `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} kr.`;
+
+const isk = (n: number) =>
   `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} kr.`;
 
 const bgn = (n: number) =>
@@ -724,6 +729,53 @@ export const countryContent: Record<string, CountryContent> = {
     },
   },
 
+  IS: {
+    regionLabel: "Municipality",
+    mechanism: {
+      employee: [
+        "An Icelandic payslip charges two taxes on the same base: útsvar, a flat municipal rate of around 14.7%, and tekjuskattur, the state's three-band scale on top of it.",
+        "Because the municipal part is flat and only the state part is banded, the combined rate steps from about 31.5% to 38% to 46.3% — and moving municipality shifts the whole ladder by a fraction of a point rather than changing its shape.",
+        "The persónuafsláttur, a personal credit of ISK 824,292 a year, is then subtracted from the computed tax. At ordinary salaries it is the single largest item on the payslip, and it is why Iceland's effective rate is far below its headline rates.",
+        "The mandatory 4% pension contribution comes off before tax. A married person's unused credit passes to their spouse, which is the only thing marriage changes here.",
+      ],
+      self_employed: [
+        "A sole trader must calculate their own remuneration — reiknað endurgjald — and pay contributions on it as though they were both employer and employee.",
+        "That means the 4% employee pension, the 11.5% employer pension and tryggingagjald together, before the same tax ladder and the same personal credit apply.",
+      ],
+    },
+    bracketTable: (params, et, regionCode) => {
+      const p = params as ISParams;
+      const region = selectRegion((p.regions ?? []) as ISRegion[], regionCode);
+      const municipal = region?.municipalRate ?? 0;
+      let lower = 0;
+      const rows = p.stateBands.map((b) => {
+        const range =
+          b.upTo === null ? `above ${isk(lower)}` : `${isk(lower)} – ${isk(b.upTo)}`;
+        lower = b.upTo ?? lower;
+        return { range, rate: `${pc(b.rate + municipal, 2)} (state ${pc(b.rate, 2)})` };
+      });
+      return {
+        title: `Combined rate — ${region?.name ?? "national average"}`,
+        rows,
+        note: "Municipal útsvar is flat across the whole base; only the state part is banded. The personal credit is subtracted from the total.",
+      };
+    },
+    parameters: (params, et, regionCode) => {
+      const p = params as ISParams;
+      const region = selectRegion((p.regions ?? []) as ISRegion[], regionCode);
+      return [
+        { label: "Persónuafsláttur (annual credit)", value: isk(p.personalCredit) },
+        { label: "Útsvar", value: pc(region?.municipalRate ?? 0, 2) },
+        ...(et === "employee"
+          ? [
+              { label: "Pension contribution", value: pc(p.pensionRate) },
+              { label: "Employer pension", value: pc(p.employerPensionRate, 1) },
+              { label: "Tryggingagjald", value: pc(p.employerSocialRate, 2) },
+            ]
+          : [{ label: "Contributions on calculated remuneration", value: pc(p.selfEmployed.contributionRate, 2) }]),
+      ];
+    },
+  },
   EE: {
     mechanism: {
       employee: [

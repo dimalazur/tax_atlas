@@ -3,6 +3,7 @@ import {
   availableRegions,
   calculate,
   combineBrackets,
+  marginalRate,
   progressiveTax,
   selectRegion,
   selectRule,
@@ -232,6 +233,48 @@ describe("Germany — church tax", () => {
 
   it("states the chosen church-tax option in the notes", () => {
     expect(calculate(rule, single(60000, "CH9")).notes.join(" ")).toMatch(/church/i);
+  });
+});
+
+describe("Iceland — municipalities", () => {
+  const rule = () => ruleFor("IS");
+  // an ordinary Icelandic salary, and one well into the top state band
+  const ORDINARY = 8_500_000;
+  const HIGH = 20_000_000;
+
+  it("offers a national average and named municipalities", () => {
+    const regions = availableRegions(rule());
+    expect(regions.length).toBeGreaterThan(1);
+    expect(regions.filter((r) => r.default)).toHaveLength(1);
+    for (const r of regions.filter((r) => !r.default)) expect(r.note).toBeTruthy();
+  });
+
+  it("leaves less net in the highest-rate municipality than under the average", () => {
+    expect(calculate(rule(), single(ORDINARY, "RVK")).netAnnual).toBeLessThan(
+      calculate(rule(), single(ORDINARY)).netAnnual,
+    );
+  });
+
+  it("leaves more net in the lowest-rate municipality", () => {
+    expect(calculate(rule(), single(ORDINARY, "LOW")).netAnnual).toBeGreaterThan(
+      calculate(rule(), single(ORDINARY)).netAnnual,
+    );
+  });
+
+  it("charges útsvar flat while the state band rises, so only the state part changes", () => {
+    // one income inside the bottom state band, one well into the top
+    const spread = (region?: string) =>
+      marginalRate(rule(), single(HIGH, region), 100000) -
+      marginalRate(rule(), single(4_000_000, region), 100000);
+    // the gap between the bottom and top marginal rate is the state bands' gap,
+    // identical in every municipality because the municipal rate is flat
+    expect(spread("RVK")).toBeCloseTo(spread("LOW"), 6);
+    expect(spread()).toBeGreaterThan(0.1);
+  });
+
+  it("states the chosen municipality and its standing in the notes", () => {
+    const notes = calculate(rule(), single(ORDINARY, "RVK")).notes.join(" ");
+    expect(notes).toMatch(/Reykjav/i);
   });
 });
 

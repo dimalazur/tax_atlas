@@ -200,6 +200,12 @@ export const costOfLiving = [
     ...PRICE_LEVEL_SOURCE,
     rents: rents("Tallinn", [700, 950, 1250], [500, 650, 850]),
   },
+  {
+    countryCode: "IS",
+    priceLevel: 143.0,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Reykjavík", [1650, 2100, 2600], [1300, 1650, 2050]),
+  },
 ];
 
 export const countries = [
@@ -219,6 +225,7 @@ export const countries = [
   { code: "DK", name: "Denmark", currency: "DKK", flag: "🇩🇰", active: true },
   { code: "BG", name: "Bulgaria", currency: "BGN", flag: "🇧🇬", active: true },
   { code: "EE", name: "Estonia", currency: "EUR", flag: "🇪🇪", active: true },
+  { code: "IS", name: "Iceland", currency: "ISK", flag: "🇮🇸", active: true },
 ];
 
 const FX_SOURCE = {
@@ -236,6 +243,7 @@ export const exchangeRates: ExchangeRateDoc[] = [
   { base: "EUR", quote: "SEK", rate: 11.35, ...FX_SOURCE },
   { base: "EUR", quote: "DKK", rate: 7.46, ...FX_SOURCE },
   { base: "EUR", quote: "BGN", rate: 1.95583, ...FX_SOURCE },
+  { base: "EUR", quote: "ISK", rate: 142.2, ...FX_SOURCE },
 ];
 
 /** the currencies a visitor may enter an income in */
@@ -822,6 +830,45 @@ export const bgParams = {
   employerRate: 0.1892,
   childRelief: [6000, 12000, 18000],
   selfEmployed: { socialRate: 0.278, expenseRate: 0.25 },
+};
+
+export const isRegions = [
+  {
+    code: "AVG",
+    name: "National average (14.70%)",
+    default: true,
+    municipalRate: 0.147,
+  },
+  {
+    code: "RVK",
+    name: "Reykjavík (14.97%)",
+    municipalRate: 0.1497,
+    note: municipalNote("Reykjavík", "Útsvar at the statutory maximum"),
+  },
+  {
+    code: "LOW",
+    name: "Lowest municipal rate (12.44%)",
+    municipalRate: 0.1244,
+    note: municipalNote(
+      "the municipalities charging the statutory minimum",
+      "Útsvar at the lowest rate any municipality levies",
+    ),
+  },
+];
+
+export const isParams = {
+  // the state part only; útsvar is added to every band at the region's flat rate
+  stateBands: [
+    { upTo: 5664060, rate: 0.1678 },
+    { upTo: 15901524, rate: 0.2328 },
+    { upTo: null, rate: 0.3158 },
+  ],
+  personalCredit: 824292,
+  pensionRate: 0.04,
+  employerPensionRate: 0.115,
+  employerSocialRate: 0.0635,
+  selfEmployed: { contributionRate: 0.2185 },
+  regions: isRegions,
 };
 
 export const eeParams = {
@@ -1457,6 +1504,41 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...commonAssumptions,
       "Social tax of 33% is paid by the FIE on business income, with the statutory minimum obligation not enforced.",
+      "Business expenses are not deducted.",
+    ],
+  },
+  {
+    countryCode: "IS",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Launþegi (tekjuskattur og útsvar)",
+    params: isParams,
+    sourceName: "Skatturinn",
+    sourceUrl: "https://www.skatturinn.is/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Municipal útsvar defaults to the national average and is charged flat on the whole base; picking a municipality applies its own rate, and rates range from roughly 12.4% to the statutory maximum of 14.97%.",
+      "The persónuafsláttur is applied as an annual credit against computed tax with a floor of zero; its month-by-month carry-forward, which matters only for irregular income, is not modeled.",
+      "A married person's unused personal credit transfers in full to their spouse; no other part of the assessment is joint.",
+      "The mandatory 4% employee pension contribution is deducted before tax. The voluntary 2–4% supplementary contribution and its employer match, which most employees take, are not modeled and would lower taxable income further.",
+      "Employer cost is the 11.5% pension contribution plus tryggingagjald at 6.35%.",
+      "Figures are in Icelandic krónur.",
+    ],
+  },
+  {
+    countryCode: "IS",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Sjálfstætt starfandi (reiknað endurgjald)",
+    params: isParams,
+    sourceName: "Skatturinn",
+    sourceUrl: "https://www.skatturinn.is/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Gross is treated as the reiknað endurgjald, the remuneration a sole trader must calculate for themselves; the published minimum figures for each occupational category are not enforced.",
+      "The 4% employee pension, the 11.5% employer pension and tryggingagjald at 6.35% are all charged on that remuneration and deducted before tax.",
       "Business expenses are not deducted.",
     ],
   },

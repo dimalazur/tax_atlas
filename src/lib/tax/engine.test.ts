@@ -82,7 +82,7 @@ describe("household mechanisms", () => {
       )!,
     );
 
-  it.each(["DE", "FR", "PL", "PT"])(
+  it.each(["DE", "FR", "PL", "PT", "IS"])(
     "%s: married single-earner household pays less tax than a single person on the same income",
     (code) => {
       const k = scale(code);
@@ -142,5 +142,51 @@ describe("household mechanisms", () => {
     const s1 = calculate(doc, single(50000, "employee"));
     const s2 = calculate(doc, single(40000, "employee"));
     expect(married.incomeTax).toBeCloseTo(s1.incomeTax + s2.incomeTax, 5);
+  });
+
+  // Iceland's one household mechanism: the persónuafsláttur is a credit against
+  // computed tax, and whatever a spouse cannot use passes to the other.
+  describe("IS: the personal credit and its transfer", () => {
+    const doc = () => employeeRule("IS");
+    const k = scale("IS");
+    const household = (gross: number, spouse: number): HouseholdInput => ({
+      grossAnnual: gross,
+      spouseGrossAnnual: spouse,
+      maritalStatus: "married",
+      children: 0,
+      employmentType: "employee",
+    });
+
+    it("charges no income tax where the credit covers the bill, and never a refund", () => {
+      const r = calculate(doc(), single(10000 * k, "employee"));
+      expect(r.incomeTax).toBe(0);
+      expect(r.netAnnual).toBeLessThan(10000 * k);
+    });
+
+    it("taxes two earners who each use their whole credit exactly as two singles", () => {
+      const married = calculate(doc(), household(60000 * k, 50000 * k));
+      const first = calculate(doc(), single(60000 * k, "employee"));
+      const second = calculate(doc(), single(50000 * k, "employee"));
+      expect(married.incomeTax).toBeCloseTo(first.incomeTax + second.incomeTax, 5);
+    });
+
+    it("passes only the part of the credit the spouse cannot use", () => {
+      const noEarnings = calculate(doc(), household(60000 * k, 0));
+      const someEarnings = calculate(doc(), household(60000 * k, 10000 * k));
+      const twoSingles =
+        calculate(doc(), single(60000 * k, "employee")).incomeTax +
+        calculate(doc(), single(10000 * k, "employee")).incomeTax;
+      // a spouse who earns something keeps part of their own credit, so less of
+      // it reaches the primary earner — but some still does
+      expect(someEarnings.incomeTax).toBeGreaterThan(noEarnings.incomeTax);
+      expect(someEarnings.incomeTax).toBeLessThan(twoSingles);
+    });
+
+    it("shows the credit as its own step rather than folding it into the tax", () => {
+      const r = calculate(doc(), single(60000 * k, "employee"));
+      const credit = r.steps?.find((s) => s.label.includes("Persónuafsláttur"));
+      expect(credit).toBeTruthy();
+      expect(credit!.amount).toBeLessThan(0);
+    });
   });
 });

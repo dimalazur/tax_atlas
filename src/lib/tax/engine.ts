@@ -1772,6 +1772,105 @@ function calcEE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Iceland — flat municipal útsvar, banded state tekjuskattur, one credit at the
+// end that a spouse can inherit
+// ---------------------------------------------------------------------------
+
+export interface ISRegion extends RegionOption {
+  /** útsvar, charged flat on the whole base rather than in bands */
+  municipalRate: number;
+}
+
+export interface ISParams {
+  /** the state part only; the municipal rate is added to every band */
+  stateBands: Bracket[];
+  /** persónuafsláttur, an annual credit against computed tax */
+  personalCredit: number;
+  pensionRate: number;
+  employerPensionRate: number;
+  /** tryggingagjald, the employer's social security charge */
+  employerSocialRate: number;
+  selfEmployed: { contributionRate: number };
+  regions: ISRegion[];
+}
+
+function calcISPerson(p: ISParams, gross: number, employmentType: string, municipalRate: number) {
+  if (gross <= 0) return { pension: 0, base: 0, gross: 0, tax: 0, credit: 0, unused: p.personalCredit };
+  const self = employmentType === "self_employed";
+  const pension = gross * (self ? p.selfEmployed.contributionRate : p.pensionRate);
+  const base = Math.max(0, gross - pension);
+  const assessed = progressiveTax(p.stateBands, base) + base * municipalRate;
+  const credit = Math.min(assessed, p.personalCredit);
+  return {
+    pension,
+    base,
+    gross,
+    tax: assessed - credit,
+    credit,
+    unused: p.personalCredit - credit,
+  };
+}
+
+function calcIS(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as ISParams;
+  const region = selectRegion((p.regions ?? []) as ISRegion[], input.region);
+  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+  const rate = region?.municipalRate ?? 0;
+
+  const people = [
+    calcISPerson(p, input.grossAnnual, input.employmentType, rate),
+    ...(married ? [calcISPerson(p, input.spouseGrossAnnual, input.employmentType, rate)] : []),
+  ];
+
+  // Whatever one spouse cannot use passes to the other, which is the only thing
+  // marriage changes about an Icelandic assessment. Anyone with tax left to pay
+  // has already spent their whole credit, so the transfer only runs one way.
+  let spare = married ? people.reduce((a, x) => a + x.unused, 0) : 0;
+  const settled = people.map((person) => {
+    const extra = Math.min(person.tax, Math.max(0, spare - person.unused));
+    spare -= extra;
+    return { ...person, tax: person.tax - extra, credit: person.credit + extra };
+  });
+
+  const total = (pick: (person: (typeof settled)[number]) => number) =>
+    settled.reduce((a, person) => a + pick(person), 0);
+
+  const pension = total((x) => x.pension);
+  const incomeTax = total((x) => x.tax);
+  const contributions = [
+    {
+      name:
+        input.employmentType === "employee"
+          ? "Lífeyrissjóður (4%)"
+          : "Lífeyrissjóður & tryggingagjald (self-employed)",
+      amount: pension,
+    },
+  ];
+  const net = grossTotal - incomeTax - pension;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee"
+        ? grossTotal * (1 + p.employerPensionRate + p.employerSocialRate)
+        : null,
+    notes,
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Pension contribution", amount: pension, kind: "deduction" as const },
+      { label: "Taxable income", amount: total((x) => x.base) },
+      { label: "Persónuafsláttur", amount: -total((x) => x.credit) || 0 },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
 const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => CountryResult> = {
   DE: calcDE,
   FR: calcFR,
@@ -1789,6 +1888,7 @@ const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => C
   DK: calcDK,
   BG: calcBG,
   EE: calcEE,
+  IS: calcIS,
   "ES:beckham": calcESBeckham,
   "PT:ifici": calcPTIfici,
   "NL:ruling30": calcNLRuling30,
