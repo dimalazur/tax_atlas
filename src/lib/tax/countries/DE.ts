@@ -1,4 +1,4 @@
-import { selectRegion, sum } from "../brackets";
+import { selectRegion } from "../brackets";
 import type {
   ContributionLine,
   CountryResult,
@@ -7,7 +7,7 @@ import type {
   RuleSeed,
   TaxRuleDoc,
 } from "../types";
-import { COMMON_ASSUMPTIONS } from "./common";
+import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { eur, pc } from "./format";
 import { priorYear } from "./history";
 import type { BracketRow, CountryModule } from "./types";

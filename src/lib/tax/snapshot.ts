@@ -1,11 +1,13 @@
 import { parseHousing } from "./cost";
+import { currencies } from "./countries";
 import type { EmploymentType, MaritalStatus } from "./types";
 
 /**
- * The currencies the URL scheme accepts. Kept here rather than derived from the
- * seed data so the parser stays free of it; a test holds the two in step.
+ * The currencies the URL scheme accepts: exactly the ones a country module
+ * says it uses. Adding a country therefore cannot ship a currency the parser
+ * would reject.
  */
-export const SUPPORTED_CURRENCIES = ["EUR", "PLN", "CZK", "RON", "SEK", "DKK", "BGN", "ISK"];
+export const SUPPORTED_CURRENCIES = currencies;
 
 /**
  * The household inputs as the address bar carries them. Saved comparisons store

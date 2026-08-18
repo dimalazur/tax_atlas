@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { countries, rules, type RuleSeed } from "./data";
-import { countryContent } from "./countryContent";
+import { countryContent } from "./countries";
 import type { TaxRuleDoc } from "./types";
 
-// Adding a country touches the engine, the data and the page content. The
-// currency test already stops a country shipping without a rate; this one stops
-// it shipping without a page that explains its own mechanism.
+// A country module now holds its own calculator, params and content, so the
+// compiler polices most of what this suite used to. What is left is what types
+// cannot say: that the prose is actually written, for both kinds of worker.
 
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,

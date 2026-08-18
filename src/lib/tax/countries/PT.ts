@@ -1,0 +1,312 @@
+import { progressiveTax } from "../brackets";
+import type {
+  Bracket,
+  ContributionLine,
+  CountryResult,
+  EligibilityCheck,
+  HouseholdInput,
+  RuleSeed,
+  TaxRuleDoc,
+} from "../types";
+import { COMMON_ASSUMPTIONS, sum } from "./common";
+import { bracketRows, eur, pc } from "./format";
+import { priorYear } from "./history";
+import type { CountryModule } from "./types";
+
+// ---------------------------------------------------------------------------
+// Portugal — progressive scale, quociente conjugal, per-child credit
+// ---------------------------------------------------------------------------
+
+export interface PTParams {
+  brackets: Bracket[];
+  specificDeduction: number;
+  childCredit: number;
+  employeeSocialRate: number;
+  employerRate: number;
+  selfEmployed: { taxableCoefficient: number; socialEffectiveRate: number };
+}
+
+function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as PTParams;
+  const notes = [...rule.assumptions];
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  let contributions: ContributionLine[];
+  let taxableTotal: number;
+
+  if (input.employmentType === "self_employed") {
+    contributions = [
+      {
+        name: "Social security (independent worker)",
+        amount: grossTotal * p.selfEmployed.socialEffectiveRate,
+      },
+    ];
+    taxableTotal = grossTotal * p.selfEmployed.taxableCoefficient;
+  } else {
+    contributions = [
+      { name: "Social security (employee)", amount: grossTotal * p.employeeSocialRate },
+    ];
+    // dedução específica: the higher of the fixed amount and the earner's own SS
+    const taxableOf = (gross: number) =>
+      gross > 0
+        ? Math.max(0, gross - Math.max(p.specificDeduction, gross * p.employeeSocialRate))
+        : 0;
+    taxableTotal =
+      taxableOf(input.grossAnnual) + (married ? taxableOf(input.spouseGrossAnnual) : 0);
+  }
+
+  const divisor = married ? 2 : 1;
+  const taxBeforeCredits = progressiveTax(p.brackets, taxableTotal / divisor) * divisor;
+  const childCredit = Math.min(taxBeforeCredits, input.children * p.childCredit);
+  const incomeTax = Math.max(0, taxBeforeCredits - childCredit);
+
+  const net = grossTotal - incomeTax - sum(contributions);
+  const employerCost =
+    input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null;
+
+  const steps = [
+    { label: "Gross household income", amount: grossTotal },
+    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
+    { label: "Taxable income", amount: taxableTotal },
+    { label: "Tax before credits", amount: taxBeforeCredits },
+    { label: "Child tax credit", amount: -childCredit || 0 },
+    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+    { label: "Net income", amount: net },
+  ];
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employerCost,
+    notes,
+    steps,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Portugal — IFICI: flat rate on eligible employment income
+// ---------------------------------------------------------------------------
+
+export interface PTIficiParams {
+  flatRate: number;
+  employeeSocialRate: number;
+  employerRate: number;
+}
+
+function calcPTIfici(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as PTIficiParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const ss = grossTotal * p.employeeSocialRate;
+  const contributions = [{ name: "Social security (employee)", amount: ss }];
+  const incomeTax = grossTotal * p.flatRate;
+  const net = grossTotal - incomeTax - ss;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: grossTotal * (1 + p.employerRate),
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social contributions", amount: ss, kind: "deduction" as const },
+      { label: "Eligible income taxed at the flat rate", amount: grossTotal },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+const ptParams: PTParams = {
+  brackets: [
+    { upTo: 8059, rate: 0.125 },
+    { upTo: 12160, rate: 0.16 },
+    { upTo: 17233, rate: 0.215 },
+    { upTo: 22306, rate: 0.244 },
+    { upTo: 28400, rate: 0.314 },
+    { upTo: 41629, rate: 0.349 },
+    { upTo: 44987, rate: 0.431 },
+    { upTo: 83696, rate: 0.446 },
+    { upTo: null, rate: 0.48 },
+  ],
+  specificDeduction: 4462.15,
+  childCredit: 600,
+  employeeSocialRate: 0.11,
+  employerRate: 0.2375,
+  selfEmployed: { taxableCoefficient: 0.75, socialEffectiveRate: 0.1498 },
+};
+
+const ptParams2024: PTParams = {
+  brackets: [
+    { upTo: 7703, rate: 0.1325 },
+    { upTo: 11623, rate: 0.18 },
+    { upTo: 16472, rate: 0.23 },
+    { upTo: 21321, rate: 0.26 },
+    { upTo: 27146, rate: 0.3275 },
+    { upTo: 39791, rate: 0.37 },
+    { upTo: 43000, rate: 0.435 },
+    { upTo: 80000, rate: 0.45 },
+    { upTo: null, rate: 0.48 },
+  ],
+  specificDeduction: 4104,
+  childCredit: 600,
+  employeeSocialRate: 0.11,
+  employerRate: 0.2375,
+  selfEmployed: { taxableCoefficient: 0.75, socialEffectiveRate: 0.1498 },
+};
+
+const ificiEligibility: EligibilityCheck[] = [
+  {
+    id: "pt-ifici-employee",
+    kind: "employmentType",
+    employmentType: "employee",
+    label: "Earning employment income in Portugal (self-employment is modeled separately).",
+  },
+  {
+    id: "pt-ifici-not-resident",
+    kind: "notRecentlyResident",
+    years: 5,
+    label: "Not Portuguese tax-resident in the five years before registering.",
+  },
+  {
+    id: "pt-ifici-window",
+    kind: "maxYearsResident",
+    years: 10,
+    label: "Within ten consecutive years of registering as a Portuguese tax resident.",
+  },
+  {
+    id: "pt-ifici-activity",
+    kind: "declared",
+    label:
+      "Working in a listed eligible activity — scientific research, innovation, or a qualifying company or role.",
+  },
+];
+
+const ptIficiParams: PTIficiParams = {
+  flatRate: 0.2,
+  employeeSocialRate: ptParams.employeeSocialRate,
+  employerRate: ptParams.employerRate,
+};
+
+const ptIficiParams2024: PTIficiParams = { ...ptIficiParams };
+
+const rules2025: RuleSeed[] = [
+  {
+    countryCode: "PT",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Standard (IRS geral)",
+    params: ptParams,
+    sourceName: "Autoridade Tributária e Aduaneira",
+    sourceUrl: "https://www.portaldasfinancas.gov.pt/",
+    assumptions: [
+      ...COMMON_ASSUMPTIONS,
+      "Continental scale with the mid-2025 rate cuts (Lei 55-A/2025); bracket math computed progressively (parcela a abater equivalent).",
+      "Dedução específica replaced by employee SS contributions when higher (art. 25.º/2 CIRS).",
+      "General family expense deductions beyond child credit not modeled.",
+    ],
+    status: "verified",
+  },
+  {
+    countryCode: "PT",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Trabalhador independente (regime simplificado)",
+    params: ptParams,
+    sourceName: "Autoridade Tributária / Segurança Social",
+    sourceUrl: "https://www.seg-social.pt/trabalhadores-independentes",
+    assumptions: [
+      ...COMMON_ASSUMPTIONS,
+      "75% coefficient (services); social security at 21.4% on 70% of income.",
+      "First-year social security exemption not modeled.",
+    ],
+    status: "draft",
+  },
+  {
+    countryCode: "PT",
+    taxYear: 2025,
+    employmentType: "employee",
+    regime: "ifici",
+    regimeName: "IFICI (NHR successor)",
+    eligibility: ificiEligibility,
+    params: ptIficiParams,
+    sourceName: "Autoridade Tributária — art. 58.º-A EBF",
+    sourceUrl: "https://www.portaldasfinancas.gov.pt/",
+    status: "draft",
+    assumptions: [
+      ...COMMON_ASSUMPTIONS,
+      "Applies for ten consecutive years from the year of registration as a Portuguese tax resident.",
+      "Requires not having been Portuguese tax resident in the previous five years, and employment in a listed eligible activity or entity.",
+      "Flat 20% on eligible employment income; no child credit, no quociente conjugal, no specific deduction.",
+      "Income outside the eligible activity is taxed on the general scale and is not modeled here.",
+    ],
+  },
+];
+
+export const PT: CountryModule = {
+  country: { code: "PT", name: "Portugal", currency: "EUR", flag: "🇵🇹", active: true },
+  calculator: calcPT,
+  rules: [...rules2025, ...priorYear(rules2025, { "": ptParams2024, ifici: ptIficiParams2024 })],
+  content: {
+    mechanism: {
+      employee: [
+        "IRS uses a progressive scale. Employees deduct the dedução específica — the higher of the fixed amount and their own social security contributions.",
+        "Married couples are taxed with the quociente conjugal: joint taxable income is halved, taxed, and doubled. Each child gives a fixed tax credit.",
+        "Employee social security is 11% of gross; the employer pays 23.75% on top.",
+      ],
+      self_employed: [
+        "Independent workers under the simplified regime are taxed on 75% of income (the 0.75 coefficient); social security is an effective rate on gross.",
+        "The quociente conjugal and child credit apply the same way as for employees.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "IRS scale",
+      rows: bracketRows((params as PTParams).brackets, eur),
+    }),
+    parameters: (params, et) => {
+      const p = params as PTParams;
+      if (et === "self_employed") {
+        return [
+          { label: "Taxable coefficient (simplified regime)", value: pc(p.selfEmployed.taxableCoefficient) },
+          { label: "Social security (effective)", value: pc(p.selfEmployed.socialEffectiveRate, 2) },
+          { label: "Child tax credit", value: eur(p.childCredit) },
+        ];
+      }
+      return [
+        { label: "Dedução específica (minimum)", value: eur(p.specificDeduction) },
+        { label: "Employee social security", value: pc(p.employeeSocialRate) },
+        { label: "Employer social security", value: pc(p.employerRate, 2) },
+        { label: "Child tax credit", value: eur(p.childCredit) },
+      ];
+    },
+  },
+  regimes: [
+    {
+      id: "ifici",
+      calculator: calcPTIfici,
+      content: {
+        mechanism: [
+          "Eligible employment income is taxed at a flat 20% instead of the progressive IRS scale, which tops out at 48%.",
+          "The dedução específica, the child credit and the quociente conjugal do not apply — the flat rate replaces the whole computation.",
+          "Social security is unchanged at the standard employee rate.",
+        ],
+        bracketTable: (params) => ({
+          title: "Flat rate (IFICI)",
+          rows: [{ range: "all eligible employment income", rate: pc((params as PTIficiParams).flatRate) }],
+        }),
+        parameters: (params) => {
+          const p = params as PTIficiParams;
+          return [
+            { label: "Flat rate on eligible income", value: pc(p.flatRate) },
+            { label: "Social security (employee)", value: pc(p.employeeSocialRate) },
+            { label: "Employer social rate", value: pc(p.employerRate) },
+          ];
+      },
+    },
+    },
+  ],
+};

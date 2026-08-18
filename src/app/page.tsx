@@ -19,7 +19,7 @@ import {
   parseHousing,
   priceLevelOf,
 } from "@/lib/tax/cost";
-import { countryContent } from "@/lib/tax/countryContent";
+import { countryContent } from "@/lib/tax/countries";
 import { fromEUR, rateFor, toEUR } from "@/lib/tax/currency";
 import { toRuleDocs } from "@/lib/tax/provenance";
 import type {

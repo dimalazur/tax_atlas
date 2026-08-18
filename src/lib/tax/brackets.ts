@@ -1,4 +1,4 @@
-import type { Bracket, ContributionLine, RegionOption, TaxRuleDoc } from "./types";
+import type { Bracket, RegionOption, TaxRuleDoc } from "./types";
 
 export function progressiveTax(brackets: Bracket[], income: number): number {
   let tax = 0;
@@ -48,5 +48,3 @@ export function availableRegions(rule: TaxRuleDoc): RegionOption[] {
 export function selectRegion<T extends RegionOption>(regions: T[], code?: string): T | undefined {
   return regions.find((r) => r.code === code) ?? regions.find((r) => r.default) ?? regions[0];
 }
-
-export const sum = (lines: ContributionLine[]) => lines.reduce((a, l) => a + l.amount, 0);

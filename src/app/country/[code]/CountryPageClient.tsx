@@ -12,7 +12,7 @@ import {
   marginalRate,
   selectRule,
 } from "@/lib/tax/engine";
-import { countryContent, regimeContent } from "@/lib/tax/countryContent";
+import { countryContent, regimeContent, ruleKey } from "@/lib/tax/countries";
 import { rateFor } from "@/lib/tax/currency";
 import type { HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
@@ -201,7 +201,7 @@ export function CountryPageClient({ code }: { code: string }) {
 
   const content = countryContent[code];
   // a special regime replaces the general explanation, bracket table and parameters
-  const regimeInfo = rule?.regime ? regimeContent[rule.regime] : undefined;
+  const regimeInfo = rule?.regime ? regimeContent[ruleKey(code, rule.regime)] : undefined;
   const mechanism = regimeInfo?.mechanism ?? content?.mechanism[employmentType];
   const bracketTable = !rule
     ? null
