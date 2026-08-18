@@ -1,83 +1,9 @@
 import type { EligibilityCheck, ExchangeRateDoc, RuleSeed } from "./types";
+import { countries as moduleCountries, rules as moduleRules } from "./countries";
 
 export const VERIFIED_AT = "2026-08-17";
 
-const regionalScaleNote = (community: string) =>
-  `Autonomic IRPF scale for ${community} (unchanged since 2023) reconstructed from the community's published table; not individually verified against an official calculator.`;
 
-const churchTaxNote = (rate: string, where: string) =>
-  `Church tax at ${rate} of assessed income tax (${where}); its deductibility as a Sonderausgabe is not modeled.`;
-
-export const deChurchRegions = [
-  { code: "NONE", name: "No church tax", default: true, churchTaxRate: 0 },
-  {
-    code: "CH8",
-    name: "Church member — Bavaria / Baden-Württemberg (8%)",
-    churchTaxRate: 0.08,
-    note: churchTaxNote("8%", "Bavaria, Baden-Württemberg"),
-  },
-  {
-    code: "CH9",
-    name: "Church member — other states (9%)",
-    churchTaxRate: 0.09,
-    note: churchTaxNote("9%", "all states except Bavaria and Baden-Württemberg"),
-  },
-];
-
-export const esRegions = [
-  {
-    code: "AVG",
-    name: "National average (supplementary scale)",
-    default: true,
-    brackets: [
-      { upTo: 12450, rate: 0.095 },
-      { upTo: 20200, rate: 0.12 },
-      { upTo: 35200, rate: 0.15 },
-      { upTo: 60000, rate: 0.185 },
-      { upTo: null, rate: 0.225 },
-    ],
-  },
-  {
-    code: "MD",
-    name: "Madrid",
-    note: regionalScaleNote("Madrid"),
-    brackets: [
-      { upTo: 13362.22, rate: 0.085 },
-      { upTo: 19004.63, rate: 0.107 },
-      { upTo: 35425.68, rate: 0.128 },
-      { upTo: 57320.4, rate: 0.174 },
-      { upTo: null, rate: 0.205 },
-    ],
-  },
-  {
-    code: "CT",
-    name: "Catalonia",
-    note: regionalScaleNote("Catalonia"),
-    brackets: [
-      { upTo: 12450, rate: 0.105 },
-      { upTo: 17707.2, rate: 0.12 },
-      { upTo: 21000, rate: 0.14 },
-      { upTo: 33007.2, rate: 0.15 },
-      { upTo: 53407.2, rate: 0.188 },
-      { upTo: 90000, rate: 0.215 },
-      { upTo: 120000, rate: 0.235 },
-      { upTo: 175000, rate: 0.245 },
-      { upTo: null, rate: 0.255 },
-    ],
-  },
-  {
-    code: "AN",
-    name: "Andalusia",
-    note: regionalScaleNote("Andalusia"),
-    brackets: [
-      { upTo: 13000, rate: 0.095 },
-      { upTo: 21000, rate: 0.12 },
-      { upTo: 35200, rate: 0.15 },
-      { upTo: 50000, rate: 0.185 },
-      { upTo: null, rate: 0.225 },
-    ],
-  },
-];
 
 const PRICE_LEVEL_SOURCE = {
   sourceName: "Eurostat — comparative price levels of final consumption (EU27 = 100)",
@@ -208,10 +134,8 @@ export const costOfLiving = [
   },
 ];
 
-export const countries = [
-  { code: "DE", name: "Germany", currency: "EUR", flag: "🇩🇪", active: true },
+const legacyCountries = [
   { code: "FR", name: "France", currency: "EUR", flag: "🇫🇷", active: true },
-  { code: "ES", name: "Spain", currency: "EUR", flag: "🇪🇸", active: true },
   { code: "PT", name: "Portugal", currency: "EUR", flag: "🇵🇹", active: true },
   { code: "NL", name: "Netherlands", currency: "EUR", flag: "🇳🇱", active: true },
   { code: "PL", name: "Poland", currency: "PLN", flag: "🇵🇱", active: true },
@@ -247,30 +171,11 @@ export const exchangeRates: ExchangeRateDoc[] = [
 ];
 
 /** the currencies a visitor may enter an income in */
+// countries still awaiting their own module; the registry is the destination
+export const countries = [...moduleCountries, ...legacyCountries];
+
 export const currencies = [...new Set(countries.map((c) => c.currency))];
 
-export const deParams = {
-  zones: [
-    { type: "zero", upTo: 12096 },
-    { type: "quad", upTo: 17443, a: 932.3, b: 1400, c: 0, x0: 12096 },
-    { type: "quad", upTo: 68480, a: 176.64, b: 2397, c: 1015.13, x0: 17443 },
-    { type: "lin", upTo: 277825, rate: 0.42, minus: 10911.92 },
-    { type: "lin", upTo: null, rate: 0.45, minus: 19246.67 },
-  ],
-  employeeAllowance: 1230,
-  childAllowancePerChild: 9600,
-  social: {
-    pensionRate: 0.093,
-    pensionCeiling: 96600,
-    unemploymentRate: 0.013,
-    healthRate: 0.0855,
-    healthCeiling: 66150,
-    careRate: 0.018,
-  },
-  employerSocialRate: 0.2095,
-  selfEmployed: { healthCareRate: 0.207, healthCeiling: 66150 },
-  regions: deChurchRegions,
-};
 
 export const frBase = {
   brackets: [
@@ -294,43 +199,6 @@ export const frBase = {
   halfPartCapPerChild: null,
 };
 
-export const esParams = {
-  stateBrackets: [
-    { upTo: 12450, rate: 0.095 },
-    { upTo: 20200, rate: 0.12 },
-    { upTo: 35200, rate: 0.15 },
-    { upTo: 60000, rate: 0.185 },
-    { upTo: 300000, rate: 0.225 },
-    { upTo: null, rate: 0.245 },
-  ],
-  regions: esRegions,
-  personalMinimum: 5550,
-  childMinimums: [2400, 2700, 4000, 4500],
-  otherExpensesDeduction: 2000,
-  jointReduction: 3400,
-  employee: { rate: 0.0648, ceilingAnnual: 58914 },
-  employerRate: 0.313,
-  employerCeilingAnnual: 58914,
-  autonomo: {
-    monthlyQuotaTiers: [
-      { upToMonthlyNet: 670, quota: 200 },
-      { upToMonthlyNet: 900, quota: 220 },
-      { upToMonthlyNet: 1166.7, quota: 260 },
-      { upToMonthlyNet: 1300, quota: 291 },
-      { upToMonthlyNet: 1700, quota: 294 },
-      { upToMonthlyNet: 1850, quota: 310 },
-      { upToMonthlyNet: 2030, quota: 315 },
-      { upToMonthlyNet: 2330, quota: 320 },
-      { upToMonthlyNet: 2760, quota: 330 },
-      { upToMonthlyNet: 3190, quota: 350 },
-      { upToMonthlyNet: 3620, quota: 370 },
-      { upToMonthlyNet: 4050, quota: 390 },
-      { upToMonthlyNet: 6000, quota: 420 },
-      { upToMonthlyNet: null, quota: 590 },
-    ],
-    expenseRate: 0.07,
-  },
-};
 
 export const ptParams = {
   brackets: [
@@ -400,28 +268,6 @@ export const plParams = {
   },
 };
 
-export const deParams2024 = {
-  zones: [
-    { type: "zero", upTo: 11784 },
-    { type: "quad", upTo: 17005, a: 954.8, b: 1400, c: 0, x0: 11784 },
-    { type: "quad", upTo: 66760, a: 181.19, b: 2397, c: 991.21, x0: 17005 },
-    { type: "lin", upTo: 277825, rate: 0.42, minus: 10636.31 },
-    { type: "lin", upTo: null, rate: 0.45, minus: 18971.06 },
-  ],
-  employeeAllowance: 1230,
-  childAllowancePerChild: 9312,
-  social: {
-    pensionRate: 0.093,
-    pensionCeiling: 90600,
-    unemploymentRate: 0.013,
-    healthRate: 0.0815,
-    healthCeiling: 62100,
-    careRate: 0.017,
-  },
-  employerSocialRate: 0.2065,
-  selfEmployed: { healthCareRate: 0.204, healthCeiling: 62100 },
-  regions: deChurchRegions,
-};
 
 export const frBase2024 = {
   brackets: [
@@ -445,31 +291,6 @@ export const frBase2024 = {
   halfPartCapPerChild: null,
 };
 
-export const esParams2024 = {
-  ...esParams,
-  employee: { rate: 0.0647, ceilingAnnual: 56646 },
-  employerRate: 0.3098,
-  employerCeilingAnnual: 56646,
-  autonomo: {
-    monthlyQuotaTiers: [
-      { upToMonthlyNet: 670, quota: 230 },
-      { upToMonthlyNet: 900, quota: 250 },
-      { upToMonthlyNet: 1166.7, quota: 267 },
-      { upToMonthlyNet: 1300, quota: 291 },
-      { upToMonthlyNet: 1700, quota: 294 },
-      { upToMonthlyNet: 1850, quota: 320 },
-      { upToMonthlyNet: 2030, quota: 325 },
-      { upToMonthlyNet: 2330, quota: 330 },
-      { upToMonthlyNet: 2760, quota: 340 },
-      { upToMonthlyNet: 3190, quota: 360 },
-      { upToMonthlyNet: 3620, quota: 380 },
-      { upToMonthlyNet: 4050, quota: 400 },
-      { upToMonthlyNet: 6000, quota: 445 },
-      { upToMonthlyNet: null, quota: 530 },
-    ],
-    expenseRate: 0.07,
-  },
-};
 
 export const ptParams2024 = {
   brackets: [
@@ -529,22 +350,7 @@ export const plParams2024 = {
   },
 };
 
-export const esBeckhamParams = {
-  brackets: [
-    { upTo: 600000, rate: 0.24 },
-    { upTo: null, rate: 0.47 },
-  ],
-  employee: esParams.employee,
-  employerRate: esParams.employerRate,
-  employerCeilingAnnual: esParams.employerCeilingAnnual,
-};
 
-export const esBeckhamParams2024 = {
-  ...esBeckhamParams,
-  employee: esParams2024.employee,
-  employerRate: esParams2024.employerRate,
-  employerCeilingAnnual: esParams2024.employerCeilingAnnual,
-};
 
 export const ptIficiParams = {
   flatRate: 0.2,
@@ -883,32 +689,6 @@ export const eeParams = {
 const eur0 = (n: number) => `€${new Intl.NumberFormat("en-IE").format(Math.round(n))}`;
 const pln0 = (n: number) => `${new Intl.NumberFormat("en-IE").format(Math.round(n))} zł`;
 
-export const beckhamEligibility: EligibilityCheck[] = [
-  {
-    id: "es-beckham-employee",
-    kind: "employmentType",
-    employmentType: "employee",
-    label: "Moving to Spain as an employee (the regime is not open to the self-employed).",
-  },
-  {
-    id: "es-beckham-not-resident",
-    kind: "notRecentlyResident",
-    years: 5,
-    label: "Not tax-resident in Spain in the five tax years before the move.",
-  },
-  {
-    id: "es-beckham-window",
-    kind: "maxYearsResident",
-    years: 6,
-    label: "Within the year of the move plus the following five tax years.",
-  },
-  {
-    id: "es-beckham-activity",
-    kind: "declared",
-    label:
-      "The move is linked to a qualifying employment contract, a directorship, or a recognised highly-qualified activity.",
-  },
-];
 
 export const ificiEligibility: EligibilityCheck[] = [
   {
@@ -995,37 +775,6 @@ export const commonAssumptions = [
 
 const rules2025: RuleSeed[] = [
   {
-    countryCode: "DE",
-    taxYear: 2025,
-    employmentType: "employee",
-    regimeName: "Standard (Steuerklasse I/IV)",
-    params: deParams,
-    sourceName: "Bundesministerium der Finanzen",
-    sourceUrl: "https://www.bmf-steuerrechner.de/",
-    assumptions: [
-      ...commonAssumptions,
-      "Church tax charged only when a church-tax option is selected; solidarity surcharge not modeled (abolished for most incomes).",
-      "Social contributions treated as fully deductible (approximation of Vorsorgeaufwendungen).",
-      "Child allowance applied instead of Kindergeld comparison (Günstigerprüfung not modeled).",
-    ],
-    status: "verified",
-  },
-  {
-    countryCode: "DE",
-    taxYear: 2025,
-    employmentType: "self_employed",
-    regimeName: "Freiberufler (liberal profession)",
-    params: deParams,
-    sourceName: "Bundesministerium der Finanzen",
-    sourceUrl: "https://www.bmf-steuerrechner.de/",
-    assumptions: [
-      ...commonAssumptions,
-      "No mandatory pension/unemployment insurance; voluntary statutory health + care at full self-paid rate (~20.7%) modeled.",
-      "No trade tax (Gewerbesteuer) — assumes liberal profession, not trade business.",
-    ],
-    status: "draft",
-  },
-  {
     countryCode: "FR",
     taxYear: 2025,
     employmentType: "employee",
@@ -1053,37 +802,6 @@ const rules2025: RuleSeed[] = [
       ...commonAssumptions,
       "Micro-BNC regime: 34% flat expense abatement, turnover cap not enforced in calculator.",
       "Versement libératoire not modeled.",
-    ],
-    status: "draft",
-  },
-  {
-    countryCode: "ES",
-    taxYear: 2025,
-    employmentType: "employee",
-    regimeName: "Standard (state + regional scale)",
-    params: esParams,
-    sourceName: "Agencia Tributaria",
-    sourceUrl: "https://sede.agenciatributaria.gob.es/",
-    assumptions: [
-      ...commonAssumptions,
-      "State scale plus the chosen community's autonomic scale; the default is the supplementary scale used where a community sets none.",
-      "Basque Country and Navarre run their own foral IRPF systems and are not modeled; regional personal minimums, deductions and credits are not modeled either.",
-      "Reduction for low salaries (rendimientos del trabajo) not modeled.",
-    ],
-    status: "verified",
-  },
-  {
-    countryCode: "ES",
-    taxYear: 2025,
-    employmentType: "self_employed",
-    regimeName: "Autónomo (estimación directa simplificada)",
-    params: esParams,
-    sourceName: "Seguridad Social / Agencia Tributaria",
-    sourceUrl: "https://portal.seg-social.gob.es/",
-    assumptions: [
-      ...commonAssumptions,
-      "Income-based quota table approximated; 7% generic expense deduction.",
-      "State scale plus the chosen community's autonomic scale; Basque Country and Navarre run their own foral systems and are not modeled.",
     ],
     status: "draft",
   },
@@ -1544,25 +1262,6 @@ const rules2025: RuleSeed[] = [
 
 const regimeRules2025: RuleSeed[] = [
   {
-    countryCode: "ES",
-    taxYear: 2025,
-    employmentType: "employee",
-    regime: "beckham",
-    regimeName: "Beckham law (régimen de impatriados)",
-    eligibility: beckhamEligibility,
-    params: esBeckhamParams,
-    sourceName: "Agencia Tributaria — art. 93 Ley 35/2006",
-    sourceUrl: "https://sede.agenciatributaria.gob.es/",
-    status: "draft",
-    assumptions: [
-      ...commonAssumptions,
-      "Applies for the year of the move plus the five following tax years (6 years total).",
-      "Requires not having been Spanish tax resident in the five tax years before the move, and a move linked to an employment contract or qualifying activity.",
-      "Flat 24% on employment income up to €600,000 and 47% above; no personal or family minimums, no joint filing, contributions not deductible.",
-      "Only Spanish-source employment income is modeled; the regime's treatment of foreign income and wealth tax is not.",
-    ],
-  },
-  {
     countryCode: "PT",
     taxYear: 2025,
     employmentType: "employee",
@@ -1622,13 +1321,10 @@ const regimeRules2025: RuleSeed[] = [
 ];
 
 const params2024: Record<string, Record<string, unknown>> = {
-  DE: deParams2024,
   FR: frBase2024,
-  ES: esParams2024,
   PT: ptParams2024,
   NL: nlParams2024,
   PL: plParams2024,
-  "ES:beckham": esBeckhamParams2024,
   "PT:ifici": ptIficiParams2024,
   "NL:ruling30": nlRuling30Params2024,
   "PL:ryczalt": plRyczaltParams2024,
@@ -1659,6 +1355,7 @@ const priorYear = (seeds: RuleSeed[]): RuleSeed[] =>
     }));
 
 export const rules: RuleSeed[] = [
+  ...moduleRules,
   ...rules2025,
   ...priorYear(rules2025),
   ...regimeRules2025,

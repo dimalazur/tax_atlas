@@ -57,6 +57,7 @@ export function buildSeedDocuments(data: SeedData): SeedDocuments {
     countries: data.countries,
     rules: data.rules.map((r) => ({
       ...r,
+      params: r.params as Record<string, unknown>,
       verifiedAt: data.verifiedAt,
       status: r.status ?? "draft",
     })),

@@ -1,3 +1,5 @@
+import { calculators as countryCalculators } from "./countries";
+import { progressiveTax, selectRegion, sum } from "./brackets";
 import type {
   Bracket,
   ContributionLine,
@@ -11,230 +13,7 @@ import type {
   TaxRuleDoc,
 } from "./types";
 
-export function progressiveTax(brackets: Bracket[], income: number): number {
-  let tax = 0;
-  let lower = 0;
-  for (const b of brackets) {
-    const upper = b.upTo ?? Infinity;
-    if (income <= lower) break;
-    const slice = Math.min(income, upper) - lower;
-    tax += slice * b.rate;
-    lower = upper;
-  }
-  return Math.max(0, tax);
-}
-
-function rateAt(brackets: Bracket[], income: number): number {
-  let lower = 0;
-  for (const b of brackets) {
-    const upper = b.upTo ?? Infinity;
-    if (income > lower && income <= upper) return b.rate;
-    lower = upper;
-  }
-  return 0;
-}
-
-/** one scale taxing the same base as two scales applied separately */
-export function combineBrackets(a: Bracket[], b: Bracket[]): Bracket[] {
-  const bounds = [...new Set([...a, ...b].map((br) => br.upTo))]
-    .filter((u): u is number => u !== null)
-    .sort((x, y) => x - y);
-
-  const combined: Bracket[] = [];
-  let lower = 0;
-  for (const upTo of bounds) {
-    const mid = (lower + upTo) / 2;
-    combined.push({ upTo, rate: rateAt(a, mid) + rateAt(b, mid) });
-    lower = upTo;
-  }
-  combined.push({ upTo: null, rate: rateAt(a, lower + 1) + rateAt(b, lower + 1) });
-  return combined;
-}
-
-/** region options a rule offers, empty when the country models no regional variation */
-export function availableRegions(rule: TaxRuleDoc): RegionOption[] {
-  return (rule.params.regions as RegionOption[] | undefined) ?? [];
-}
-
-export function selectRegion<T extends RegionOption>(regions: T[], code?: string): T | undefined {
-  return regions.find((r) => r.code === code) ?? regions.find((r) => r.default) ?? regions[0];
-}
-
-const sum = (lines: ContributionLine[]) => lines.reduce((a, l) => a + l.amount, 0);
-
-// ---------------------------------------------------------------------------
-// Germany — income tax via the official §32a EStG zone formula, stored as params
-// ---------------------------------------------------------------------------
-
-interface DEZoneQuad {
-  type: "quad";
-  upTo: number | null;
-  a: number;
-  b: number;
-  c: number;
-  x0: number;
-}
-interface DEZoneLin {
-  type: "lin";
-  upTo: number | null;
-  rate: number;
-  minus: number;
-}
-interface DEZoneZero {
-  type: "zero";
-  upTo: number | null;
-}
-type DEZone = DEZoneQuad | DEZoneLin | DEZoneZero;
-
-export interface DEParams {
-  zones: DEZone[];
-  employeeAllowance: number;
-  childAllowancePerChild: number;
-  social: {
-    pensionRate: number;
-    pensionCeiling: number;
-    unemploymentRate: number;
-    healthRate: number;
-    healthCeiling: number;
-    careRate: number;
-  };
-  employerSocialRate: number;
-  selfEmployed: { healthCareRate: number; healthCeiling: number };
-  regions?: DERegion[];
-}
-
-export interface DERegion extends RegionOption {
-  /** church tax as a share of assessed income tax; 0 for non-members */
-  churchTaxRate: number;
-}
-
-function deFormula(zones: DEZone[], x: number): number {
-  let lower = 0;
-  for (const z of zones) {
-    const upper = z.upTo ?? Infinity;
-    if (x <= upper || z.upTo === null) {
-      if (z.type === "zero") return 0;
-      if (z.type === "quad") {
-        const y = (x - z.x0) / 10000;
-        return (z.a * y + z.b) * y + z.c;
-      }
-      return z.rate * x - z.minus;
-    }
-    lower = upper;
-  }
-  void lower;
-  return 0;
-}
-
-function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as DEParams;
-  const notes = [...rule.assumptions];
-
-  const socialFor = (gross: number): ContributionLine[] => {
-    if (input.employmentType === "self_employed") {
-      const base = Math.min(gross, p.selfEmployed.healthCeiling);
-      return [
-        {
-          name: "Health + care insurance (voluntary statutory)",
-          amount: base * p.selfEmployed.healthCareRate,
-        },
-      ];
-    }
-    const pensionBase = Math.min(gross, p.social.pensionCeiling);
-    const healthBase = Math.min(gross, p.social.healthCeiling);
-    return [
-      { name: "Pension insurance", amount: pensionBase * p.social.pensionRate },
-      { name: "Unemployment insurance", amount: pensionBase * p.social.unemploymentRate },
-      { name: "Health insurance", amount: healthBase * p.social.healthRate },
-      { name: "Long-term care insurance", amount: healthBase * p.social.careRate },
-    ];
-  };
-
-  const primarySocial = socialFor(input.grossAnnual);
-  const spouseSocial =
-    input.maritalStatus === "married" && input.spouseGrossAnnual > 0
-      ? socialFor(input.spouseGrossAnnual)
-      : [];
-
-  const allowance =
-    input.employmentType === "employee" ? p.employeeAllowance : 0;
-  const childDeduction = input.children * p.childAllowancePerChild;
-
-  const taxableOf = (gross: number, social: ContributionLine[], extra: number) =>
-    Math.max(0, gross - sum(social) - allowance - extra);
-
-  let baseIncomeTax: number;
-  let taxableTotal: number;
-  if (input.maritalStatus === "married") {
-    const joint =
-      taxableOf(input.grossAnnual, primarySocial, 0) +
-      taxableOf(input.spouseGrossAnnual, spouseSocial, 0) -
-      childDeduction;
-    taxableTotal = Math.max(0, joint);
-    baseIncomeTax = 2 * deFormula(p.zones, taxableTotal / 2);
-  } else {
-    taxableTotal = taxableOf(input.grossAnnual, primarySocial, childDeduction);
-    baseIncomeTax = deFormula(p.zones, taxableTotal);
-  }
-  baseIncomeTax = Math.max(0, Math.floor(baseIncomeTax));
-
-  const region = selectRegion(p.regions ?? [], input.region);
-  const churchTax = baseIncomeTax * (region?.churchTaxRate ?? 0);
-  if (churchTax > 0 && region?.note) notes.push(region.note);
-  const incomeTax = baseIncomeTax + churchTax;
-
-  const contributions = [...primarySocial];
-  if (spouseSocial.length) {
-    contributions.push({ name: "Spouse social contributions", amount: sum(spouseSocial) });
-  }
-
-  const grossTotal =
-    input.grossAnnual +
-    (input.maritalStatus === "married" ? input.spouseGrossAnnual : 0);
-  const net = grossTotal - incomeTax - sum(contributions);
-
-  const employerCost =
-    input.employmentType === "employee"
-      ? grossTotal +
-        (Math.min(input.grossAnnual, p.social.pensionCeiling) +
-          (input.maritalStatus === "married"
-            ? Math.min(input.spouseGrossAnnual, p.social.pensionCeiling)
-            : 0)) *
-          p.employerSocialRate
-      : null;
-
-  const steps = [
-    { label: "Gross household income", amount: grossTotal },
-    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
-    {
-      label:
-        input.maritalStatus === "married"
-          ? "Joint taxable income (split between spouses)"
-          : "Taxable income",
-      amount: taxableTotal,
-    },
-    { label: "Income tax", amount: baseIncomeTax, kind: "deduction" as const },
-    ...(churchTax > 0
-      ? [
-          {
-            label: `Church tax (${((region?.churchTaxRate ?? 0) * 100).toFixed(0)}% of income tax)`,
-            amount: churchTax,
-            kind: "deduction" as const,
-          },
-        ]
-      : []),
-    { label: "Net income", amount: net },
-  ];
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual: employerCost,
-    notes,
-    steps,
-  };
-}
+export { availableRegions, combineBrackets, progressiveTax, selectRegion } from "./brackets";
 
 // ---------------------------------------------------------------------------
 // France — barème with quotient familial
@@ -315,158 +94,6 @@ function calcFR(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     employerCostAnnual: employerCost,
     notes,
     steps,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Spain — state+regional aggregate scale with mínimos personal y familiar
-// ---------------------------------------------------------------------------
-
-export interface ESRegion extends RegionOption {
-  /** the community's own (autonómica) half of the IRPF scale */
-  brackets: Bracket[];
-}
-
-export interface ESParams {
-  /** the state (estatal) half of the IRPF scale */
-  stateBrackets: Bracket[];
-  regions: ESRegion[];
-  personalMinimum: number;
-  childMinimums: number[]; // 1st, 2nd, 3rd, 4th+
-  otherExpensesDeduction: number;
-  jointReduction: number;
-  employee: { rate: number; ceilingAnnual: number };
-  employerRate: number;
-  employerCeilingAnnual: number;
-  autonomo: {
-    monthlyQuotaTiers: { upToMonthlyNet: number | null; quota: number }[];
-    expenseRate: number;
-  };
-}
-
-function esChildMinimum(p: ESParams, children: number): number {
-  let total = 0;
-  for (let i = 0; i < children; i++) {
-    total += p.childMinimums[Math.min(i, p.childMinimums.length - 1)];
-  }
-  return total;
-}
-
-/** state scale plus the selected community's scale, as one combined scale */
-export function esScale(p: ESParams, regionCode?: string): Bracket[] {
-  const region = selectRegion(p.regions ?? [], regionCode);
-  return region ? combineBrackets(p.stateBrackets, region.brackets) : p.stateBrackets;
-}
-
-function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as ESParams;
-  const notes = [...rule.assumptions];
-  const region = selectRegion(p.regions ?? [], input.region);
-  if (region?.note) notes.push(region.note);
-  const scale = esScale(p, input.region);
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-
-  let contributions: ContributionLine[];
-  let taxBase: number;
-
-  if (input.employmentType === "self_employed") {
-    const netMonthly = (grossTotal * (1 - p.autonomo.expenseRate)) / 12;
-    const tier =
-      p.autonomo.monthlyQuotaTiers.find(
-        (t) => t.upToMonthlyNet === null || netMonthly <= t.upToMonthlyNet,
-      ) ?? p.autonomo.monthlyQuotaTiers[p.autonomo.monthlyQuotaTiers.length - 1];
-    contributions = [{ name: "Autónomo social security quota", amount: tier.quota * 12 }];
-    taxBase = Math.max(0, grossTotal * (1 - p.autonomo.expenseRate) - tier.quota * 12);
-  } else {
-    const ssOf = (gross: number) => Math.min(gross, p.employee.ceilingAnnual) * p.employee.rate;
-    const ss = ssOf(input.grossAnnual) + (married ? ssOf(input.spouseGrossAnnual) : 0);
-    contributions = [{ name: "Social security (employee)", amount: ss }];
-    taxBase = Math.max(
-      0,
-      grossTotal - ss - p.otherExpensesDeduction * (married && input.spouseGrossAnnual > 0 ? 2 : 1),
-    );
-  }
-
-  if (married) taxBase = Math.max(0, taxBase - p.jointReduction);
-
-  const minimum = p.personalMinimum * (married ? 2 : 1) + esChildMinimum(p, input.children);
-  const taxOnBase = progressiveTax(scale, taxBase);
-  const minimumRelief = progressiveTax(scale, Math.min(minimum, taxBase));
-  const incomeTax = Math.max(0, taxOnBase - minimumRelief);
-
-  const net = grossTotal - incomeTax - sum(contributions);
-  const employerCost =
-    input.employmentType === "employee"
-      ? grossTotal +
-        (Math.min(input.grossAnnual, p.employerCeilingAnnual) +
-          (married ? Math.min(input.spouseGrossAnnual, p.employerCeilingAnnual) : 0)) *
-          p.employerRate
-      : null;
-
-  const steps = [
-    { label: "Gross household income", amount: grossTotal },
-    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
-    { label: "Tax base", amount: taxBase },
-    { label: "Tax on base (scale)", amount: taxOnBase },
-    { label: "Relief for personal & family minimum", amount: -minimumRelief },
-    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-    { label: "Net income", amount: net },
-  ];
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual: employerCost,
-    notes,
-    steps,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Spain — Beckham law: flat scale on employment income, taxed per person
-// ---------------------------------------------------------------------------
-
-export interface ESBeckhamParams {
-  brackets: Bracket[];
-  employee: { rate: number; ceilingAnnual: number };
-  employerRate: number;
-  employerCeilingAnnual: number;
-}
-
-function calcESBeckham(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as ESBeckhamParams;
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-
-  const ssOf = (gross: number) => Math.min(gross, p.employee.ceilingAnnual) * p.employee.rate;
-  const ss = ssOf(input.grossAnnual) + (married ? ssOf(input.spouseGrossAnnual) : 0);
-  const contributions = [{ name: "Social security (employee)", amount: ss }];
-
-  const taxOf = (gross: number) => progressiveTax(p.brackets, Math.max(0, gross));
-  const incomeTax = taxOf(input.grossAnnual) + (married ? taxOf(input.spouseGrossAnnual) : 0);
-
-  const net = grossTotal - incomeTax - ss;
-  const employerCost =
-    grossTotal +
-    (Math.min(input.grossAnnual, p.employerCeilingAnnual) +
-      (married ? Math.min(input.spouseGrossAnnual, p.employerCeilingAnnual) : 0)) *
-      p.employerRate;
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual: employerCost,
-    notes: [...rule.assumptions],
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      { label: "Social contributions", amount: ss, kind: "deduction" as const },
-      { label: "Employment income taxed at the flat scale", amount: grossTotal },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
   };
 }
 
@@ -1871,10 +1498,8 @@ function calcIS(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
-const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => CountryResult> = {
-  DE: calcDE,
+const legacyCalculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => CountryResult> = {
   FR: calcFR,
-  ES: calcES,
   PT: calcPT,
   NL: calcNL,
   PL: calcPL,
@@ -1889,11 +1514,13 @@ const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => C
   BG: calcBG,
   EE: calcEE,
   IS: calcIS,
-  "ES:beckham": calcESBeckham,
   "PT:ifici": calcPTIfici,
   "NL:ruling30": calcNLRuling30,
   "PL:ryczalt": calcPLRyczalt,
 };
+
+// countries still awaiting their own module; the registry is the destination
+const calculators = { ...legacyCalculators, ...countryCalculators };
 
 /** picks the rule for the requested tax year, falling back to the latest available */
 export function selectRule(

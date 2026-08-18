@@ -1,16 +1,13 @@
-import { esScale, selectRegion } from "./engine";
+import { selectRegion } from "./engine";
 import type {
   ATParams,
   BEParams,
   BERegion,
   BGParams,
   CZParams,
-  DEParams,
   DKParams,
   DKRegion,
   EEParams,
-  ESBeckhamParams,
-  ESParams,
   FRParams,
   IEParams,
   ISParams,
@@ -28,6 +25,10 @@ import type {
   SERegion,
 } from "./engine";
 import type { Bracket, EmploymentType } from "./types";
+import {
+  countryContent as moduleCountryContent,
+  regimeContent as moduleRegimeContent,
+} from "./countries";
 
 export interface BracketRow {
   range: string;
@@ -87,25 +88,6 @@ function bracketRows(brackets: Bracket[], fmtAmount: (n: number) => string): Bra
   });
 }
 
-function deZoneRows(p: DEParams): BracketRow[] {
-  let lower = 0;
-  return p.zones.map((z) => {
-    const range =
-      z.upTo === null ? `above ${eur(lower)}` : `${eur(lower)} – ${eur(z.upTo)}`;
-    let rate: string;
-    if (z.type === "zero") {
-      rate = "0%";
-    } else if (z.type === "quad") {
-      const at = (x: number) => (2 * z.a * ((x - z.x0) / 10000) + z.b) / 10000;
-      rate = `${pc(at(lower))} → ${pc(at(z.upTo ?? lower))} (progressive)`;
-    } else {
-      rate = pc(z.rate);
-    }
-    lower = z.upTo ?? lower;
-    return { range, rate };
-  });
-}
-
 export interface CountryContent {
   /** how this country's system works, in plain language */
   mechanism: Record<EmploymentType, string[]>;
@@ -123,56 +105,7 @@ export interface CountryContent {
   ) => ParameterRow[];
 }
 
-export const countryContent: Record<string, CountryContent> = {
-  DE: {
-    regionLabel: "Church tax",
-    mechanism: {
-      employee: [
-        "Income tax follows the official §32a EStG formula: a tax-free basic allowance, two progressive zones where the marginal rate climbs smoothly from 14% to 42%, then flat 42% and 45% zones.",
-        "Married couples are taxed with Ehegattensplitting: joint income is halved, taxed, and the tax doubled — a large saving when one spouse earns much more than the other.",
-        "Children reduce taxable income through the child allowance (Kinderfreibetrag); social contributions (pension, health, care, unemployment) are capped by assessment ceilings.",
-      ],
-      self_employed: [
-        "The self-employed pay the same §32a income tax formula but no mandatory pension or unemployment insurance — only health and long-term care insurance, self-paid at the full rate.",
-        "Ehegattensplitting and the child allowance apply exactly as for employees.",
-      ],
-    },
-    bracketTable: (params) => ({
-      title: "Tax zones (§32a EStG)",
-      rows: deZoneRows(params as DEParams),
-      note: "Marginal rates; the formula applies them smoothly, not in steps.",
-    }),
-    parameters: (params, et, regionCode) => {
-      const p = params as DEParams;
-      const church = selectRegion(p.regions ?? [], regionCode);
-      const rows: ParameterRow[] = [
-        { label: "Child allowance (per child)", value: eur(p.childAllowancePerChild) },
-      ];
-      if (church && church.churchTaxRate > 0) {
-        rows.push({
-          label: "Church tax",
-          value: `${pc(church.churchTaxRate)} of assessed income tax`,
-        });
-      }
-      if (et === "employee") {
-        rows.unshift({ label: "Employee lump-sum allowance", value: eur(p.employeeAllowance) });
-        rows.push(
-          { label: "Pension insurance", value: `${pc(p.social.pensionRate)} up to ${eur(p.social.pensionCeiling)}` },
-          { label: "Unemployment insurance", value: pc(p.social.unemploymentRate) },
-          { label: "Health insurance", value: `${pc(p.social.healthRate)} up to ${eur(p.social.healthCeiling)}` },
-          { label: "Long-term care insurance", value: pc(p.social.careRate) },
-          { label: "Employer social rate", value: pc(p.employerSocialRate) },
-        );
-      } else {
-        rows.push({
-          label: "Health + care insurance (self-paid)",
-          value: `${pc(p.selfEmployed.healthCareRate)} up to ${eur(p.selfEmployed.healthCeiling)}`,
-        });
-      }
-      return rows;
-    },
-  },
-
+const legacyCountryContent: Record<string, CountryContent> = {
   FR: {
     mechanism: {
       employee: [
@@ -202,53 +135,6 @@ export const countryContent: Record<string, CountryContent> = {
         { label: "Professional-expenses abatement", value: `${pc(p.employee.abatementRate)}, cap ${eur(p.employee.abatementCap)}` },
         { label: "Employer social rate", value: pc(p.employerRate) },
       ];
-    },
-  },
-
-  ES: {
-    regionLabel: "Autonomous community",
-    mechanism: {
-      employee: [
-        "IRPF uses the combined state + regional scale. Instead of a tax-free bracket, Spain taxes the full base and then subtracts the tax computed on the personal and family minimum (mínimo personal y familiar) — €5,550 per adult plus rising amounts per child.",
-        "Employees deduct social security and a flat €2,000 other-expenses deduction; joint filing adds a €3,400 reduction.",
-        "Social security is a flat rate on gross up to a ceiling; the employer pays around 30% on top.",
-      ],
-      self_employed: [
-        "Autónomos pay a monthly social security quota that depends on their net income tier (real-income system), plus IRPF on net income after a flat expense allowance.",
-        "The personal and family minimums apply the same way as for employees.",
-      ],
-    },
-    bracketTable: (params, _et, regionCode) => {
-      const p = params as ESParams;
-      const region = selectRegion(p.regions ?? [], regionCode);
-      return {
-        title: "IRPF scale (state + regional)",
-        rows: bracketRows(esScale(p, regionCode), eur),
-        note: `State scale combined with the autonomic scale of ${region?.name ?? "the default region"}.`,
-      };
-    },
-    parameters: (params, et) => {
-      const p = params as ESParams;
-      const rows: ParameterRow[] = [
-        { label: "Personal minimum", value: eur(p.personalMinimum) },
-        {
-          label: "Child minimums (1st…4th+)",
-          value: p.childMinimums.map((m) => eur(m)).join(" / "),
-        },
-      ];
-      if (et === "employee") {
-        rows.push(
-          { label: "Other-expenses deduction", value: eur(p.otherExpensesDeduction) },
-          { label: "Employee social security", value: `${pc(p.employee.rate, 2)} up to ${eur(p.employee.ceilingAnnual)}` },
-          { label: "Employer social security", value: `${pc(p.employerRate, 2)} up to ${eur(p.employerCeilingAnnual)}` },
-        );
-      } else {
-        rows.push({
-          label: "Flat expense allowance",
-          value: pc(p.autonomo.expenseRate),
-        });
-      }
-      return rows;
     },
   },
 
@@ -820,27 +706,7 @@ export interface RegimeContent {
 }
 
 /** per-regime explanations, keyed by the regime identifier on the rule */
-export const regimeContent: Record<string, RegimeContent> = {
-  beckham: {
-    mechanism: [
-      "Employment income is taxed at a flat 24% up to €600,000 and 47% above it, instead of the state plus autonomic progressive scale.",
-      "The personal and family minimums, joint filing and the regional scale do not apply — every euro is taxed from the first one, so the regime only pays off above roughly €60,000.",
-      "Social security is unchanged: the same contributions as any employee, and they are not deductible from the taxable base.",
-    ],
-    bracketTable: (params) => ({
-      title: "Flat scale (régimen de impatriados)",
-      rows: bracketRows((params as ESBeckhamParams).brackets, eur),
-      note: "Applied to each person's employment income separately.",
-    }),
-    parameters: (params) => {
-      const p = params as ESBeckhamParams;
-      return [
-        { label: "Social security (employee)", value: `${pc(p.employee.rate, 2)} up to ${eur(p.employee.ceilingAnnual)}` },
-        { label: "Employer social rate", value: pc(p.employerRate) },
-      ];
-    },
-  },
-
+const legacyRegimeContent: Record<string, RegimeContent> = {
   ifici: {
     mechanism: [
       "Eligible employment income is taxed at a flat 20% instead of the progressive IRS scale, which tops out at 48%.",
@@ -916,4 +782,15 @@ export const regimeContent: Record<string, RegimeContent> = {
       ];
     },
   },
+};
+
+// countries still awaiting their own module; the registry is the destination
+export const countryContent: Record<string, CountryContent> = {
+  ...legacyCountryContent,
+  ...moduleCountryContent,
+};
+
+export const regimeContent: Record<string, RegimeContent> = {
+  ...legacyRegimeContent,
+  ...moduleRegimeContent,
 };

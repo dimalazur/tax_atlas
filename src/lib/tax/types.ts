@@ -120,8 +120,17 @@ export type RuleStatus = "draft" | "verified" | "stale" | "unreviewed";
  * automation owns `autoUpdatedAt`, so neither is written by hand. An unstated
  * status is a draft: `verified` is a claim, and claims are made explicitly.
  */
-export type RuleSeed = Omit<TaxRuleDoc, "verifiedAt" | "autoUpdatedAt" | "status"> & {
+export type RuleSeed = Omit<
+  TaxRuleDoc,
+  "verifiedAt" | "autoUpdatedAt" | "status" | "params"
+> & {
   status?: RuleStatus;
+  /**
+   * The country's own parameter object, so a typo in a seeded number is a
+   * compile error at the definition site. It widens to the document's untyped
+   * record on the way into the database.
+   */
+  params: object;
 };
 
 /** cost-of-living rows carry their own source, but standing is set at seed time */
