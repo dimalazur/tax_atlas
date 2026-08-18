@@ -168,8 +168,13 @@ All six increments shipped. The engine's public interface held — no existing t
 - **`convex-test` is now a dependency.** The spec put a backend harness out of scope, "revisit only if those transitions grow policy" — that judgement stands for `propose`/`approve`/`revert`, which remain untested and unchanged. The harness arrived for a different mutation (the freshness job, spec 002 story 43), so the cost of revisiting has dropped even though the reason has not.
 - **The re-verification pass this spec deferred has run.** Further Notes predicted "the verified count lands at 6 of 54 until a re-verification pass runs". It is now 12 of 54: the six employee rules against official calculators, the six self-employed rules against independent statute derivations. See spec 001's Delivery Record for why those two are not the same standard of evidence.
 
-### The one thing story 6 does not reach
+### Story 6, finished later the same day
 
-Story 6 asked that each *dataset* carry its own verification date, and it does. But rules share a single `VERIFIED_AT` constant in `data.ts` that `buildSeedDocuments` stamps onto all 54 of them, and no country module states a date of its own. So a per-*rule* verification date is not expressible: the twelve rules checked on 2026-08-18 display 2026-08-17 along with everything else, and the data-health page's "oldest verification" still reports the seed run rather than the checking for rules — the exact thing story 6 was written against, solved for two datasets out of three.
+The audit above found story 6 met for two datasets out of three: cost of living and FX carried their own dates, but every rule took a single `VERIFIED_AT` constant, so the twelve rules checked on 2026-08-18 displayed 2026-08-17 and the data-health page's "oldest verification" reported the seed run — the exact thing the story was written against. A verification pass was unrecordable.
 
-Making the date per-rule is a small change to the seed shape (`verifiedAt` moves from the assembly constant onto the seed, defaulting to it) and is worth doing before the next verification pass, since until then every pass is unrecordable.
+It is now closed. `RuleSeed.verifiedAt` is optional and `buildSeedDocuments` reads `r.verifiedAt ?? data.defaultVerifiedAt`, so a rule states the day it was checked and an unchecked one falls back. The twelve verified rules state 2026-08-18; the constant is renamed `RULES_TRANSCRIBED_AT`, since what it dates is the transcription of a table, not anyone's check of it — the `*_VERIFIED_AT` suffix now means "checked on" everywhere it appears.
+
+Two things surfaced in the doing:
+
+- **The instrument, not just the data.** Dating the rules honestly changes nothing on the page story 6 names unless the page stops averaging drafts into it. "Oldest verification" is now taken from the rules that claim verification; a draft's date is the day its table was transcribed, and a draft can never go stale, so including it described seeding rather than checking however the seeds were dated.
+- **Derived history inherited a check it never had.** `priorYear` spreads a country's current rule to build the prior year, which carried the source rule's new date onto a reconstruction nobody has run a calculator against. It now drops the date along with the status, and a test pins it.

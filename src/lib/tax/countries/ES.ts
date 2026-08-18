@@ -366,6 +366,7 @@ const rules2025: RuleSeed[] = [
       "Reduction for low salaries (rendimientos del trabajo) not modeled.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "ES",
@@ -382,6 +383,7 @@ const rules2025: RuleSeed[] = [
       "State scale plus the chosen community's autonomic scale; Basque Country and Navarre run their own foral systems and are not modeled.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "ES",

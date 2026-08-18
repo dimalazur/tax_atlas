@@ -40,7 +40,11 @@ export default function DataHealthPage() {
   const byAge = [...rules].sort(
     (a, b) => new Date(a.verifiedAt).getTime() - new Date(b.verifiedAt).getTime(),
   );
-  const oldest = byAge[0];
+  // A draft's date is the day its parameters were transcribed, not a day anyone
+  // checked them — and a draft can never go stale. So the headline age comes
+  // from the rules that actually claim verification, or the number underneath
+  // the stale window would describe the seed run.
+  const oldest = byAge.find((r) => r.status === "verified" || r.status === "stale");
 
   const countryOf = (code: string) => ruleset?.countries.find((c) => c.code === code);
 

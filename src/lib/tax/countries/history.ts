@@ -8,7 +8,9 @@ const RECONSTRUCTED =
 /**
  * The prior year's rules, derived from a country's own transcribed tables.
  * History exists only where a table was actually transcribed — never inferred —
- * so a regime with no entry simply has no prior year.
+ * so a regime with no entry simply has no prior year. The derived rule keeps
+ * neither its source's standing nor its verification date: the reconstruction is
+ * a draft nobody has checked against a calculator for that year.
  *
  * Both maps are keyed by regime id, with "" standing for the general regime.
  */
@@ -26,5 +28,6 @@ export function priorYear(
       eligibility: eligibility[r.regime ?? ""] ?? r.eligibility,
       assumptions: [...r.assumptions, RECONSTRUCTED],
       status: "draft" as const,
+      verifiedAt: undefined,
     }));
 }

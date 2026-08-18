@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COST_OF_LIVING_VERIFIED_AT, costOfLiving } from "./costOfLiving";
 import { FX_VERIFIED_AT, exchangeRates } from "./exchangeRates";
 import { buildSeedDocuments } from "./provenance";
-import { VERIFIED_AT, countries, rules } from "./data";
+import { RULES_TRANSCRIBED_AT, countries, rules } from "./data";
 
 // Each dataset is checked on its own cycle: the exchange rates daily by a
 // machine, the price levels once a publication year, the tax rules whenever a
@@ -14,7 +14,7 @@ const seeded = buildSeedDocuments({
   rules,
   costOfLiving,
   exchangeRates,
-  verifiedAt: VERIFIED_AT,
+  defaultVerifiedAt: RULES_TRANSCRIBED_AT,
 });
 
 describe("each dataset dates itself", () => {
@@ -31,7 +31,7 @@ describe("each dataset dates itself", () => {
   });
 
   it("reads as a date, so staleness can be measured against it", () => {
-    for (const stamp of [FX_VERIFIED_AT, COST_OF_LIVING_VERIFIED_AT, VERIFIED_AT]) {
+    for (const stamp of [FX_VERIFIED_AT, COST_OF_LIVING_VERIFIED_AT, RULES_TRANSCRIBED_AT]) {
       expect(Number.isFinite(Date.parse(stamp)), stamp).toBe(true);
     }
   });
@@ -43,8 +43,17 @@ describe("seeding an empty database", () => {
     for (const c of seeded.costOfLiving) expect(c.verifiedAt).toBe(COST_OF_LIVING_VERIFIED_AT);
   });
 
-  it("dates the rules from the rule stamp, which is the only one it is given", () => {
-    for (const r of seeded.rules) expect(r.verifiedAt, r.countryCode).toBe(VERIFIED_AT);
+  it("dates a rule that states no date of its own from the transcription stamp", () => {
+    const undated = rules.filter((r) => !r.verifiedAt);
+    expect(undated.length).toBeGreaterThan(0);
+    const docs = buildSeedDocuments({
+      countries,
+      rules: undated,
+      costOfLiving,
+      exchangeRates,
+      defaultVerifiedAt: RULES_TRANSCRIBED_AT,
+    }).rules;
+    for (const r of docs) expect(r.verifiedAt, r.countryCode).toBe(RULES_TRANSCRIBED_AT);
   });
 
   it("still seeds every country, rule and row that was handed to it", () => {

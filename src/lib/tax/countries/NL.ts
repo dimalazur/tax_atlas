@@ -305,6 +305,7 @@ const rules2025: RuleSeed[] = [
       "Employer cost approximated at 18% up to premium ceiling.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "NL",
@@ -320,6 +321,7 @@ const rules2025: RuleSeed[] = [
       "Starter's deduction and the FOR are not modeled; the Zvw contribution is charged on taxable profit and is not itself deductible.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "NL",

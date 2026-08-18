@@ -154,6 +154,7 @@ const rules2025: RuleSeed[] = [
       "Employer cost approximated at flat 42% (varies with salary level and reductions).",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "FR",
@@ -169,6 +170,7 @@ const rules2025: RuleSeed[] = [
       "Versement libératoire not modeled; the 0.2% contribution à la formation professionnelle is not charged.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
 ];
 

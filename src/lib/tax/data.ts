@@ -8,8 +8,8 @@ import type { RuleSeed } from "./types";
  * update and a bracket correction never touch the same file.
  */
 
-/** the day the tax rules were last checked; the other datasets carry their own dates */
-export const VERIFIED_AT = "2026-08-17";
+/** the day the rule tables were transcribed; a rule nobody has checked is dated from here */
+export const RULES_TRANSCRIBED_AT = "2026-08-17";
 
 export const countries = moduleCountries;
 export const rules: RuleSeed[] = moduleRules;

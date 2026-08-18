@@ -210,6 +210,7 @@ const rules2025: RuleSeed[] = [
       "General family expense deductions beyond child credit not modeled.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "PT",
@@ -226,6 +227,7 @@ const rules2025: RuleSeed[] = [
       "The 25% left untaxed by the coefficient is granted in full; the requirement to justify expenses against part of it is not modeled.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "PT",

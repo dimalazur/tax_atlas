@@ -116,15 +116,22 @@ export interface TaxRuleDoc {
 export type RuleStatus = "draft" | "verified" | "stale" | "unreviewed";
 
 /**
- * A rule as written in the seed data. The seed run stamps `verifiedAt`, and
- * automation owns `autoUpdatedAt`, so neither is written by hand. An unstated
- * status is a draft: `verified` is a claim, and claims are made explicitly.
+ * A rule as written in the seed data. Automation owns `autoUpdatedAt`, so it is
+ * never written by hand. An unstated status is a draft: `verified` is a claim,
+ * and claims are made explicitly.
  */
 export type RuleSeed = Omit<
   TaxRuleDoc,
   "verifiedAt" | "autoUpdatedAt" | "status" | "params"
 > & {
   status?: RuleStatus;
+  /**
+   * The day a person checked this rule. Left unstated it falls back to the seed
+   * run's date, which is honest for a rule nobody has checked — and wrong for
+   * one that has been, since the six-month window would count from the day the
+   * database was filled.
+   */
+  verifiedAt?: string;
   /**
    * The country's own parameter object, so a typo in a seeded number is a
    * compile error at the definition site. It widens to the document's untyped

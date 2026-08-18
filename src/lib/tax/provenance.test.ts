@@ -7,7 +7,8 @@ import {
   toRuleDoc,
   toRuleDocs,
 } from "./provenance";
-import { VERIFIED_AT, costOfLiving, countries, exchangeRates, rules } from "./data";
+import { RULES_TRANSCRIBED_AT, costOfLiving, countries, exchangeRates, rules } from "./data";
+import { PRIOR_TAX_YEAR } from "./countries/history";
 import type { RuleSeed, TaxRuleDoc } from "./types";
 
 // Provenance is the product's differentiator, so the defaults have to run the
@@ -32,7 +33,7 @@ const build = (over: Partial<RuleSeed> = {}) =>
     rules: [seed(over)],
     costOfLiving: [],
     exchangeRates: [],
-    verifiedAt: "2026-08-17",
+    defaultVerifiedAt: "2026-08-17",
   }).rules[0];
 
 describe("seed status defaulting", () => {
@@ -45,15 +46,28 @@ describe("seed status defaulting", () => {
     expect(build({ status: "draft" }).status).toBe("draft");
   });
 
-  it("stamps the verification date the seed run was checked on", () => {
-    expect(build().verifiedAt).toBe("2026-08-17");
-  });
-
   it("carries the seed's own fields through untouched", () => {
     const doc = build({ regime: "beckham", assumptions: ["one"] });
     expect(doc.regime).toBe("beckham");
     expect(doc.assumptions).toEqual(["one"]);
     expect(doc.sourceUrl).toBe("https://example.gov/tax");
+  });
+});
+
+// A rule is checked when someone checks it, not when the database was filled.
+// The seed run's date is the fallback for rules nobody has been through yet;
+// once a rule is checked it says so itself, and the next pass moves one date.
+describe("verification dates", () => {
+  it("falls back to the seed run's date when the rule states none", () => {
+    expect(build().verifiedAt).toBe("2026-08-17");
+  });
+
+  it("keeps the date a rule states for itself", () => {
+    expect(build({ verifiedAt: "2026-02-03" }).verifiedAt).toBe("2026-02-03");
+  });
+
+  it("keeps that date whatever the rule's standing is", () => {
+    expect(build({ status: "verified", verifiedAt: "2026-02-03" }).verifiedAt).toBe("2026-02-03");
   });
 });
 
@@ -63,15 +77,40 @@ describe("buildSeedDocuments over the real seed data", () => {
     rules,
     costOfLiving,
     exchangeRates,
-    verifiedAt: VERIFIED_AT,
+    defaultVerifiedAt: RULES_TRANSCRIBED_AT,
   });
 
   it("produces one complete rule document per seeded rule", () => {
     expect(docs.rules).toHaveLength(rules.length);
     for (const r of docs.rules) {
-      expect(r.verifiedAt, `${r.countryCode} ${r.employmentType}`).toBe(VERIFIED_AT);
+      const where = `${r.countryCode} ${r.employmentType}`;
+      expect(Number.isFinite(Date.parse(r.verifiedAt)), where).toBe(true);
       expect(["draft", "verified", "stale", "unreviewed"]).toContain(r.status);
       expect(r.sourceUrl.length).toBeGreaterThan(0);
+    }
+  });
+
+  // The date is what makes the badge decay: a verified rule that inherited the
+  // seed run's date reports the day the database was filled, so the six-month
+  // window would count from the wrong day and "oldest verification" would
+  // describe seeding rather than checking.
+  it("makes a verified rule name the day it was checked instead of inheriting one", () => {
+    const verified = rules.filter((r) => r.status === "verified");
+    expect(verified.length).toBeGreaterThan(0);
+    for (const r of verified) {
+      const where = `${r.countryCode} ${r.employmentType}`;
+      expect(Number.isFinite(Date.parse(r.verifiedAt ?? "")), where).toBe(true);
+    }
+  });
+
+  // A prior year is transcribed from the same country's published tables, so it
+  // is spread from the rule it derives from — which would carry that rule's
+  // check across to a year nobody has run a calculator against.
+  it("dates a reconstructed prior year from the seed run, never from its source rule", () => {
+    const prior = docs.rules.filter((r) => r.taxYear === PRIOR_TAX_YEAR);
+    expect(prior.length).toBeGreaterThan(0);
+    for (const r of prior) {
+      expect(r.verifiedAt, `${r.countryCode} ${r.employmentType}`).toBe(RULES_TRANSCRIBED_AT);
     }
   });
 

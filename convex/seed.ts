@@ -1,5 +1,5 @@
 import { internalMutation } from "./_generated/server";
-import { VERIFIED_AT, costOfLiving, countries, exchangeRates, rules } from "../src/lib/tax/data";
+import { RULES_TRANSCRIBED_AT, costOfLiving, countries, exchangeRates, rules } from "../src/lib/tax/data";
 import { buildSeedDocuments } from "../src/lib/tax/provenance";
 
 export const run = internalMutation({
@@ -15,7 +15,7 @@ export const run = internalMutation({
       rules,
       costOfLiving,
       exchangeRates,
-      verifiedAt: VERIFIED_AT,
+      defaultVerifiedAt: RULES_TRANSCRIBED_AT,
     });
 
     for (const c of docs.countries) await ctx.db.insert("countries", c);

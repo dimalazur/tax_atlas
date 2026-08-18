@@ -292,6 +292,7 @@ const rules2025: RuleSeed[] = [
       "Child allowance applied instead of Kindergeld comparison (Günstigerprüfung not modeled); a single filer takes half of it, the other parent's share being transferable but not modeled.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
   {
     countryCode: "DE",
@@ -307,6 +308,7 @@ const rules2025: RuleSeed[] = [
       "Care insurance at the with-children rate; the childless surcharge (Kinderlosenzuschlag) is not modeled.",
     ],
     status: "verified",
+    verifiedAt: "2026-08-18",
   },
 ];
 
