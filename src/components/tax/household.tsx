@@ -55,6 +55,9 @@ export interface HouseholdState {
   setDeclared: (checkId: string, value: boolean) => void;
   /** the eligibility answers as the engine consumes them */
   profile: EligibilityProfile;
+  /** rank by purchasing power instead of nominal euros */
+  adjustPrices: boolean;
+  setAdjustPrices: (v: boolean) => void;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
@@ -102,6 +105,7 @@ export function useHouseholdState(): HouseholdState {
   const [yearsResidentStr, setYearsResidentStr] = useState("");
   const [recentlyResidentStr, setRecentlyResidentStr] = useState("");
   const [declared, setDeclaredMap] = useState<Record<string, boolean>>({});
+  const [adjustPrices, setAdjustPrices] = useState(false);
   const [urlReady, setUrlReady] = useState(false);
 
   const setDeclared = useCallback((checkId: string, value: boolean) => {
@@ -151,6 +155,7 @@ export function useHouseholdState(): HouseholdState {
     if (declarations.length > 0) {
       setDeclaredMap(Object.fromEntries(declarations.map((id) => [id, true])));
     }
+    if (q.get("col") === "1") setAdjustPrices(true);
     setUrlReady(true);
   }, [setRegions, setRegimes]);
 
@@ -173,8 +178,9 @@ export function useHouseholdState(): HouseholdState {
     if (recentlyResidentStr) q.set("prior", recentlyResidentStr);
     const declareStr = Object.keys(declared).sort().join(",");
     if (declareStr) q.set("declare", declareStr);
+    if (adjustPrices) q.set("col", "1");
     return `?${q.toString()}`;
-  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared]);
+  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices]);
 
   useEffect(() => {
     if (!urlReady) return;
@@ -206,6 +212,8 @@ export function useHouseholdState(): HouseholdState {
     setRecentlyResidentStr,
     setDeclared,
     profile,
+    adjustPrices,
+    setAdjustPrices,
     search,
   };
 }

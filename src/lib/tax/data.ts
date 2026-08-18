@@ -79,6 +79,22 @@ export const esRegions = [
   },
 ];
 
+const PRICE_LEVEL_SOURCE = {
+  sourceName: "Eurostat — comparative price levels of final consumption (EU27 = 100)",
+  sourceUrl: "https://ec.europa.eu/eurostat/databrowser/view/prc_ppp_ind/",
+  referenceYear: 2024,
+};
+
+/** price levels are transcribed from the published Eurostat table, not yet re-verified */
+export const costOfLiving = [
+  { countryCode: "DE", priceLevel: 109.1, ...PRICE_LEVEL_SOURCE },
+  { countryCode: "FR", priceLevel: 108.6, ...PRICE_LEVEL_SOURCE },
+  { countryCode: "ES", priceLevel: 91.4, ...PRICE_LEVEL_SOURCE },
+  { countryCode: "PT", priceLevel: 88.9, ...PRICE_LEVEL_SOURCE },
+  { countryCode: "NL", priceLevel: 115.6, ...PRICE_LEVEL_SOURCE },
+  { countryCode: "PL", priceLevel: 60.4, ...PRICE_LEVEL_SOURCE },
+];
+
 export const countries = [
   { code: "DE", name: "Germany", currency: "EUR", flag: "🇩🇪", active: true },
   { code: "FR", name: "France", currency: "EUR", flag: "🇫🇷", active: true },

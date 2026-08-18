@@ -192,6 +192,27 @@ export default function DataHealthPage() {
             </div>
           </section>
 
+          {ruleset.costOfLiving?.length > 0 && (
+            <section className="mb-8">
+              <h2 className="mb-2 text-lg font-semibold">Price levels</h2>
+              {ruleset.costOfLiving.map((c) => (
+                <p key={c.countryCode} className="text-sm text-muted-foreground">
+                  {countryOf(c.countryCode)?.name ?? c.countryCode}: {c.priceLevel} (EU27 = 100,{" "}
+                  {c.referenceYear}) · verified {c.verifiedAt} ({ageInDays(c.verifiedAt)} days
+                  ago) · <StatusBadge status={c.status} /> ·{" "}
+                  <a
+                    href={c.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    {c.sourceName}
+                  </a>
+                </p>
+              ))}
+            </section>
+          )}
+
           <section className="mb-8">
             <h2 className="mb-2 text-lg font-semibold">Exchange rates</h2>
             {ruleset.exchangeRates.map((fx) => (

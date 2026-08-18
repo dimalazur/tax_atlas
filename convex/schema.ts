@@ -36,6 +36,17 @@ export default defineSchema({
     .index("by_country", ["countryCode"])
     .index("by_status", ["status"]),
 
+  costOfLiving: defineTable({
+    countryCode: v.string(),
+    // Eurostat comparative price level for household consumption, EU27 = 100
+    priceLevel: v.number(),
+    referenceYear: v.number(),
+    sourceName: v.string(),
+    sourceUrl: v.string(),
+    verifiedAt: v.string(),
+    status: v.union(v.literal("draft"), v.literal("verified"), v.literal("stale")),
+  }).index("by_country", ["countryCode"]),
+
   exchangeRates: defineTable({
     base: v.string(),
     quote: v.string(),

@@ -1,10 +1,10 @@
 import { internalMutation } from "./_generated/server";
-import { VERIFIED_AT, countries, rules } from "../src/lib/tax/data";
+import { VERIFIED_AT, costOfLiving, countries, rules } from "../src/lib/tax/data";
 
 export const run = internalMutation({
   args: {},
   handler: async (ctx) => {
-    for (const table of ["countries", "taxRules", "exchangeRates"] as const) {
+    for (const table of ["countries", "taxRules", "exchangeRates", "costOfLiving"] as const) {
       const existing = await ctx.db.query(table).collect();
       for (const doc of existing) await ctx.db.delete(doc._id);
     }
@@ -16,6 +16,14 @@ export const run = internalMutation({
         ...r,
         verifiedAt: VERIFIED_AT,
         status: r.status ?? "verified",
+      });
+    }
+
+    for (const c of costOfLiving) {
+      await ctx.db.insert("costOfLiving", {
+        ...c,
+        verifiedAt: VERIFIED_AT,
+        status: "draft",
       });
     }
 

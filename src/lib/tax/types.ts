@@ -117,6 +117,17 @@ export interface CountryDoc {
   active: boolean;
 }
 
+export interface CostOfLivingDoc {
+  countryCode: string;
+  /** Eurostat comparative price level for household consumption, EU27 = 100 */
+  priceLevel: number;
+  referenceYear: number;
+  sourceName: string;
+  sourceUrl: string;
+  verifiedAt: string;
+  status: "draft" | "verified" | "stale";
+}
+
 export interface ExchangeRateDoc {
   base: string;
   quote: string;

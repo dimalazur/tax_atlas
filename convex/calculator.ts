@@ -8,6 +8,7 @@ export const getRuleset = query({
     );
     const rules = await ctx.db.query("taxRules").collect();
     const exchangeRates = await ctx.db.query("exchangeRates").collect();
-    return { countries, rules, exchangeRates };
+    const costOfLiving = await ctx.db.query("costOfLiving").collect();
+    return { countries, rules, exchangeRates, costOfLiving };
   },
 });

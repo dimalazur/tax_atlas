@@ -12,6 +12,7 @@ import {
   marginalRate,
   selectRule,
 } from "@/lib/tax/engine";
+import { adjustForPrices, priceLevelOf } from "@/lib/tax/cost";
 import { countryContent } from "@/lib/tax/countryContent";
 import type {
   CountryResult,
@@ -59,6 +60,10 @@ interface RankedResult {
   regionOptions: RegionOption[];
   regimeOptions: TaxRuleDoc[];
   input: HouseholdInput;
+  /** EU27 = 100; undefined when the country has no published level */
+  priceLevel?: number;
+  /** net restated in EU-average prices */
+  adjustedEUR: number;
 }
 
 export default function Home() {
@@ -75,6 +80,8 @@ export default function Home() {
     taxYearStr,
     regions,
     regimes,
+    adjustPrices,
+    setAdjustPrices,
     search,
   } = household;
 
@@ -119,6 +126,7 @@ export default function Home() {
         const result = calculate(rule, input);
         const grossLocal = input.grossAnnual + input.spouseGrossAnnual;
         const toEUR = (n: number) => n / localFactor;
+        const priceLevel = priceLevelOf(ruleset.costOfLiving ?? [], country.code);
         const prevRule = selectRule(
           allRules,
           country.code,
@@ -144,13 +152,17 @@ export default function Home() {
           regionOptions: availableRegions(rule),
           regimeOptions,
           input,
+          priceLevel,
+          adjustedEUR: adjustForPrices(toEUR(result.netAnnual), priceLevel),
         });
       } catch {
         // country without a working calculator is skipped
       }
     }
-    return out.sort((a, b) => b.netEUR - a.netEUR);
-  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes]);
+    return out.sort((a, b) =>
+      adjustPrices ? b.adjustedEUR - a.adjustedEUR : b.netEUR - a.netEUR,
+    );
+  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes, adjustPrices]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -178,6 +190,25 @@ export default function Home() {
         eligibility={results?.some((r) => r.regimeOptions.length > 0)}
       />
 
+      {results !== null && results.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-emerald-600"
+              checked={adjustPrices}
+              onChange={(e) => setAdjustPrices(e.target.checked)}
+            />
+            <span>Adjust for local prices (purchasing power)</span>
+          </label>
+          {adjustPrices && (
+            <span className="text-xs text-muted-foreground">
+              Ranked by net income restated in EU-average prices.
+            </span>
+          )}
+        </div>
+      )}
+
       {results === null && (
         <p className="text-sm text-muted-foreground">Loading tax rules…</p>
       )}
@@ -195,6 +226,7 @@ export default function Home() {
             r={r}
             search={search}
             household={household}
+            adjustPrices={adjustPrices}
           />
         ))}
       </div>
@@ -261,11 +293,13 @@ function CountryCard({
   r,
   search,
   household,
+  adjustPrices,
 }: {
   rank: number;
   r: RankedResult;
   search: string;
   household: ReturnType<typeof useHouseholdState>;
+  adjustPrices: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const netShare = r.grossEUR > 0 ? Math.max(0, Math.min(1, r.netEUR / r.grossEUR)) : 0;
@@ -304,8 +338,18 @@ function CountryCard({
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-lg font-semibold tabular-nums">{fmt(r.netEUR, "EUR")}</div>
-                <div className="text-xs text-muted-foreground">net / year</div>
+                <div className="text-lg font-semibold tabular-nums">
+                  {fmt(adjustPrices ? r.adjustedEUR : r.netEUR, "EUR")}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {adjustPrices ? "at EU-average prices" : "net / year"}
+                </div>
+                {adjustPrices && (
+                  <div className="text-xs text-muted-foreground">
+                    {fmt(r.netEUR, "EUR")} nominal
+                    {r.priceLevel !== undefined && <> · prices {r.priceLevel}</>}
+                  </div>
+                )}
               </div>
             </div>
             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">

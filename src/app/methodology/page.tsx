@@ -115,6 +115,34 @@ export default function MethodologyPage() {
         })}
       </div>
 
+      {ruleset && ruleset.costOfLiving?.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-lg font-semibold">Price levels</h2>
+          <p className="mb-2 text-sm text-muted-foreground">
+            Used only by the optional purchasing-power adjustment on the comparison —
+            net income is divided by the country&apos;s comparative price level, where the
+            EU27 average is 100. Reference year {ruleset.costOfLiving[0].referenceYear} ·{" "}
+            <a
+              href={ruleset.costOfLiving[0].sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4"
+            >
+              {ruleset.costOfLiving[0].sourceName}
+            </a>
+          </p>
+          <ul className="list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">
+            {ruleset.costOfLiving.map((c) => (
+              <li key={c.countryCode}>
+                {ruleset.countries.find((x) => x.code === c.countryCode)?.name ??
+                  c.countryCode}
+                : {c.priceLevel} ({c.status})
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {ruleset && (
         <section className="mt-8">
           <h2 className="mb-2 text-lg font-semibold">Exchange rates</h2>
