@@ -20,7 +20,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { HouseholdForm, useHouseholdState } from "@/components/tax/household";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
-import { MiniLineChart, type MiniSeries } from "@/components/tax/MiniLineChart";
+import {
+  MiniLineChart,
+  NEAREST_INCOME,
+  type MiniSeries,
+} from "@/components/tax/MiniLineChart";
 import { toRuleDocs } from "@/lib/tax/provenance";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
 
@@ -376,6 +380,7 @@ export function CountryPageClient({ code }: { code: string }) {
                 formatY={(y) => `${Math.round(y * 100)}%`}
                 yMax={Math.max(0.55, ...model.rateSeries.flatMap((s) => s.points.map((p) => p.y)))}
                 currentX={model.grossLocal}
+                restCaption={NEAREST_INCOME}
                 ariaLabel={`Effective and marginal tax rate by gross income in ${country.name}`}
               />
             </CardContent>
@@ -394,6 +399,7 @@ export function CountryPageClient({ code }: { code: string }) {
                   formatX={(x) => k(x)}
                   formatY={(y) => k(y)}
                   currentX={model.grossLocal}
+                  restCaption={NEAREST_INCOME}
                   ariaLabel={`Net income for employees and self-employed by gross income in ${country.name}`}
                 />
               </CardContent>

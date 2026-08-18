@@ -37,6 +37,8 @@ import {
 } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { SweepChart } from "@/components/tax/SweepChart";
+import { SERIES_SLOTS } from "@/components/tax/chartTheme";
+import type { SweepHousehold } from "@/lib/tax/sweep";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { SaveComparison } from "@/components/tax/SaveComparison";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
@@ -57,7 +59,7 @@ const fmt = (n: number, currency: string) =>
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
 /** the sweep chart has one distinct colour per series and never cycles them */
-const SWEEP_COUNTRIES = 6;
+const SWEEP_COUNTRIES = SERIES_SLOTS;
 
 interface RankedResult {
   country: { code: string; name: string; currency: string; flag: string };
@@ -192,6 +194,27 @@ export default function Home() {
     return out.sort((a, b) => b.comparedEUR - a.comparedEUR);
   }, [ruleset, allRules, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes, adjustPrices, housing]);
 
+  const sweepCountries = useMemo(
+    () => (results ?? []).slice(0, SWEEP_COUNTRIES).map((r) => r.country),
+    [results],
+  );
+
+  const sweepHousehold: SweepHousehold = useMemo(
+    () => ({
+      employmentType,
+      maritalStatus,
+      spouseGrossEUR:
+        maritalStatus === "married" && ruleset
+          ? toEUR(Number(spouseIncomeStr) || 0, inputCurrency, ruleset.exchangeRates)
+          : 0,
+      children: Number(children),
+      taxYear,
+      regions,
+      regimes,
+    }),
+    [ruleset, employmentType, maritalStatus, spouseIncomeStr, inputCurrency, children, taxYear, regions, regimes],
+  );
+
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
       <header className="mb-8">
@@ -298,29 +321,15 @@ export default function Home() {
                 ` Showing the ${SWEEP_COUNTRIES} highest-ranked countries at your income — open a country page for the rest.`}
             </p>
             <SweepChart
-              countries={results.slice(0, SWEEP_COUNTRIES).map((r) => r.country)}
+              countries={sweepCountries}
               rules={allRules}
-              employmentType={employmentType}
-              maritalStatus={maritalStatus}
-              spouseGrossEUR={
-                maritalStatus === "married"
-                  ? toEUR(
-                      Number(spouseIncomeStr) || 0,
-                      inputCurrency,
-                      ruleset.exchangeRates,
-                    )
-                  : 0
-              }
-              children={Number(children)}
               rates={ruleset.exchangeRates}
+              household={sweepHousehold}
               currentIncomeEUR={toEUR(
                 Number(incomeStr) || 0,
                 inputCurrency,
                 ruleset.exchangeRates,
               )}
-              taxYear={taxYear}
-              regions={regions}
-              regimes={regimes}
             />
           </CardContent>
         </Card>

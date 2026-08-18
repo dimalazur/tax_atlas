@@ -1,19 +1,25 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import {
+  CHART_HEIGHT,
+  CHART_PAD as PAD,
+  CHART_ROOT_CLASS,
+  CHART_THEME_CSS,
+  CHART_WIDTH as W,
+  seriesVar,
+} from "./chartTheme";
 
-const SERIES_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"];
-const SERIES_DARK = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300"];
-
-const W = 720;
-const H = 300;
-const PAD = { top: 16, right: 16, bottom: 34, left: 56 };
+/** the caption a chart with a marked current income can pass as `restCaption` */
+export const NEAREST_INCOME = "— nearest your income";
 
 export interface MiniSeries {
   key: string;
   label: string;
   colorSlot: number;
   dashed?: boolean;
+  /** rendered before the label in the legend, decoratively (a flag, say) */
+  badge?: string;
   points: { x: number; y: number }[];
 }
 
@@ -25,9 +31,31 @@ interface Props {
   yMax?: number;
   currentX?: number;
   ariaLabel: string;
+  /** plot height in viewBox units */
+  height?: number;
+  /** x values to label; defaults to five evenly spaced samples */
+  xTicks?: number[];
+  /** heading above the readout; defaults to the x-axis format */
+  formatReadoutX?: (x: number) => string;
+  /** what the readout is showing while nobody is hovering; omitted, it says nothing */
+  restCaption?: string;
+  /** readout columns on a wide viewport */
+  readoutColumns?: 2 | 3;
 }
 
-export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLabel }: Props) {
+export function MiniLineChart({
+  series,
+  formatX,
+  formatY,
+  yMax,
+  currentX,
+  ariaLabel,
+  height: H = CHART_HEIGHT,
+  xTicks,
+  formatReadoutX = formatX,
+  restCaption,
+  readoutColumns = 2,
+}: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
@@ -53,7 +81,7 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
     return ticks;
   }, [dataYMax]);
 
-  const xTicks = useMemo(() => {
+  const spacedXTicks = useMemo(() => {
     if (xs.length === 0) return [];
     const count = 5;
     const ticks: number[] = [];
@@ -94,21 +122,12 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
         }
       : null;
   const hover = hoverIdx !== null ? readout : null;
+  const currentAt =
+    currentX !== undefined && currentX >= xMin && currentX <= xMax ? currentX : null;
 
   return (
-    <div className="viz-root">
-      <style>{`
-        .viz-root {
-          --viz-grid: rgba(120, 120, 110, 0.18);
-          --viz-axis: rgba(120, 120, 110, 0.45);
-          ${SERIES_LIGHT.map((c, i) => `--series-${i}: ${c};`).join("\n          ")}
-        }
-        @media (prefers-color-scheme: dark) {
-          .viz-root {
-            ${SERIES_DARK.map((c, i) => `--series-${i}: ${c};`).join("\n            ")}
-          }
-        }
-      `}</style>
+    <div className={CHART_ROOT_CLASS}>
+      <style>{CHART_THEME_CSS}</style>
 
       <svg
         ref={svgRef}
@@ -140,7 +159,7 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
             </text>
           </g>
         ))}
-        {xTicks.map((t) => (
+        {(xs.length === 0 ? [] : (xTicks ?? spacedXTicks)).map((t) => (
           <text
             key={t}
             x={x(t)}
@@ -161,10 +180,10 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
           strokeWidth={1}
         />
 
-        {currentX !== undefined && currentX >= xMin && currentX <= xMax && (
+        {currentAt !== null && (
           <line
-            x1={x(currentX)}
-            x2={x(currentX)}
+            x1={x(currentAt)}
+            x2={x(currentAt)}
             y1={PAD.top}
             y2={H - PAD.bottom}
             stroke="var(--viz-axis)"
@@ -180,7 +199,7 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
               .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`)
               .join("")}
             fill="none"
-            stroke={`var(--series-${s.colorSlot})`}
+            stroke={seriesVar(s.colorSlot)}
             strokeWidth={2}
             strokeDasharray={s.dashed ? "5 4" : undefined}
             strokeLinejoin="round"
@@ -203,7 +222,7 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
             cx={x(readout.x)}
             cy={y(vy)}
             r={4}
-            fill={`var(--series-${s.colorSlot})`}
+            fill={seriesVar(s.colorSlot)}
             stroke="var(--background)"
             strokeWidth={2}
           />
@@ -213,19 +232,21 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
       {readout && (
         <div className="mt-2 rounded-md border bg-card px-3 py-2 text-xs">
           <div className="mb-1 font-medium">
-            {formatX(readout.x)}
-            {hoverIdx === null && currentX !== undefined && (
-              <span className="ml-1.5 font-normal text-muted-foreground">
-                — nearest your income
-              </span>
+            {formatReadoutX(readout.x)}
+            {hoverIdx === null && restCaption && currentX !== undefined && (
+              <span className="ml-1.5 font-normal text-muted-foreground">{restCaption}</span>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-0.5">
+          <div
+            className={`grid gap-x-6 gap-y-0.5 ${
+              readoutColumns === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"
+            }`}
+          >
             {readout.values.map(({ s, y: vy }) => (
               <div key={s.key} className="flex items-center gap-1.5">
                 <span
                   className="inline-block h-2 w-2 rounded-full"
-                  style={{ background: `var(--series-${s.colorSlot})` }}
+                  style={{ background: seriesVar(s.colorSlot) }}
                 />
                 <span className="text-muted-foreground">{s.label}</span>
                 <span className="ml-auto tabular-nums">{formatY(vy)}</span>
@@ -240,8 +261,9 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
           <span key={s.key} className="flex items-center gap-1.5">
             <span
               className="inline-block h-2 w-2 rounded-full"
-              style={{ background: `var(--series-${s.colorSlot})` }}
+              style={{ background: seriesVar(s.colorSlot) }}
             />
+            {s.badge && <span aria-hidden>{s.badge}</span>}
             <span className="text-muted-foreground">{s.label}</span>
           </span>
         ))}
