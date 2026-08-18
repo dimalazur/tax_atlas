@@ -1,0 +1,249 @@
+import { describe, expect, it } from "vitest";
+import {
+  availableRegions,
+  calculate,
+  combineBrackets,
+  progressiveTax,
+  selectRegion,
+  selectRule,
+} from "./engine";
+import { rules, type RuleSeed } from "./data";
+import type { Bracket, HouseholdInput, TaxRuleDoc } from "./types";
+
+// Regions are params-as-data: a rule either offers region options or it does
+// not. Picking none must reproduce the country's verified national numbers,
+// and picking one must move net in the direction the region's rules imply.
+
+const asDoc = (r: RuleSeed): TaxRuleDoc => ({
+  ...r,
+  params: r.params as Record<string, unknown>,
+  verifiedAt: "2026-08-18",
+  status: "verified",
+});
+
+const docs = rules.map(asDoc);
+const ruleFor = (code: string, et: "employee" | "self_employed" = "employee") =>
+  selectRule(docs, code, et, 2025)!;
+
+const single = (grossAnnual: number, region?: string): HouseholdInput => ({
+  grossAnnual,
+  spouseGrossAnnual: 0,
+  maritalStatus: "single",
+  children: 0,
+  employmentType: "employee",
+  region,
+});
+
+describe("combineBrackets", () => {
+  const stateScale: Bracket[] = [
+    { upTo: 12450, rate: 0.095 },
+    { upTo: 20200, rate: 0.12 },
+    { upTo: null, rate: 0.225 },
+  ];
+  const regionScale: Bracket[] = [
+    { upTo: 13362, rate: 0.085 },
+    { upTo: 19004, rate: 0.107 },
+    { upTo: null, rate: 0.205 },
+  ];
+
+  it("taxes the same as applying each scale separately", () => {
+    for (const income of [0, 5000, 12450, 13000, 19500, 25000, 60000, 250000]) {
+      expect(progressiveTax(combineBrackets(stateScale, regionScale), income)).toBeCloseTo(
+        progressiveTax(stateScale, income) + progressiveTax(regionScale, income),
+        6,
+      );
+    }
+  });
+
+  it("keeps the threshold list when both scales share thresholds", () => {
+    expect(combineBrackets(stateScale, stateScale)).toEqual([
+      { upTo: 12450, rate: 0.19 },
+      { upTo: 20200, rate: 0.24 },
+      { upTo: null, rate: 0.45 },
+    ]);
+  });
+
+  it("merges the thresholds of both scales", () => {
+    expect(combineBrackets(stateScale, regionScale).map((b) => b.upTo)).toEqual([
+      12450, 13362, 19004, 20200, null,
+    ]);
+  });
+});
+
+describe("availableRegions", () => {
+  it("offers autonomous communities for Spain and a church-tax choice for Germany", () => {
+    for (const code of ["ES", "DE"]) {
+      const regions = availableRegions(ruleFor(code));
+      expect(regions.length).toBeGreaterThan(1);
+      expect(regions.filter((r) => r.default)).toHaveLength(1);
+    }
+  });
+
+  it("offers nothing for countries with no modeled regional variation", () => {
+    for (const code of ["FR", "PT", "NL", "PL"]) {
+      expect(availableRegions(ruleFor(code))).toEqual([]);
+    }
+  });
+
+  it("names every region and keeps codes unique", () => {
+    for (const code of ["ES", "DE"]) {
+      const regions = availableRegions(ruleFor(code));
+      expect(new Set(regions.map((r) => r.code)).size).toBe(regions.length);
+      for (const r of regions) expect(r.name.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("states verification standing on every non-default region", () => {
+    for (const code of ["ES", "DE"]) {
+      for (const r of availableRegions(ruleFor(code)).filter((r) => !r.default)) {
+        expect(r.note).toBeTruthy();
+      }
+    }
+  });
+
+  it("offers the same regions for historical years", () => {
+    for (const code of ["ES", "DE"]) {
+      expect(availableRegions(selectRule(docs, code, "employee", 2024)!).map((r) => r.code)).toEqual(
+        availableRegions(ruleFor(code)).map((r) => r.code),
+      );
+    }
+  });
+});
+
+describe("selectRegion", () => {
+  const regions = [
+    { code: "AVG", name: "Average", default: true },
+    { code: "MD", name: "Madrid" },
+  ];
+
+  it("returns the requested region", () => {
+    expect(selectRegion(regions, "MD")?.code).toBe("MD");
+  });
+
+  it("falls back to the default region for an unknown or absent code", () => {
+    expect(selectRegion(regions, "ZZ")?.code).toBe("AVG");
+    expect(selectRegion(regions)?.code).toBe("AVG");
+  });
+
+  it("returns undefined when a rule has no regions", () => {
+    expect(selectRegion([], "MD")).toBeUndefined();
+  });
+});
+
+describe("Spain — autonomous communities", () => {
+  const rule = ruleFor("ES");
+
+  it("defaults to the national average, unchanged by naming it explicitly", () => {
+    const implicit = calculate(rule, single(60000));
+    const explicit = calculate(rule, single(60000, "AVG"));
+    expect(explicit.netAnnual).toBeCloseTo(implicit.netAnnual, 6);
+  });
+
+  it("ignores an unknown community rather than throwing", () => {
+    expect(calculate(rule, single(60000, "ZZ")).netAnnual).toBeCloseTo(
+      calculate(rule, single(60000)).netAnnual,
+      6,
+    );
+  });
+
+  it("leaves more net in Madrid than under the average scale", () => {
+    expect(calculate(rule, single(60000, "MD")).netAnnual).toBeGreaterThan(
+      calculate(rule, single(60000)).netAnnual,
+    );
+  });
+
+  it("leaves less net in Catalonia than in Madrid", () => {
+    expect(calculate(rule, single(60000, "CT")).netAnnual).toBeLessThan(
+      calculate(rule, single(60000, "MD")).netAnnual,
+    );
+  });
+
+  it("keeps every community within a plausible band of the average", () => {
+    const base = calculate(rule, single(60000)).netAnnual;
+    for (const r of availableRegions(rule)) {
+      const net = calculate(rule, single(60000, r.code)).netAnnual;
+      expect(Math.abs(net - base)).toBeLessThan(base * 0.1);
+    }
+  });
+
+  it("applies the community scale to the self-employed too", () => {
+    const se = ruleFor("ES", "self_employed");
+    const madrid = calculate(se, { ...single(60000, "MD"), employmentType: "self_employed" });
+    const average = calculate(se, { ...single(60000), employmentType: "self_employed" });
+    expect(madrid.netAnnual).toBeGreaterThan(average.netAnnual);
+  });
+
+  it("states the chosen community and its verification standing in the notes", () => {
+    const notes = calculate(rule, single(60000, "MD")).notes.join(" ");
+    expect(notes).toContain("Madrid");
+    expect(calculate(rule, single(60000)).notes.join(" ")).not.toContain("Madrid");
+  });
+
+  it("states the foral systems it does not model", () => {
+    expect(calculate(rule, single(60000)).notes.join(" ")).toMatch(/foral|Basque|Navarr/i);
+  });
+});
+
+describe("Germany — church tax", () => {
+  const rule = ruleFor("DE");
+
+  it("charges no church tax by default", () => {
+    const r = calculate(rule, single(60000));
+    expect(r.steps?.some((s) => /church/i.test(s.label))).toBe(false);
+  });
+
+  it("reduces net for a church member", () => {
+    expect(calculate(rule, single(60000, "CH9")).netAnnual).toBeLessThan(
+      calculate(rule, single(60000)).netAnnual,
+    );
+  });
+
+  it("charges 8% in Bavaria against 9% elsewhere", () => {
+    const base = calculate(rule, single(60000)).incomeTax;
+    const at8 = calculate(rule, single(60000, "CH8")).incomeTax;
+    const at9 = calculate(rule, single(60000, "CH9")).incomeTax;
+    expect(at8 - base).toBeCloseTo(base * 0.08, 0);
+    expect(at9 - base).toBeCloseTo(base * 0.09, 0);
+  });
+
+  it("shows church tax as its own deduction step", () => {
+    const r = calculate(rule, single(60000, "CH9"));
+    const step = r.steps?.find((s) => /church/i.test(s.label));
+    expect(step?.kind).toBe("deduction");
+    expect(step?.amount).toBeGreaterThan(0);
+  });
+
+  it("keeps gross minus all deductions equal to net", () => {
+    for (const code of ["CH8", "CH9", undefined]) {
+      const r = calculate(rule, single(60000, code));
+      const deductions = (r.steps ?? [])
+        .filter((s) => s.kind === "deduction")
+        .reduce((a, s) => a + s.amount, 0);
+      expect(60000 - deductions).toBeCloseTo(r.netAnnual, 6);
+    }
+  });
+
+  it("charges church tax to the self-employed on the same basis", () => {
+    const se = ruleFor("DE", "self_employed");
+    const member = calculate(se, { ...single(60000, "CH9"), employmentType: "self_employed" });
+    const none = calculate(se, { ...single(60000), employmentType: "self_employed" });
+    expect(member.netAnnual).toBeLessThan(none.netAnnual);
+  });
+
+  it("states the chosen church-tax option in the notes", () => {
+    expect(calculate(rule, single(60000, "CH9")).notes.join(" ")).toMatch(/church/i);
+  });
+});
+
+describe("regions leave region-free countries alone", () => {
+  for (const code of ["FR", "PT", "NL", "PL"]) {
+    it(`${code}: a region code changes nothing`, () => {
+      const rule = ruleFor(code);
+      const scale = code === "PL" ? 4.26 : 1;
+      expect(calculate(rule, single(60000 * scale, "MD")).netAnnual).toBeCloseTo(
+        calculate(rule, single(60000 * scale)).netAnnual,
+        6,
+      );
+    });
+  }
+});

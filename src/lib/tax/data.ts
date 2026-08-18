@@ -1,5 +1,82 @@
 export const VERIFIED_AT = "2026-08-17";
 
+const regionalScaleNote = (community: string) =>
+  `Autonomic IRPF scale for ${community} (unchanged since 2023) reconstructed from the community's published table; not individually verified against an official calculator.`;
+
+const churchTaxNote = (rate: string, where: string) =>
+  `Church tax at ${rate} of assessed income tax (${where}); its deductibility as a Sonderausgabe is not modeled.`;
+
+export const deChurchRegions = [
+  { code: "NONE", name: "No church tax", default: true, churchTaxRate: 0 },
+  {
+    code: "CH8",
+    name: "Church member — Bavaria / Baden-Württemberg (8%)",
+    churchTaxRate: 0.08,
+    note: churchTaxNote("8%", "Bavaria, Baden-Württemberg"),
+  },
+  {
+    code: "CH9",
+    name: "Church member — other states (9%)",
+    churchTaxRate: 0.09,
+    note: churchTaxNote("9%", "all states except Bavaria and Baden-Württemberg"),
+  },
+];
+
+export const esRegions = [
+  {
+    code: "AVG",
+    name: "National average (supplementary scale)",
+    default: true,
+    brackets: [
+      { upTo: 12450, rate: 0.095 },
+      { upTo: 20200, rate: 0.12 },
+      { upTo: 35200, rate: 0.15 },
+      { upTo: 60000, rate: 0.185 },
+      { upTo: null, rate: 0.225 },
+    ],
+  },
+  {
+    code: "MD",
+    name: "Madrid",
+    note: regionalScaleNote("Madrid"),
+    brackets: [
+      { upTo: 13362.22, rate: 0.085 },
+      { upTo: 19004.63, rate: 0.107 },
+      { upTo: 35425.68, rate: 0.128 },
+      { upTo: 57320.4, rate: 0.174 },
+      { upTo: null, rate: 0.205 },
+    ],
+  },
+  {
+    code: "CT",
+    name: "Catalonia",
+    note: regionalScaleNote("Catalonia"),
+    brackets: [
+      { upTo: 12450, rate: 0.105 },
+      { upTo: 17707.2, rate: 0.12 },
+      { upTo: 21000, rate: 0.14 },
+      { upTo: 33007.2, rate: 0.15 },
+      { upTo: 53407.2, rate: 0.188 },
+      { upTo: 90000, rate: 0.215 },
+      { upTo: 120000, rate: 0.235 },
+      { upTo: 175000, rate: 0.245 },
+      { upTo: null, rate: 0.255 },
+    ],
+  },
+  {
+    code: "AN",
+    name: "Andalusia",
+    note: regionalScaleNote("Andalusia"),
+    brackets: [
+      { upTo: 13000, rate: 0.095 },
+      { upTo: 21000, rate: 0.12 },
+      { upTo: 35200, rate: 0.15 },
+      { upTo: 50000, rate: 0.185 },
+      { upTo: null, rate: 0.225 },
+    ],
+  },
+];
+
 export const countries = [
   { code: "DE", name: "Germany", currency: "EUR", flag: "🇩🇪", active: true },
   { code: "FR", name: "France", currency: "EUR", flag: "🇫🇷", active: true },
@@ -29,6 +106,7 @@ export const deParams = {
   },
   employerSocialRate: 0.2095,
   selfEmployed: { healthCareRate: 0.207, healthCeiling: 66150 },
+  regions: deChurchRegions,
 };
 
 export const frBase = {
@@ -54,14 +132,15 @@ export const frBase = {
 };
 
 export const esParams = {
-  brackets: [
-    { upTo: 12450, rate: 0.19 },
-    { upTo: 20200, rate: 0.24 },
-    { upTo: 35200, rate: 0.3 },
-    { upTo: 60000, rate: 0.37 },
-    { upTo: 300000, rate: 0.45 },
-    { upTo: null, rate: 0.47 },
+  stateBrackets: [
+    { upTo: 12450, rate: 0.095 },
+    { upTo: 20200, rate: 0.12 },
+    { upTo: 35200, rate: 0.15 },
+    { upTo: 60000, rate: 0.185 },
+    { upTo: 300000, rate: 0.225 },
+    { upTo: null, rate: 0.245 },
   ],
+  regions: esRegions,
   personalMinimum: 5550,
   childMinimums: [2400, 2700, 4000, 4500],
   otherExpensesDeduction: 2000,
@@ -178,6 +257,7 @@ export const deParams2024 = {
   },
   employerSocialRate: 0.2065,
   selfEmployed: { healthCareRate: 0.204, healthCeiling: 62100 },
+  regions: deChurchRegions,
 };
 
 export const frBase2024 = {
@@ -313,7 +393,7 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://www.bmf-steuerrechner.de/",
     assumptions: [
       ...commonAssumptions,
-      "No church tax; solidarity surcharge not modeled (abolished for most incomes).",
+      "Church tax charged only when a church-tax option is selected; solidarity surcharge not modeled (abolished for most incomes).",
       "Social contributions treated as fully deductible (approximation of Vorsorgeaufwendungen).",
       "Child allowance applied instead of Kindergeld comparison (Günstigerprüfung not modeled).",
     ],
@@ -371,7 +451,8 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://sede.agenciatributaria.gob.es/",
     assumptions: [
       ...commonAssumptions,
-      "State scale doubled as proxy for state+regional; actual regional scales vary.",
+      "State scale plus the chosen community's autonomic scale; the default is the supplementary scale used where a community sets none.",
+      "Basque Country and Navarre run their own foral IRPF systems and are not modeled; regional personal minimums, deductions and credits are not modeled either.",
       "Reduction for low salaries (rendimientos del trabajo) not modeled.",
     ],
   },
@@ -386,6 +467,7 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...commonAssumptions,
       "Income-based quota table approximated; 7% generic expense deduction.",
+      "State scale plus the chosen community's autonomic scale; Basque Country and Navarre run their own foral systems and are not modeled.",
     ],
   },
   {

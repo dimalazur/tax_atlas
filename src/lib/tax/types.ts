@@ -9,6 +9,17 @@ export interface HouseholdInput {
   maritalStatus: MaritalStatus;
   children: number;
   employmentType: EmploymentType;
+  /** region code within the country; unknown or absent selects the country's default region */
+  region?: string;
+}
+
+export interface RegionOption {
+  code: string;
+  name: string;
+  /** the region applied when the visitor has not chosen one */
+  default?: boolean;
+  /** verification standing of this region's own parameters */
+  note?: string;
 }
 
 export interface ContributionLine {

@@ -3,6 +3,7 @@ import type {
   ContributionLine,
   CountryResult,
   HouseholdInput,
+  RegionOption,
   TaxRuleDoc,
 } from "./types";
 
@@ -17,6 +18,42 @@ export function progressiveTax(brackets: Bracket[], income: number): number {
     lower = upper;
   }
   return Math.max(0, tax);
+}
+
+function rateAt(brackets: Bracket[], income: number): number {
+  let lower = 0;
+  for (const b of brackets) {
+    const upper = b.upTo ?? Infinity;
+    if (income > lower && income <= upper) return b.rate;
+    lower = upper;
+  }
+  return 0;
+}
+
+/** one scale taxing the same base as two scales applied separately */
+export function combineBrackets(a: Bracket[], b: Bracket[]): Bracket[] {
+  const bounds = [...new Set([...a, ...b].map((br) => br.upTo))]
+    .filter((u): u is number => u !== null)
+    .sort((x, y) => x - y);
+
+  const combined: Bracket[] = [];
+  let lower = 0;
+  for (const upTo of bounds) {
+    const mid = (lower + upTo) / 2;
+    combined.push({ upTo, rate: rateAt(a, mid) + rateAt(b, mid) });
+    lower = upTo;
+  }
+  combined.push({ upTo: null, rate: rateAt(a, lower + 1) + rateAt(b, lower + 1) });
+  return combined;
+}
+
+/** region options a rule offers, empty when the country models no regional variation */
+export function availableRegions(rule: TaxRuleDoc): RegionOption[] {
+  return (rule.params.regions as RegionOption[] | undefined) ?? [];
+}
+
+export function selectRegion<T extends RegionOption>(regions: T[], code?: string): T | undefined {
+  return regions.find((r) => r.code === code) ?? regions.find((r) => r.default) ?? regions[0];
 }
 
 const sum = (lines: ContributionLine[]) => lines.reduce((a, l) => a + l.amount, 0);
@@ -59,6 +96,12 @@ export interface DEParams {
   };
   employerSocialRate: number;
   selfEmployed: { healthCareRate: number; healthCeiling: number };
+  regions?: DERegion[];
+}
+
+export interface DERegion extends RegionOption {
+  /** church tax as a share of assessed income tax; 0 for non-members */
+  churchTaxRate: number;
 }
 
 function deFormula(zones: DEZone[], x: number): number {
@@ -116,7 +159,7 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const taxableOf = (gross: number, social: ContributionLine[], extra: number) =>
     Math.max(0, gross - sum(social) - allowance - extra);
 
-  let incomeTax: number;
+  let baseIncomeTax: number;
   let taxableTotal: number;
   if (input.maritalStatus === "married") {
     const joint =
@@ -124,12 +167,17 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       taxableOf(input.spouseGrossAnnual, spouseSocial, 0) -
       childDeduction;
     taxableTotal = Math.max(0, joint);
-    incomeTax = 2 * deFormula(p.zones, taxableTotal / 2);
+    baseIncomeTax = 2 * deFormula(p.zones, taxableTotal / 2);
   } else {
     taxableTotal = taxableOf(input.grossAnnual, primarySocial, childDeduction);
-    incomeTax = deFormula(p.zones, taxableTotal);
+    baseIncomeTax = deFormula(p.zones, taxableTotal);
   }
-  incomeTax = Math.max(0, Math.floor(incomeTax));
+  baseIncomeTax = Math.max(0, Math.floor(baseIncomeTax));
+
+  const region = selectRegion(p.regions ?? [], input.region);
+  const churchTax = baseIncomeTax * (region?.churchTaxRate ?? 0);
+  if (churchTax > 0 && region?.note) notes.push(region.note);
+  const incomeTax = baseIncomeTax + churchTax;
 
   const contributions = [...primarySocial];
   if (spouseSocial.length) {
@@ -161,7 +209,16 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
           : "Taxable income",
       amount: taxableTotal,
     },
-    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+    { label: "Income tax", amount: baseIncomeTax, kind: "deduction" as const },
+    ...(churchTax > 0
+      ? [
+          {
+            label: `Church tax (${((region?.churchTaxRate ?? 0) * 100).toFixed(0)}% of income tax)`,
+            amount: churchTax,
+            kind: "deduction" as const,
+          },
+        ]
+      : []),
     { label: "Net income", amount: net },
   ];
 
@@ -261,8 +318,15 @@ function calcFR(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 // Spain — state+regional aggregate scale with mínimos personal y familiar
 // ---------------------------------------------------------------------------
 
-export interface ESParams {
+export interface ESRegion extends RegionOption {
+  /** the community's own (autonómica) half of the IRPF scale */
   brackets: Bracket[];
+}
+
+export interface ESParams {
+  /** the state (estatal) half of the IRPF scale */
+  stateBrackets: Bracket[];
+  regions: ESRegion[];
   personalMinimum: number;
   childMinimums: number[]; // 1st, 2nd, 3rd, 4th+
   otherExpensesDeduction: number;
@@ -284,9 +348,18 @@ function esChildMinimum(p: ESParams, children: number): number {
   return total;
 }
 
+/** state scale plus the selected community's scale, as one combined scale */
+export function esScale(p: ESParams, regionCode?: string): Bracket[] {
+  const region = selectRegion(p.regions ?? [], regionCode);
+  return region ? combineBrackets(p.stateBrackets, region.brackets) : p.stateBrackets;
+}
+
 function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as ESParams;
   const notes = [...rule.assumptions];
+  const region = selectRegion(p.regions ?? [], input.region);
+  if (region?.note) notes.push(region.note);
+  const scale = esScale(p, input.region);
   const married = input.maritalStatus === "married";
   const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
 
@@ -314,8 +387,8 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   if (married) taxBase = Math.max(0, taxBase - p.jointReduction);
 
   const minimum = p.personalMinimum * (married ? 2 : 1) + esChildMinimum(p, input.children);
-  const taxOnBase = progressiveTax(p.brackets, taxBase);
-  const minimumRelief = progressiveTax(p.brackets, Math.min(minimum, taxBase));
+  const taxOnBase = progressiveTax(scale, taxBase);
+  const minimumRelief = progressiveTax(scale, Math.min(minimum, taxBase));
   const incomeTax = Math.max(0, taxOnBase - minimumRelief);
 
   const net = grossTotal - incomeTax - sum(contributions);

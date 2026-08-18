@@ -1,3 +1,4 @@
+import { esScale, selectRegion } from "./engine";
 import type {
   DEParams,
   ESParams,
@@ -70,8 +71,16 @@ function deZoneRows(p: DEParams): BracketRow[] {
 export interface CountryContent {
   /** how this country's system works, in plain language */
   mechanism: Record<EmploymentType, string[]>;
-  bracketTable: (params: unknown, employmentType: EmploymentType) => BracketTable | null;
-  parameters: (params: unknown, employmentType: EmploymentType) => ParameterRow[];
+  bracketTable: (
+    params: unknown,
+    employmentType: EmploymentType,
+    regionCode?: string,
+  ) => BracketTable | null;
+  parameters: (
+    params: unknown,
+    employmentType: EmploymentType,
+    regionCode?: string,
+  ) => ParameterRow[];
 }
 
 export const countryContent: Record<string, CountryContent> = {
@@ -92,11 +101,18 @@ export const countryContent: Record<string, CountryContent> = {
       rows: deZoneRows(params as DEParams),
       note: "Marginal rates; the formula applies them smoothly, not in steps.",
     }),
-    parameters: (params, et) => {
+    parameters: (params, et, regionCode) => {
       const p = params as DEParams;
+      const church = selectRegion(p.regions ?? [], regionCode);
       const rows: ParameterRow[] = [
         { label: "Child allowance (per child)", value: eur(p.childAllowancePerChild) },
       ];
+      if (church && church.churchTaxRate > 0) {
+        rows.push({
+          label: "Church tax",
+          value: `${pc(church.churchTaxRate)} of assessed income tax`,
+        });
+      }
       if (et === "employee") {
         rows.unshift({ label: "Employee lump-sum allowance", value: eur(p.employeeAllowance) });
         rows.push(
@@ -160,11 +176,15 @@ export const countryContent: Record<string, CountryContent> = {
         "The personal and family minimums apply the same way as for employees.",
       ],
     },
-    bracketTable: (params) => ({
-      title: "IRPF scale (state + regional)",
-      rows: bracketRows((params as ESParams).brackets, eur),
-      note: "State scale doubled as a proxy for the regional half — regions vary.",
-    }),
+    bracketTable: (params, _et, regionCode) => {
+      const p = params as ESParams;
+      const region = selectRegion(p.regions ?? [], regionCode);
+      return {
+        title: "IRPF scale (state + regional)",
+        rows: bracketRows(esScale(p, regionCode), eur),
+        note: `State scale combined with the autonomic scale of ${region?.name ?? "the default region"}.`,
+      };
+    },
     parameters: (params, et) => {
       const p = params as ESParams;
       const rows: ParameterRow[] = [
