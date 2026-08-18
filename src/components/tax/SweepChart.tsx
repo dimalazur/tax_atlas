@@ -129,15 +129,22 @@ export function SweepChart({
 
   const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${Math.round(n)}`);
 
-  const hover =
-    hoverIdx !== null
+  const restIdx = Math.min(
+    grossValues.length - 1,
+    Math.max(0, Math.round((currentIncomeEUR - GROSS_MIN) / STEP)),
+  );
+  const readoutIdx = hoverIdx ?? restIdx;
+
+  const readout =
+    series.length > 0 && grossValues[readoutIdx] !== undefined
       ? {
-          gross: grossValues[hoverIdx],
+          gross: grossValues[readoutIdx],
           values: series
-            .map((s) => ({ s, net: s.points[hoverIdx].net }))
+            .map((s) => ({ s, net: s.points[readoutIdx].net }))
             .sort((a, b) => b.net - a.net),
         }
       : null;
+  const hover = hoverIdx !== null ? readout : null;
 
   return (
     <div className="viz-root">
@@ -240,10 +247,10 @@ export function SweepChart({
             strokeWidth={1}
           />
         )}
-        {hover?.values.map(({ s, net }) => (
+        {readout?.values.map(({ s, net }) => (
           <circle
             key={s.country.code}
-            cx={x(hover.gross)}
+            cx={x(readout.gross)}
             cy={y(net)}
             r={4}
             fill={`var(--series-${s.color})`}
@@ -253,11 +260,20 @@ export function SweepChart({
         ))}
       </svg>
 
-      {hover && (
+      {readout && (
         <div className="mt-2 rounded-md border bg-card px-3 py-2 text-xs">
-          <div className="mb-1 font-medium">Gross €{k(hover.gross)}</div>
+          <div className="mb-1 font-medium">
+            Gross €{k(readout.gross)}
+            {hoverIdx === null &&
+              currentIncomeEUR >= GROSS_MIN &&
+              currentIncomeEUR <= GROSS_MAX && (
+                <span className="ml-1.5 font-normal text-muted-foreground">
+                  — nearest your income
+                </span>
+              )}
+          </div>
           <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 sm:grid-cols-3">
-            {hover.values.map(({ s, net }) => (
+            {readout.values.map(({ s, net }) => (
               <div key={s.country.code} className="flex items-center gap-1.5">
                 <span
                   className="inline-block h-2 w-2 rounded-full"

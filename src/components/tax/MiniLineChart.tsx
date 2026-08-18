@@ -73,15 +73,27 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
     setHoverIdx(idx >= 0 && idx < xs.length ? idx : null);
   };
 
-  const hover =
-    hoverIdx !== null && xs.length > 0
+  const restIdx = (() => {
+    if (xs.length === 0) return 0;
+    if (currentX === undefined) return xs.length - 1;
+    let best = 0;
+    for (let i = 1; i < xs.length; i++) {
+      if (Math.abs(xs[i] - currentX) < Math.abs(xs[best] - currentX)) best = i;
+    }
+    return best;
+  })();
+  const readoutIdx = hoverIdx ?? restIdx;
+
+  const readout =
+    xs.length > 0 && series.length > 0
       ? {
-          x: xs[hoverIdx],
+          x: xs[readoutIdx],
           values: series
-            .map((s) => ({ s, y: s.points[hoverIdx]?.y ?? 0 }))
+            .map((s) => ({ s, y: s.points[readoutIdx]?.y ?? 0 }))
             .sort((a, b) => b.y - a.y),
         }
       : null;
+  const hover = hoverIdx !== null ? readout : null;
 
   return (
     <div className="viz-root">
@@ -185,10 +197,10 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
             strokeWidth={1}
           />
         )}
-        {hover?.values.map(({ s, y: vy }) => (
+        {readout?.values.map(({ s, y: vy }) => (
           <circle
             key={s.key}
-            cx={x(hover.x)}
+            cx={x(readout.x)}
             cy={y(vy)}
             r={4}
             fill={`var(--series-${s.colorSlot})`}
@@ -198,11 +210,18 @@ export function MiniLineChart({ series, formatX, formatY, yMax, currentX, ariaLa
         ))}
       </svg>
 
-      {hover && (
+      {readout && (
         <div className="mt-2 rounded-md border bg-card px-3 py-2 text-xs">
-          <div className="mb-1 font-medium">{formatX(hover.x)}</div>
+          <div className="mb-1 font-medium">
+            {formatX(readout.x)}
+            {hoverIdx === null && currentX !== undefined && (
+              <span className="ml-1.5 font-normal text-muted-foreground">
+                — nearest your income
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-x-6 gap-y-0.5">
-            {hover.values.map(({ s, y: vy }) => (
+            {readout.values.map(({ s, y: vy }) => (
               <div key={s.key} className="flex items-center gap-1.5">
                 <span
                   className="inline-block h-2 w-2 rounded-full"
