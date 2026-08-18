@@ -1,4 +1,4 @@
-import type { EligibilityCheck, ExchangeRateDoc } from "./types";
+import type { EligibilityCheck, ExchangeRateDoc, RuleSeed } from "./types";
 
 export const VERIFIED_AT = "2026-08-17";
 
@@ -987,21 +987,7 @@ const ryczaltEligibility = (revenueCapPln: number): EligibilityCheck[] => [
   },
 ];
 
-export type RuleSeed = {
-  countryCode: string;
-  taxYear: number;
-  employmentType: "employee" | "self_employed";
-  /** special-regime identifier; absent = the country's general regime */
-  regime?: string;
-  regimeName: string;
-  /** conditions the regime is granted under; absent for a general regime */
-  eligibility?: EligibilityCheck[];
-  params: unknown;
-  sourceName: string;
-  sourceUrl: string;
-  assumptions: string[];
-  status?: "draft" | "verified";
-};
+export type { RuleSeed } from "./types";
 
 export const commonAssumptions = [
   "Household resident for the full tax year; all income is employment/business income.",
@@ -1022,6 +1008,7 @@ const rules2025: RuleSeed[] = [
       "Social contributions treated as fully deductible (approximation of Vorsorgeaufwendungen).",
       "Child allowance applied instead of Kindergeld comparison (Günstigerprüfung not modeled).",
     ],
+    status: "verified",
   },
   {
     countryCode: "DE",
@@ -1036,6 +1023,7 @@ const rules2025: RuleSeed[] = [
       "No mandatory pension/unemployment insurance; voluntary statutory health + care at full self-paid rate (~20.7%) modeled.",
       "No trade tax (Gewerbesteuer) — assumes liberal profession, not trade business.",
     ],
+    status: "draft",
   },
   {
     countryCode: "FR",
@@ -1051,6 +1039,7 @@ const rules2025: RuleSeed[] = [
       "Quotient familial cap (plafonnement) not modeled.",
       "Employer cost approximated at flat 42% (varies with salary level and reductions).",
     ],
+    status: "verified",
   },
   {
     countryCode: "FR",
@@ -1065,6 +1054,7 @@ const rules2025: RuleSeed[] = [
       "Micro-BNC regime: 34% flat expense abatement, turnover cap not enforced in calculator.",
       "Versement libératoire not modeled.",
     ],
+    status: "draft",
   },
   {
     countryCode: "ES",
@@ -1080,6 +1070,7 @@ const rules2025: RuleSeed[] = [
       "Basque Country and Navarre run their own foral IRPF systems and are not modeled; regional personal minimums, deductions and credits are not modeled either.",
       "Reduction for low salaries (rendimientos del trabajo) not modeled.",
     ],
+    status: "verified",
   },
   {
     countryCode: "ES",
@@ -1094,6 +1085,7 @@ const rules2025: RuleSeed[] = [
       "Income-based quota table approximated; 7% generic expense deduction.",
       "State scale plus the chosen community's autonomic scale; Basque Country and Navarre run their own foral systems and are not modeled.",
     ],
+    status: "draft",
   },
   {
     countryCode: "PT",
@@ -1109,6 +1101,7 @@ const rules2025: RuleSeed[] = [
       "Dedução específica replaced by employee SS contributions when higher (art. 25.º/2 CIRS).",
       "General family expense deductions beyond child credit not modeled.",
     ],
+    status: "verified",
   },
   {
     countryCode: "PT",
@@ -1123,6 +1116,7 @@ const rules2025: RuleSeed[] = [
       "75% coefficient (services); social security at 21.4% on 70% of income.",
       "First-year social security exemption not modeled.",
     ],
+    status: "draft",
   },
   {
     countryCode: "NL",
@@ -1138,6 +1132,7 @@ const rules2025: RuleSeed[] = [
       "Child benefits (kinderbijslag/kindgebonden budget) are allowances, not tax — not modeled.",
       "Employer cost approximated at 18% up to premium ceiling.",
     ],
+    status: "verified",
   },
   {
     countryCode: "NL",
@@ -1151,6 +1146,7 @@ const rules2025: RuleSeed[] = [
       ...commonAssumptions,
       "Entrepreneur deduction €2,470 + 12.7% profit exemption; hours criterion assumed met.",
     ],
+    status: "draft",
   },
   {
     countryCode: "PL",
@@ -1165,6 +1161,7 @@ const rules2025: RuleSeed[] = [
       "Standard work costs (250 PLN/month); PIT-0 reliefs (young, large family) not modeled.",
       "Child credit income cap for one child not enforced.",
     ],
+    status: "verified",
   },
   {
     countryCode: "PL",
@@ -1179,6 +1176,7 @@ const rules2025: RuleSeed[] = [
       "Full ZUS (duży ZUS) with sickness contribution; start-up reliefs not modeled.",
       "Health contribution deductible up to annual limit.",
     ],
+    status: "draft",
   },
   {
     countryCode: "IT",
@@ -1623,7 +1621,7 @@ const regimeRules2025: RuleSeed[] = [
   },
 ];
 
-const params2024: Record<string, unknown> = {
+const params2024: Record<string, Record<string, unknown>> = {
   DE: deParams2024,
   FR: frBase2024,
   ES: esParams2024,

@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import {
+  STALE_AFTER_DAYS,
+  ageInDays,
+  buildSeedDocuments,
+  isStale,
+  toRuleDoc,
+  toRuleDocs,
+} from "./provenance";
+import { VERIFIED_AT, costOfLiving, countries, exchangeRates, rules } from "./data";
+import type { RuleSeed, TaxRuleDoc } from "./types";
+
+// Provenance is the product's differentiator, so the defaults have to run the
+// safe way: a seed that says nothing about its standing is a draft, and
+// `verified` is a claim that has to be made out loud.
+
+const seed = (over: Partial<RuleSeed> = {}): RuleSeed => ({
+  countryCode: "XX",
+  taxYear: 2025,
+  employmentType: "employee",
+  regimeName: "General",
+  params: { rate: 0.2 },
+  sourceName: "Ministry of Examples",
+  sourceUrl: "https://example.gov/tax",
+  assumptions: [],
+  ...over,
+});
+
+const build = (over: Partial<RuleSeed> = {}) =>
+  buildSeedDocuments({
+    countries: [],
+    rules: [seed(over)],
+    costOfLiving: [],
+    exchangeRates: [],
+    verifiedAt: "2026-08-17",
+  }).rules[0];
+
+describe("seed status defaulting", () => {
+  it("treats an unstated status as a draft", () => {
+    expect(build().status).toBe("draft");
+  });
+
+  it("keeps a status the seed states", () => {
+    expect(build({ status: "verified" }).status).toBe("verified");
+    expect(build({ status: "draft" }).status).toBe("draft");
+  });
+
+  it("stamps the verification date the seed run was checked on", () => {
+    expect(build().verifiedAt).toBe("2026-08-17");
+  });
+
+  it("carries the seed's own fields through untouched", () => {
+    const doc = build({ regime: "beckham", assumptions: ["one"] });
+    expect(doc.regime).toBe("beckham");
+    expect(doc.assumptions).toEqual(["one"]);
+    expect(doc.sourceUrl).toBe("https://example.gov/tax");
+  });
+});
+
+describe("buildSeedDocuments over the real seed data", () => {
+  const docs = buildSeedDocuments({
+    countries,
+    rules,
+    costOfLiving,
+    exchangeRates,
+    verifiedAt: VERIFIED_AT,
+  });
+
+  it("produces one complete rule document per seeded rule", () => {
+    expect(docs.rules).toHaveLength(rules.length);
+    for (const r of docs.rules) {
+      expect(r.verifiedAt, `${r.countryCode} ${r.employmentType}`).toBe(VERIFIED_AT);
+      expect(["draft", "verified", "stale", "unreviewed"]).toContain(r.status);
+      expect(r.sourceUrl.length).toBeGreaterThan(0);
+    }
+  });
+
+  // Every green badge in the product traces back to this list. A rule earns
+  // `verified` only where a person ran the country's official calculator and
+  // left the result behind as a fixture — see fixtures.test.ts.
+  it("marks a rule verified only where an official-calculator fixture backs it", () => {
+    const verified = docs.rules
+      .filter((r) => r.status === "verified")
+      .map((r) => `${r.countryCode} ${r.taxYear} ${r.employmentType}`)
+      .sort();
+    expect(verified).toEqual([
+      "DE 2025 employee",
+      "ES 2025 employee",
+      "FR 2025 employee",
+      "NL 2025 employee",
+      "PL 2025 employee",
+      "PT 2025 employee",
+    ]);
+  });
+
+  it("seeds cost-of-living rows as drafts — they are estimates, not verified law", () => {
+    expect(docs.costOfLiving).toHaveLength(costOfLiving.length);
+    for (const c of docs.costOfLiving) expect(c.status).toBe("draft");
+  });
+
+  it("passes countries and exchange rates through as they are written", () => {
+    expect(docs.countries).toEqual(countries);
+    expect(docs.exchangeRates).toEqual(exchangeRates);
+  });
+});
+
+describe("staleness policy", () => {
+  const now = Date.parse("2026-08-18");
+  const daysAgo = (n: number) => new Date(now - n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  it("is the six-month window the product documents", () => {
+    expect(STALE_AFTER_DAYS).toBe(180);
+  });
+
+  it("counts a rule's age from the day a person last checked it", () => {
+    expect(ageInDays(daysAgo(30), now)).toBe(30);
+    expect(ageInDays(daysAgo(0), now)).toBe(0);
+  });
+
+  it("never reports a negative age for a date in the future", () => {
+    expect(ageInDays(daysAgo(-5), now)).toBe(0);
+  });
+
+  it("flags a verified rule checked longer ago than the window", () => {
+    expect(isStale({ status: "verified", verifiedAt: daysAgo(200) }, now)).toBe(true);
+  });
+
+  it("leaves a verified rule inside the window alone", () => {
+    expect(isStale({ status: "verified", verifiedAt: daysAgo(179) }, now)).toBe(false);
+  });
+
+  it("only verification goes stale — a draft was never a claim to begin with", () => {
+    for (const status of ["draft", "stale", "unreviewed"] as const) {
+      expect(isStale({ status, verifiedAt: daysAgo(400) }, now)).toBe(false);
+    }
+  });
+
+  it("ignores a verification date it cannot read", () => {
+    expect(isStale({ status: "verified", verifiedAt: "not a date" }, now)).toBe(false);
+  });
+});
+
+describe("stored rules crossing back out of the database", () => {
+  const stored = {
+    _id: "abc123",
+    _creationTime: 1_700_000_000_000,
+    countryCode: "DE",
+    taxYear: 2025,
+    employmentType: "employee" as const,
+    regimeName: "Angestellt",
+    params: { zones: [] },
+    sourceName: "BMF",
+    sourceUrl: "https://bmf.de",
+    verifiedAt: "2026-08-17",
+    status: "verified" as const,
+    assumptions: [],
+  };
+
+  it("becomes a rule document the engine accepts", () => {
+    const doc: TaxRuleDoc = toRuleDoc(stored);
+    expect(doc.countryCode).toBe("DE");
+    expect(doc.status).toBe("verified");
+  });
+
+  it("leaves the database's own bookkeeping fields behind", () => {
+    expect(toRuleDoc(stored)).not.toHaveProperty("_id");
+    expect(toRuleDoc(stored)).not.toHaveProperty("_creationTime");
+  });
+
+  it("converts a whole collection", () => {
+    expect(toRuleDocs([stored, { ...stored, countryCode: "FR" }]).map((r) => r.countryCode)).toEqual(
+      ["DE", "FR"],
+    );
+  });
+});

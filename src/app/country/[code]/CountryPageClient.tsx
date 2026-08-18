@@ -14,13 +14,14 @@ import {
 } from "@/lib/tax/engine";
 import { countryContent, regimeContent } from "@/lib/tax/countryContent";
 import { rateFor } from "@/lib/tax/currency";
-import type { ExchangeRateDoc, HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
+import type { HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { HouseholdForm, useHouseholdState } from "@/components/tax/household";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { MiniLineChart, type MiniSeries } from "@/components/tax/MiniLineChart";
+import { toRuleDocs } from "@/lib/tax/provenance";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
 
 const GROSS_MIN_EUR = 10000;
@@ -46,10 +47,7 @@ export function CountryPageClient({ code }: { code: string }) {
   } = household;
 
   const country = ruleset?.countries.find((c) => c.code === code);
-  const allRules = useMemo(
-    () => (ruleset?.rules ?? []) as unknown as TaxRuleDoc[],
-    [ruleset],
-  );
+  const allRules = useMemo(() => toRuleDocs(ruleset?.rules ?? []), [ruleset]);
   const years = ruleset ? availableTaxYears(allRules) : [];
   const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
   const otherType = employmentType === "employee" ? "self_employed" : "employee";
@@ -62,7 +60,7 @@ export function CountryPageClient({ code }: { code: string }) {
   const regionOptions = rule ? availableRegions(rule) : [];
   const regionCode = regions[code];
 
-  const rates = (ruleset?.exchangeRates ?? []) as unknown as ExchangeRateDoc[];
+  const rates = useMemo(() => ruleset?.exchangeRates ?? [], [ruleset]);
 
   const model = useMemo(() => {
     if (!country || !rule) return null;

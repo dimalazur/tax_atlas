@@ -115,6 +115,18 @@ export interface TaxRuleDoc {
 /** `unreviewed` is written only by automation, `verified` only by a person */
 export type RuleStatus = "draft" | "verified" | "stale" | "unreviewed";
 
+/**
+ * A rule as written in the seed data. The seed run stamps `verifiedAt`, and
+ * automation owns `autoUpdatedAt`, so neither is written by hand. An unstated
+ * status is a draft: `verified` is a claim, and claims are made explicitly.
+ */
+export type RuleSeed = Omit<TaxRuleDoc, "verifiedAt" | "autoUpdatedAt" | "status"> & {
+  status?: RuleStatus;
+};
+
+/** cost-of-living rows carry their own source, but standing is set at seed time */
+export type CostOfLivingSeed = Omit<CostOfLivingDoc, "verifiedAt" | "status">;
+
 export interface CountryDoc {
   code: string;
   name: string;

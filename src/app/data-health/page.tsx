@@ -7,14 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RuleStatusBadge, rateStanding } from "@/components/tax/RuleProvenance";
 import { describeChange } from "@/lib/tax/updates";
-
-const STALE_AFTER_DAYS = 180;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function ageInDays(verifiedAt: string): number {
-  return Math.max(0, Math.floor((Date.now() - new Date(verifiedAt).getTime()) / DAY_MS));
-}
+import { STALE_AFTER_DAYS, ageInDays } from "@/lib/tax/provenance";
 
 export default function DataHealthPage() {
   const ruleset = useQuery(api.calculator.getRuleset);

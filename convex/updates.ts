@@ -2,8 +2,8 @@ import { v } from "convex/values";
 import { internalMutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { reviewUpdate, type RuleProposal } from "../src/lib/tax/updates";
+import { toRuleDoc } from "../src/lib/tax/provenance";
 import { fromEUR } from "../src/lib/tax/currency";
-import type { ExchangeRateDoc, TaxRuleDoc } from "../src/lib/tax/types";
 
 /**
  * The automated write path. Everything here goes through the gate in the pure
@@ -43,7 +43,7 @@ async function referenceGross(ctx: MutationCtx, countryCode: string) {
     .query("countries")
     .withIndex("by_code", (q) => q.eq("code", countryCode))
     .first();
-  const rates = (await ctx.db.query("exchangeRates").collect()) as unknown as ExchangeRateDoc[];
+  const rates = await ctx.db.query("exchangeRates").collect();
   return fromEUR(REFERENCE_GROSS_EUR, country?.currency ?? "EUR", rates);
 }
 
@@ -69,7 +69,7 @@ export const propose = internalMutation({
       };
 
     const proposal: RuleProposal = { ...args, params: args.params as Record<string, unknown> };
-    const verdict = reviewUpdate(rule as unknown as TaxRuleDoc, proposal, {
+    const verdict = reviewUpdate(toRuleDoc(rule), proposal, {
       referenceGross: await referenceGross(ctx, args.countryCode),
     });
 

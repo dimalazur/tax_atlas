@@ -21,9 +21,9 @@ import {
 } from "@/lib/tax/cost";
 import { countryContent } from "@/lib/tax/countryContent";
 import { fromEUR, rateFor, toEUR } from "@/lib/tax/currency";
+import { toRuleDocs } from "@/lib/tax/provenance";
 import type {
   CountryResult,
-  ExchangeRateDoc,
   HouseholdInput,
   RegionOption,
   TaxRuleDoc,
@@ -104,7 +104,8 @@ export default function Home() {
     search,
   } = household;
 
-  const years = ruleset ? availableTaxYears(ruleset.rules as unknown as TaxRuleDoc[]) : [];
+  const allRules = useMemo(() => toRuleDocs(ruleset?.rules ?? []), [ruleset]);
+  const years = availableTaxYears(allRules);
   const currencies = ruleset ? [...new Set(ruleset.countries.map((c) => c.currency))] : ["EUR"];
   const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
   const housing = parseHousing(housingStr);
@@ -115,11 +116,10 @@ export default function Home() {
     const spouseIncome = maritalStatus === "married" ? Number(spouseIncomeStr) || 0 : 0;
     if (income <= 0) return [];
 
-    const rates = ruleset.exchangeRates as unknown as ExchangeRateDoc[];
+    const rates = ruleset.exchangeRates;
     const incomeEUR = toEUR(income, inputCurrency, rates);
     const spouseEUR = toEUR(spouseIncome, inputCurrency, rates);
 
-    const allRules = ruleset.rules as unknown as TaxRuleDoc[];
     const out: RankedResult[] = [];
     for (const country of ruleset.countries) {
       const regimeOptions = availableRegimes(allRules, country.code, employmentType, taxYear);
@@ -190,7 +190,7 @@ export default function Home() {
       }
     }
     return out.sort((a, b) => b.comparedEUR - a.comparedEUR);
-  }, [ruleset, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes, adjustPrices, housing]);
+  }, [ruleset, allRules, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes, adjustPrices, housing]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -299,7 +299,7 @@ export default function Home() {
             </p>
             <SweepChart
               countries={results.slice(0, SWEEP_COUNTRIES).map((r) => r.country)}
-              rules={ruleset.rules as unknown as TaxRuleDoc[]}
+              rules={allRules}
               employmentType={employmentType}
               maritalStatus={maritalStatus}
               spouseGrossEUR={
@@ -307,16 +307,16 @@ export default function Home() {
                   ? toEUR(
                       Number(spouseIncomeStr) || 0,
                       inputCurrency,
-                      ruleset.exchangeRates as unknown as ExchangeRateDoc[],
+                      ruleset.exchangeRates,
                     )
                   : 0
               }
               children={Number(children)}
-              rates={ruleset.exchangeRates as unknown as ExchangeRateDoc[]}
+              rates={ruleset.exchangeRates}
               currentIncomeEUR={toEUR(
                 Number(incomeStr) || 0,
                 inputCurrency,
-                ruleset.exchangeRates as unknown as ExchangeRateDoc[],
+                ruleset.exchangeRates,
               )}
               taxYear={taxYear}
               regions={regions}

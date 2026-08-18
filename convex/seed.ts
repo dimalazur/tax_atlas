@@ -1,5 +1,6 @@
 import { internalMutation } from "./_generated/server";
 import { VERIFIED_AT, costOfLiving, countries, exchangeRates, rules } from "../src/lib/tax/data";
+import { buildSeedDocuments } from "../src/lib/tax/provenance";
 
 export const run = internalMutation({
   args: {},
@@ -9,26 +10,19 @@ export const run = internalMutation({
       for (const doc of existing) await ctx.db.delete(doc._id);
     }
 
-    for (const c of countries) await ctx.db.insert("countries", c);
+    const docs = buildSeedDocuments({
+      countries,
+      rules,
+      costOfLiving,
+      exchangeRates,
+      verifiedAt: VERIFIED_AT,
+    });
 
-    for (const r of rules) {
-      await ctx.db.insert("taxRules", {
-        ...r,
-        verifiedAt: VERIFIED_AT,
-        status: r.status ?? "verified",
-      });
-    }
+    for (const c of docs.countries) await ctx.db.insert("countries", c);
+    for (const r of docs.rules) await ctx.db.insert("taxRules", r);
+    for (const c of docs.costOfLiving) await ctx.db.insert("costOfLiving", c);
+    for (const fx of docs.exchangeRates) await ctx.db.insert("exchangeRates", fx);
 
-    for (const c of costOfLiving) {
-      await ctx.db.insert("costOfLiving", {
-        ...c,
-        verifiedAt: VERIFIED_AT,
-        status: "draft",
-      });
-    }
-
-    for (const fx of exchangeRates) await ctx.db.insert("exchangeRates", fx);
-
-    return { countries: countries.length, rules: rules.length };
+    return { countries: docs.countries.length, rules: docs.rules.length };
   },
 });
