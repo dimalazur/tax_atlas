@@ -203,9 +203,9 @@ describe("the figures a card shows", () => {
   it("states last year's net as a signed difference, with no share to divide by zero", () => {
     for (const r of ask().ranked) {
       if (!r.priorYear) continue;
-      expect(r.priorYear.deltaEUR).toBeCloseTo(r.netEUR - r.priorYear.netEUR, 6);
-      if (r.priorYear.netEUR === 0) expect(r.priorYear.share).toBeNull();
-      else expect(r.priorYear.share).toBeCloseTo(r.priorYear.deltaEUR / r.priorYear.netEUR, 6);
+      expect(r.priorYear.delta).toBeCloseTo(r.netEUR - r.priorYear.net, 6);
+      if (r.priorYear.net === 0) expect(r.priorYear.share).toBeNull();
+      else expect(r.priorYear.share).toBeCloseTo(r.priorYear.delta / r.priorYear.net, 6);
     }
   });
 

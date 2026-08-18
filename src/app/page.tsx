@@ -388,8 +388,8 @@ function CountryCard({
                 )}
                 {r.priorYear && (
                   <span>
-                    vs {r.priorYear.year}: {r.priorYear.deltaEUR >= 0 ? "+" : "−"}
-                    {fmt(Math.abs(r.priorYear.deltaEUR), "EUR")} net
+                    vs {r.priorYear.year}: {r.priorYear.delta >= 0 ? "+" : "−"}
+                    {fmt(Math.abs(r.priorYear.delta), "EUR")} net
                     {r.priorYear.share !== null && (
                       <>
                         {" ("}

@@ -16,7 +16,7 @@ export default function DataHealthPage() {
   const revisions = useQuery(api.updates.reviewQueue, {});
 
   const rules = ruleset?.rules ?? [];
-  /** whether every seeded rule actually computes, asked of a typical household */
+  // whether every seeded rule actually computes, asked of a typical household
   const broken = ruleset
     ? rankCountries(
         {

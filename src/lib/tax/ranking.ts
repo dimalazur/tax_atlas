@@ -1,6 +1,8 @@
 import { adjustForPrices, annualRent, parseHousing, priceLevelOf } from "./cost";
-import { rateFor, toEUR } from "./currency";
+import { rateFor } from "./currency";
 import { availableRegimes, availableRegions, calculate, marginalRate, selectRule } from "./engine";
+import { effectiveRate, householdInputFor, MARGINAL_STEP_EUR } from "./householdInput";
+import { priorYearOf, type PriorYear } from "./priorYear";
 import type { HouseholdSnapshot } from "./snapshot";
 import type {
   ContributionLine,
@@ -21,15 +23,6 @@ export interface Ruleset {
   costOfLiving?: CostOfLivingDoc[];
 }
 
-/** last year's outcome beside this one's; `share` is absent when there is nothing to divide by */
-export interface PriorYear {
-  year: number;
-  netEUR: number;
-  /** this year's net less last year's, so a negative number is a real fall */
-  deltaEUR: number;
-  share: number | null;
-}
-
 /** one country's place in the ranking, with every figure the card shows already in euro */
 export interface RankedCountry {
   country: CountryDoc;
@@ -44,6 +37,7 @@ export interface RankedCountry {
   employerCostEUR: number | null;
   effectiveRate: number;
   marginal: number;
+  /** last year's net beside this year's, in euro like the rest of the card */
   priorYear: PriorYear | null;
   regionOptions: RegionOption[];
   regimeOptions: TaxRuleDoc[];
@@ -75,12 +69,6 @@ export interface Ranking {
   failed: RankingFailure[];
 }
 
-const priorYearOf = (netEUR: number, prior: { year: number; netEUR: number }): PriorYear => ({
-  ...prior,
-  deltaEUR: netEUR - prior.netEUR,
-  share: prior.netEUR === 0 ? null : (netEUR - prior.netEUR) / prior.netEUR,
-});
-
 /**
  * Ranks every country in the ruleset for one household, best first. Pure in its
  * inputs, so a ranking bug is reproducible in a test: the page contributes only
@@ -95,13 +83,8 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
   if (income <= 0) return { ranked: [], failed: [] };
 
   const employmentType = snapshot.employmentType;
-  const maritalStatus = snapshot.maritalStatus;
-  const spouseIncome = maritalStatus === "married" ? Number(snapshot.spouseIncome) || 0 : 0;
   const taxYear = snapshot.taxYear ? Number(snapshot.taxYear) : undefined;
   const housing = parseHousing(snapshot.housing);
-
-  const incomeEUR = toEUR(income, snapshot.currency, rates);
-  const spouseEUR = toEUR(spouseIncome, snapshot.currency, rates);
 
   const ranked: RankedCountry[] = [];
   const failed: RankingFailure[] = [];
@@ -121,14 +104,7 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
 
     const localFactor = rateFor(rates, country.currency);
     const localToEUR = (n: number) => n / localFactor;
-    const input: HouseholdInput = {
-      grossAnnual: incomeEUR * localFactor,
-      spouseGrossAnnual: spouseEUR * localFactor,
-      maritalStatus,
-      children: Number(snapshot.children),
-      employmentType,
-      region: snapshot.regions[country.code],
-    };
+    const input = householdInputFor(snapshot, rates, country);
 
     try {
       const result = calculate(rule, input);
@@ -138,13 +114,6 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
       const rentEUR = annualRent(costOfLiving, country.code, housing);
       const capitalName = costOfLiving.find((c) => c.countryCode === country.code)?.rents
         ?.capitalName;
-      const prevRule = selectRule(
-        rules,
-        country.code,
-        employmentType,
-        rule.taxYear - 1,
-        rule.regime,
-      );
 
       ranked.push({
         country,
@@ -160,15 +129,9 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
         })),
         employerCostEUR:
           result.employerCostAnnual === null ? null : localToEUR(result.employerCostAnnual),
-        effectiveRate: grossLocal > 0 ? 1 - result.netAnnual / grossLocal : 0,
-        marginal: marginalRate(rule, input, 1000 * localFactor),
-        priorYear:
-          prevRule && prevRule.taxYear === rule.taxYear - 1
-            ? priorYearOf(netEUR, {
-                year: prevRule.taxYear,
-                netEUR: localToEUR(calculate(prevRule, input).netAnnual),
-              })
-            : null,
+        effectiveRate: effectiveRate(grossLocal, result.netAnnual),
+        marginal: marginalRate(rule, input, MARGINAL_STEP_EUR * localFactor),
+        priorYear: priorYearOf(rules, employmentType, rule, input, netEUR, localToEUR),
         regionOptions: availableRegions(rule),
         regimeOptions,
         input,

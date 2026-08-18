@@ -315,7 +315,7 @@ export function CountryPageClient({ code }: { code: string }) {
                 <h3 className="mb-2 text-sm font-semibold">Key parameters</h3>
                 <table className="w-full text-sm">
                   <tbody>
-                    {(explanation?.parameters ?? []).map((row) => (
+                    {explanation.parameters.map((row) => (
                       <tr key={row.label} className="border-b last:border-b-0">
                         <td className="py-1.5 pr-2 text-muted-foreground">{row.label}</td>
                         <td className="py-1.5 text-right tabular-nums">{row.value}</td>
