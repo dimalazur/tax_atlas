@@ -4,30 +4,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import {
-  availableRegimes,
-  availableRegions,
-  availableTaxYears,
-  calculate,
-  marginalRate,
-  selectRule,
-} from "@/lib/tax/engine";
-import {
-  HOUSING_CHOICES,
-  adjustForPrices,
-  annualRent,
-  parseHousing,
-  priceLevelOf,
-} from "@/lib/tax/cost";
+import { availableTaxYears } from "@/lib/tax/engine";
+import { HOUSING_CHOICES, parseHousing } from "@/lib/tax/cost";
 import { countryContent } from "@/lib/tax/countries";
-import { fromEUR, rateFor, toEUR } from "@/lib/tax/currency";
+import { rankCountries, type RankedCountry } from "@/lib/tax/ranking";
+import { toEUR } from "@/lib/tax/currency";
 import { toRuleDocs } from "@/lib/tax/provenance";
-import type {
-  CountryResult,
-  HouseholdInput,
-  RegionOption,
-  TaxRuleDoc,
-} from "@/lib/tax/types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -61,30 +43,6 @@ const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 /** the sweep chart has one distinct colour per series and never cycles them */
 const SWEEP_COUNTRIES = SERIES_SLOTS;
 
-interface RankedResult {
-  country: { code: string; name: string; currency: string; flag: string };
-  rule: TaxRuleDoc;
-  result: CountryResult;
-  grossEUR: number;
-  netEUR: number;
-  netLocal: number;
-  effectiveRate: number;
-  marginal: number;
-  toEUR: (n: number) => number;
-  priorYear: { year: number; netEUR: number } | null;
-  regionOptions: RegionOption[];
-  regimeOptions: TaxRuleDoc[];
-  input: HouseholdInput;
-  /** EU27 = 100; undefined when the country has no published level */
-  priceLevel?: number;
-  /** a year of rent for the chosen dwelling; undefined when housing is not counted */
-  rentEUR?: number;
-  /** which dwelling that rent is for, e.g. "Berlin, 2-bedroom" */
-  rentLabel?: string;
-  /** the figure the ranking uses, after whichever adjustments are switched on */
-  comparedEUR: number;
-}
-
 export default function Home() {
   const ruleset = useQuery(api.calculator.getRuleset);
 
@@ -112,87 +70,22 @@ export default function Home() {
   const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
   const housing = parseHousing(housingStr);
 
-  const results: RankedResult[] | null = useMemo(() => {
-    if (!ruleset) return null;
-    const income = Number(incomeStr) || 0;
-    const spouseIncome = maritalStatus === "married" ? Number(spouseIncomeStr) || 0 : 0;
-    if (income <= 0) return [];
-
-    const rates = ruleset.exchangeRates;
-    const incomeEUR = toEUR(income, inputCurrency, rates);
-    const spouseEUR = toEUR(spouseIncome, inputCurrency, rates);
-
-    const out: RankedResult[] = [];
-    for (const country of ruleset.countries) {
-      const regimeOptions = availableRegimes(allRules, country.code, employmentType, taxYear);
-      const chosenRegime = regimes[country.code];
-      const rule =
-        selectRule(allRules, country.code, employmentType, taxYear, chosenRegime) ??
-        selectRule(allRules, country.code, employmentType, taxYear);
-      if (!rule) continue;
-
-      const localFactor = rateFor(rates, country.currency);
-      const input: HouseholdInput = {
-        grossAnnual: incomeEUR * localFactor,
-        spouseGrossAnnual: spouseEUR * localFactor,
-        maritalStatus,
-        children: Number(children),
-        employmentType,
-        region: regions[country.code],
-      };
-
-      try {
-        const result = calculate(rule, input);
-        const grossLocal = input.grossAnnual + input.spouseGrossAnnual;
-        const localToEUR = (n: number) => n / localFactor;
-        const priceLevel = priceLevelOf(ruleset.costOfLiving ?? [], country.code);
-        const rentEUR = annualRent(ruleset.costOfLiving ?? [], country.code, housing);
-        const capitalName = (ruleset.costOfLiving ?? []).find(
-          (c) => c.countryCode === country.code,
-        )?.rents?.capitalName;
-        const rentLabel =
-          housing && rentEUR !== undefined
-            ? `${housing.location === "capital" ? (capitalName ?? "capital") : "national average"}, ${housing.bedrooms}-bedroom`
-            : undefined;
-        const prevRule = selectRule(
-          allRules,
-          country.code,
-          employmentType,
-          rule.taxYear - 1,
-          rule.regime,
-        );
-        const priorYear =
-          prevRule && prevRule.taxYear === rule.taxYear - 1
-            ? { year: prevRule.taxYear, netEUR: localToEUR(calculate(prevRule, input).netAnnual) }
-            : null;
-        out.push({
-          country,
-          rule,
-          result,
-          grossEUR: localToEUR(grossLocal),
-          netEUR: localToEUR(result.netAnnual),
-          netLocal: result.netAnnual,
-          effectiveRate: grossLocal > 0 ? 1 - result.netAnnual / grossLocal : 0,
-          marginal: marginalRate(rule, input, 1000 * localFactor),
-          toEUR: localToEUR,
-          priorYear,
-          regionOptions: availableRegions(rule),
-          regimeOptions,
-          input,
-          priceLevel,
-          rentEUR,
-          rentLabel,
-          comparedEUR: adjustForPrices(
-            localToEUR(result.netAnnual) - (rentEUR ?? 0),
-            adjustPrices ? priceLevel : undefined,
-          ),
-        });
-      } catch {
-        // country without a working calculator is skipped
-      }
-    }
-    return out.sort((a, b) => b.comparedEUR - a.comparedEUR);
-  }, [ruleset, allRules, incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYear, regions, regimes, adjustPrices, housing]);
+  const ranking = useMemo(
+    () =>
+      ruleset
+        ? rankCountries(
+            {
+              countries: ruleset.countries,
+              rules: allRules,
+              exchangeRates: ruleset.exchangeRates,
+              costOfLiving: ruleset.costOfLiving,
+            },
+            household.snapshot,
+          )
+        : null,
+    [ruleset, allRules, household.snapshot],
+  );
+  const results = ranking?.ranked ?? null;
 
   const sweepCountries = useMemo(
     () => (results ?? []).slice(0, SWEEP_COUNTRIES).map((r) => r.country),
@@ -310,6 +203,29 @@ export default function Home() {
         ))}
       </div>
 
+      {ranking && ranking.failed.length > 0 && (
+        <Card className="mt-4 border-red-300 py-4 dark:border-red-900">
+          <CardContent className="px-4 sm:px-6">
+            <h2 className="text-sm font-semibold text-red-600 dark:text-red-400">
+              {ranking.failed.length}{" "}
+              {ranking.failed.length === 1 ? "country is" : "countries are"} missing from
+              this ranking
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Their rules could not be computed, so they are reported rather than
+              dropped. The ranking above is otherwise complete.
+            </p>
+            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+              {ranking.failed.map((f) => (
+                <li key={f.country.code}>
+                  <span aria-hidden>{f.country.flag}</span> {f.country.name} — {f.reason}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       {ruleset && results && results.length > 0 && (
         <Card className="mt-8 py-4">
           <CardContent className="px-4 sm:px-6">
@@ -354,7 +270,7 @@ function CountryCard({
   adjustPrices,
 }: {
   rank: number;
-  r: RankedResult;
+  r: RankedCountry;
   search: string;
   household: ReturnType<typeof useHouseholdState>;
   adjustPrices: boolean;
@@ -446,16 +362,9 @@ function CountryCard({
                 label="Gross household income"
                 value={fmt(r.grossEUR, "EUR")}
               />
-              <BreakdownRow
-                label="Income tax"
-                value={`− ${fmt(r.toEUR(r.result.incomeTax), "EUR")}`}
-              />
-              {r.result.contributions.map((c) => (
-                <BreakdownRow
-                  key={c.name}
-                  label={c.name}
-                  value={`− ${fmt(r.toEUR(c.amount), "EUR")}`}
-                />
+              <BreakdownRow label="Income tax" value={`− ${fmt(r.incomeTaxEUR, "EUR")}`} />
+              {r.contributionsEUR.map((c) => (
+                <BreakdownRow key={c.name} label={c.name} value={`− ${fmt(c.amount, "EUR")}`} />
               ))}
               <Separator className="my-1" />
               <BreakdownRow label="Net take-home" value={fmt(r.netEUR, "EUR")} strong />
@@ -474,18 +383,20 @@ function CountryCard({
               )}
               <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
                 <span>Marginal rate: {pct(r.marginal)}</span>
-                {r.result.employerCostAnnual !== null && (
-                  <span>
-                    Total employer cost: {fmt(r.toEUR(r.result.employerCostAnnual), "EUR")}
-                  </span>
+                {r.employerCostEUR !== null && (
+                  <span>Total employer cost: {fmt(r.employerCostEUR, "EUR")}</span>
                 )}
                 {r.priorYear && (
                   <span>
-                    vs {r.priorYear.year}: {r.netEUR >= r.priorYear.netEUR ? "+" : "−"}
-                    {fmt(Math.abs(r.netEUR - r.priorYear.netEUR), "EUR")} net (
-                    {r.netEUR >= r.priorYear.netEUR ? "+" : "−"}
-                    {((Math.abs(r.netEUR - r.priorYear.netEUR) / r.priorYear.netEUR) * 100).toFixed(1)}
-                    %)
+                    vs {r.priorYear.year}: {r.priorYear.deltaEUR >= 0 ? "+" : "−"}
+                    {fmt(Math.abs(r.priorYear.deltaEUR), "EUR")} net
+                    {r.priorYear.share !== null && (
+                      <>
+                        {" ("}
+                        {r.priorYear.share >= 0 ? "+" : "−"}
+                        {(Math.abs(r.priorYear.share) * 100).toFixed(1)}%)
+                      </>
+                    )}
                   </span>
                 )}
               </div>
@@ -493,7 +404,7 @@ function CountryCard({
 
             {r.result.notes.length > 0 && (
               <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-                {r.result.notes.map((n) => (
+                {r.result.notes.map((n: string) => (
                   <li key={n}>{n}</li>
                 ))}
               </ul>

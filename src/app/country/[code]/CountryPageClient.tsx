@@ -8,168 +8,47 @@ import {
   availableRegimes,
   availableRegions,
   availableTaxYears,
-  calculate,
-  marginalRate,
   selectRule,
 } from "@/lib/tax/engine";
-import { countryContent, regimeContent, ruleKey } from "@/lib/tax/countries";
-import { rateFor } from "@/lib/tax/currency";
-import type { HouseholdInput, TaxRuleDoc } from "@/lib/tax/types";
+import { countryContent, explainRule } from "@/lib/tax/countries";
+import { buildCountryModel } from "@/lib/tax/countryModel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { HouseholdForm, useHouseholdState } from "@/components/tax/household";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
-import {
-  MiniLineChart,
-  NEAREST_INCOME,
-  type MiniSeries,
-} from "@/components/tax/MiniLineChart";
+import { MiniLineChart, NEAREST_INCOME } from "@/components/tax/MiniLineChart";
 import { toRuleDocs } from "@/lib/tax/provenance";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
-
-const GROSS_MIN_EUR = 10000;
-const GROSS_MAX_EUR = 200000;
-const STEP_EUR = 5000;
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
 export function CountryPageClient({ code }: { code: string }) {
   const ruleset = useQuery(api.calculator.getRuleset);
   const household = useHouseholdState();
-  const {
-    incomeStr,
-    inputCurrency,
-    employmentType,
-    maritalStatus,
-    spouseIncomeStr,
-    children,
-    taxYearStr,
-    regions,
-    regimes,
-    search,
-  } = household;
+  const { employmentType, taxYearStr, regions, regimes, search } = household;
 
   const country = ruleset?.countries.find((c) => c.code === code);
   const allRules = useMemo(() => toRuleDocs(ruleset?.rules ?? []), [ruleset]);
   const years = ruleset ? availableTaxYears(allRules) : [];
   const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
-  const otherType = employmentType === "employee" ? "self_employed" : "employee";
   const regimeOptions = availableRegimes(allRules, code, employmentType, taxYear);
   const regimeId = regimes[code];
   const rule =
     selectRule(allRules, code, employmentType, taxYear, regimeId) ??
     selectRule(allRules, code, employmentType, taxYear);
-  const otherRule = selectRule(allRules, code, otherType, taxYear);
   const regionOptions = rule ? availableRegions(rule) : [];
   const regionCode = regions[code];
 
   const rates = useMemo(() => ruleset?.exchangeRates ?? [], [ruleset]);
 
-  const model = useMemo(() => {
-    if (!country || !rule) return null;
-
-    const localFactor = rateFor(rates, country.currency);
-    const inputFactor = localFactor / rateFor(rates, inputCurrency);
-
-    const grossLocal = (Number(incomeStr) || 0) * inputFactor;
-    const spouseLocal =
-      maritalStatus === "married" ? (Number(spouseIncomeStr) || 0) * inputFactor : 0;
-    if (grossLocal <= 0) return null;
-
-    const input: HouseholdInput = {
-      grossAnnual: grossLocal,
-      spouseGrossAnnual: spouseLocal,
-      maritalStatus,
-      children: Number(children),
-      employmentType,
-      region: regionCode,
-    };
-    const result = calculate(rule, input);
-    const grossTotal = grossLocal + spouseLocal;
-
-    const prevRule = selectRule(allRules, code, employmentType, rule.taxYear - 1, rule.regime);
-    const priorYear =
-      prevRule && prevRule.taxYear === rule.taxYear - 1
-        ? { year: prevRule.taxYear, net: calculate(prevRule, input).netAnnual }
-        : null;
-
-    const grossValues: number[] = [];
-    for (let g = GROSS_MIN_EUR; g <= GROSS_MAX_EUR; g += STEP_EUR) {
-      grossValues.push(g * localFactor);
-    }
-
-    const sweep = (r: TaxRuleDoc, et: HouseholdInput["employmentType"]) =>
-      grossValues.map((g) => {
-        const inp: HouseholdInput = { ...input, grossAnnual: g, employmentType: et };
-        return { gross: g, result: calculate(r, inp), inp, rule: r };
-      });
-
-    const currentSweep = sweep(rule, employmentType);
-    const rateSeries: MiniSeries[] = [
-      {
-        key: "effective",
-        label: "Effective rate",
-        colorSlot: 0,
-        points: currentSweep.map((p) => ({
-          x: p.gross,
-          y:
-            (p.gross + spouseLocal) > 0
-              ? 1 - p.result.netAnnual / (p.gross + spouseLocal)
-              : 0,
-        })),
-      },
-      {
-        key: "marginal",
-        label: "Marginal rate",
-        colorSlot: 1,
-        dashed: true,
-        points: grossValues.map((g) => ({
-          x: g,
-          y: marginalRate(rule, { ...input, grossAnnual: g }, 1000 * localFactor),
-        })),
-      },
-    ];
-
-    const regimeSeries: MiniSeries[] = [rule, otherRule]
-      .filter((r): r is TaxRuleDoc => !!r)
-      .map((r) => ({
-        key: r.employmentType,
-        label: r.employmentType === "employee" ? "Employee" : "Self-employed",
-        colorSlot: r.employmentType === "employee" ? 2 : 3,
-        points: sweep(r, r.employmentType).map((p) => ({
-          x: p.gross,
-          y: p.result.netAnnual,
-        })),
-      }));
-
-    return {
-      localFactor,
-      grossLocal,
-      grossTotal,
-      input,
-      result,
-      effectiveRate: grossTotal > 0 ? 1 - result.netAnnual / grossTotal : 0,
-      marginal: marginalRate(rule, input, 1000 * localFactor),
-      rateSeries,
-      regimeSeries,
-      priorYear,
-    };
-  }, [
-    country,
-    rule,
-    otherRule,
-    allRules,
-    code,
-    rates,
-    inputCurrency,
-    incomeStr,
-    spouseIncomeStr,
-    maritalStatus,
-    children,
-    employmentType,
-    regionCode,
-  ]);
+  const model = useMemo(
+    () =>
+      country && rule
+        ? buildCountryModel({ country, rule, rules: allRules, rates, snapshot: household.snapshot })
+        : null,
+    [country, rule, allRules, rates, household.snapshot],
+  );
 
   if (ruleset && !country) {
     return (
@@ -199,20 +78,7 @@ export function CountryPageClient({ code }: { code: string }) {
     }).format(n);
   const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${Math.round(n)}`);
 
-  const content = countryContent[code];
-  // a special regime replaces the general explanation, bracket table and parameters
-  const regimeInfo = rule?.regime ? regimeContent[ruleKey(code, rule.regime)] : undefined;
-  const mechanism = regimeInfo?.mechanism ?? content?.mechanism[employmentType];
-  const bracketTable = !rule
-    ? null
-    : regimeInfo
-      ? regimeInfo.bracketTable(rule.params)
-      : (content?.bracketTable(rule.params, employmentType, regionCode) ?? null);
-  const parameterRows = !rule
-    ? []
-    : regimeInfo
-      ? regimeInfo.parameters(rule.params)
-      : (content?.parameters(rule.params, employmentType, regionCode) ?? []);
+  const explanation = rule ? explainRule(rule, regionCode) : null;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -273,7 +139,7 @@ export function CountryPageClient({ code }: { code: string }) {
             ? {
                 countryCode: code,
                 options: regionOptions,
-                label: content?.regionLabel ?? "Region",
+                label: countryContent[code]?.regionLabel ?? "Region",
               }
             : undefined
         }
@@ -302,16 +168,15 @@ export function CountryPageClient({ code }: { code: string }) {
                   )}
                   {model.priorYear && (
                     <div className="text-xs text-muted-foreground">
-                      vs {model.priorYear.year}:{" "}
-                      {model.result.netAnnual >= model.priorYear.net ? "+" : "−"}
-                      {fmt(Math.abs(model.result.netAnnual - model.priorYear.net))} (
-                      {model.result.netAnnual >= model.priorYear.net ? "+" : "−"}
-                      {(
-                        (Math.abs(model.result.netAnnual - model.priorYear.net) /
-                          model.priorYear.net) *
-                        100
-                      ).toFixed(1)}
-                      %)
+                      vs {model.priorYear.year}: {model.priorYear.delta >= 0 ? "+" : "−"}
+                      {fmt(Math.abs(model.priorYear.delta))}
+                      {model.priorYear.share !== null && (
+                        <>
+                          {" ("}
+                          {model.priorYear.share >= 0 ? "+" : "−"}
+                          {(Math.abs(model.priorYear.share) * 100).toFixed(1)}%)
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -408,27 +273,27 @@ export function CountryPageClient({ code }: { code: string }) {
         </>
       )}
 
-      {country && rule && mechanism && (
+      {country && rule && explanation && explanation.mechanism.length > 0 && (
         <>
           <section className="mb-8">
             <h2 className="mb-2 text-lg font-semibold">
-              {regimeInfo ? `How the ${rule.regimeName} works` : "How it works"}
+              {explanation.regimeSpecific ? `How the ${rule.regimeName} works` : "How it works"}
             </h2>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-              {mechanism.map((line) => (
+              {explanation.mechanism.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           </section>
 
           <div className="mb-8 grid gap-4 sm:grid-cols-2">
-            {bracketTable && (
+            {explanation.bracketTable && (
               <Card className="py-4">
                 <CardContent className="px-4 sm:px-6">
-                  <h3 className="mb-2 text-sm font-semibold">{bracketTable.title}</h3>
+                  <h3 className="mb-2 text-sm font-semibold">{explanation.bracketTable.title}</h3>
                   <table className="w-full text-sm">
                     <tbody>
-                      {bracketTable.rows.map((row) => (
+                      {explanation.bracketTable.rows.map((row) => (
                         <tr key={row.range} className="border-b last:border-b-0">
                           <td className="py-1.5 pr-2 text-muted-foreground">{row.range}</td>
                           <td className="py-1.5 text-right tabular-nums">{row.rate}</td>
@@ -436,8 +301,10 @@ export function CountryPageClient({ code }: { code: string }) {
                       ))}
                     </tbody>
                   </table>
-                  {bracketTable.note && (
-                    <p className="mt-2 text-xs text-muted-foreground">{bracketTable.note}</p>
+                  {explanation.bracketTable.note && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {explanation.bracketTable.note}
+                    </p>
                   )}
                 </CardContent>
               </Card>
@@ -448,7 +315,7 @@ export function CountryPageClient({ code }: { code: string }) {
                 <h3 className="mb-2 text-sm font-semibold">Key parameters</h3>
                 <table className="w-full text-sm">
                   <tbody>
-                    {parameterRows.map((row) => (
+                    {(explanation?.parameters ?? []).map((row) => (
                       <tr key={row.label} className="border-b last:border-b-0">
                         <td className="py-1.5 pr-2 text-muted-foreground">{row.label}</td>
                         <td className="py-1.5 text-right tabular-nums">{row.value}</td>

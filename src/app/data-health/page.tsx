@@ -7,13 +7,27 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RuleStatusBadge, rateStanding } from "@/components/tax/RuleProvenance";
 import { describeChange } from "@/lib/tax/updates";
-import { STALE_AFTER_DAYS, ageInDays } from "@/lib/tax/provenance";
+import { STALE_AFTER_DAYS, ageInDays, toRuleDocs } from "@/lib/tax/provenance";
+import { rankCountries } from "@/lib/tax/ranking";
+import { DEFAULT_SNAPSHOT } from "@/lib/tax/snapshot";
 
 export default function DataHealthPage() {
   const ruleset = useQuery(api.calculator.getRuleset);
   const revisions = useQuery(api.updates.reviewQueue, {});
 
   const rules = ruleset?.rules ?? [];
+  /** whether every seeded rule actually computes, asked of a typical household */
+  const broken = ruleset
+    ? rankCountries(
+        {
+          countries: ruleset.countries,
+          rules: toRuleDocs(ruleset.rules),
+          exchangeRates: ruleset.exchangeRates,
+          costOfLiving: ruleset.costOfLiving,
+        },
+        DEFAULT_SNAPSHOT,
+      ).failed
+    : [];
   const counts = {
     verified: rules.filter((r) => r.status === "verified").length,
     draft: rules.filter((r) => r.status === "draft").length,
@@ -132,6 +146,33 @@ export default function DataHealthPage() {
                 {oldest.employmentType === "employee" ? "employee" : "self-employed"}.
                 Rules are flagged stale after {STALE_AFTER_DAYS} days.
               </p>
+            )}
+          </section>
+
+          <section className="mb-8">
+            <h2 className="mb-2 text-lg font-semibold">Rules that compute</h2>
+            {broken.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                All {ruleset.countries.length} countries produce a result for a
+                standard household. A rule that threw would be named here and would
+                appear on the comparison page as missing, rather than quietly
+                shortening the ranking.
+              </p>
+            ) : (
+              <div className="rounded-lg border border-red-300 p-3 dark:border-red-900">
+                <p className="text-sm font-medium text-red-600 dark:text-red-400">
+                  {broken.length} of {ruleset.countries.length} countries fail to
+                  compute for a standard household.
+                </p>
+                <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                  {broken.map((f) => (
+                    <li key={f.country.code}>
+                      <span aria-hidden>{f.country.flag}</span> {f.country.name} —{" "}
+                      {f.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </section>
 

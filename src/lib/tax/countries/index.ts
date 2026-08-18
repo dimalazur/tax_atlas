@@ -1,4 +1,4 @@
-import type { CountryDoc, RuleSeed } from "../types";
+import type { CountryDoc, RuleSeed, TaxRuleDoc } from "../types";
 import { DE } from "./DE";
 import { FR } from "./FR";
 import { ES } from "./ES";
@@ -16,7 +16,14 @@ import { DK } from "./DK";
 import { BG } from "./BG";
 import { EE } from "./EE";
 import { IS } from "./IS";
-import type { Calculator, CountryContent, CountryModule, RegimeContent } from "./types";
+import type {
+  BracketTable,
+  Calculator,
+  CountryContent,
+  CountryModule,
+  ParameterRow,
+  RegimeContent,
+} from "./types";
 
 /**
  * Every country the product knows, in the order it lists them. Registering a
@@ -74,6 +81,39 @@ export const regimeContent: Record<string, RegimeContent> = Object.fromEntries(
     (m.regimes ?? []).map((r) => [ruleKey(m.country.code, r.id), r.content]),
   ),
 );
+
+/** what a page says about one rule, whichever kind of rule it is */
+export interface RuleExplanation {
+  mechanism: string[];
+  bracketTable: BracketTable | null;
+  parameters: ParameterRow[];
+  /** true when a special regime is speaking, not the country's general system */
+  regimeSpecific: boolean;
+}
+
+/**
+ * The one place the regime-versus-general choice is made. A special regime
+ * replaces the country's explanation, rate table and parameters together, so
+ * asking three times invites the three answers to disagree.
+ */
+export function explainRule(rule: TaxRuleDoc, regionCode?: string): RuleExplanation {
+  const regime = rule.regime ? regimeContent[ruleKey(rule.countryCode, rule.regime)] : undefined;
+  if (regime)
+    return {
+      mechanism: regime.mechanism,
+      bracketTable: regime.bracketTable(rule.params),
+      parameters: regime.parameters(rule.params),
+      regimeSpecific: true,
+    };
+
+  const content = countryContent[rule.countryCode];
+  return {
+    mechanism: content?.mechanism[rule.employmentType] ?? [],
+    bracketTable: content?.bracketTable(rule.params, rule.employmentType, regionCode) ?? null,
+    parameters: content?.parameters(rule.params, rule.employmentType, regionCode) ?? [],
+    regimeSpecific: false,
+  };
+}
 
 export type {
   BracketRow,

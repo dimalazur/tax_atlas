@@ -63,6 +63,8 @@ export interface HouseholdState {
   /** chosen dwelling as a URL value, e.g. "capital-2"; "" = housing not counted */
   housingStr: string;
   setHousingStr: (v: string) => void;
+  /** current inputs as one value, the shape the tax layer and the URL both take */
+  snapshot: HouseholdSnapshot;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
@@ -136,26 +138,28 @@ export function useHouseholdState(): HouseholdState {
     setUrlReady(true);
   }, [setRegions, setRegimes]);
 
-  const search = useMemo(
-    () =>
-      snapshotToQuery({
-        income: incomeStr,
-        currency: inputCurrency === "PLN" ? "PLN" : "EUR",
-        employmentType,
-        maritalStatus,
-        spouseIncome: spouseIncomeStr,
-        children,
-        taxYear: taxYearStr,
-        regions,
-        regimes,
-        yearsResident: yearsResidentStr,
-        recentlyResident: recentlyResidentStr as HouseholdSnapshot["recentlyResident"],
-        declared: Object.keys(declared),
-        adjustPrices,
-        housing: housingStr,
-      }),
+  /** the form's whole state as one value: what the URL carries and what the tax layer computes from */
+  const snapshot: HouseholdSnapshot = useMemo(
+    () => ({
+      income: incomeStr,
+      currency: inputCurrency === "PLN" ? "PLN" : "EUR",
+      employmentType,
+      maritalStatus,
+      spouseIncome: spouseIncomeStr,
+      children,
+      taxYear: taxYearStr,
+      regions,
+      regimes,
+      yearsResident: yearsResidentStr,
+      recentlyResident: recentlyResidentStr as HouseholdSnapshot["recentlyResident"],
+      declared: Object.keys(declared),
+      adjustPrices,
+      housing: housingStr,
+    }),
     [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices, housingStr],
   );
+
+  const search = useMemo(() => snapshotToQuery(snapshot), [snapshot]);
 
   useEffect(() => {
     if (!urlReady) return;
@@ -191,6 +195,7 @@ export function useHouseholdState(): HouseholdState {
     setAdjustPrices,
     housingStr,
     setHousingStr,
+    snapshot,
     search,
   };
 }
