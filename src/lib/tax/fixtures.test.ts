@@ -3,10 +3,12 @@ import { calculate } from "./engine";
 import { rules, type RuleSeed } from "./data";
 import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
 
-// Reference values for a single employee, no children, gross €60,000
-// (Poland: PLN 255,600), taken from official calculators/parameters during
-// the 2026-08 verification pass. Tolerances cover documented simplifications
-// (German Vorsorgepauschale approximation, French aggregate contribution rate).
+// What the engine is allowed to compute, in money, for the six launch
+// countries. Three sets, in descending order of how independent their evidence
+// is: values read off a national calculator, then employee households worked
+// from the statute, then the self-employed regimes. Each set says where its
+// numbers came from, because that is what a reader needs to know before
+// trusting one — and every fixture names its own source and tolerance.
 
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
@@ -26,18 +28,38 @@ const generalRule = (code: string, employmentType: EmploymentType) =>
     )!,
   );
 
-const single = (grossAnnual: number, employmentType: EmploymentType): HouseholdInput => ({
+/** how a fixture's household differs from one earner with no children */
+type HouseholdShape = Partial<Pick<HouseholdInput, "maritalStatus" | "children">>;
+
+const householdOf = (
+  grossAnnual: number,
+  employmentType: EmploymentType,
+  shape: HouseholdShape = {},
+): HouseholdInput => ({
   grossAnnual,
   spouseGrossAnnual: 0,
   maritalStatus: "single",
   children: 0,
   employmentType,
+  ...shape,
 });
+
+/** the shape in words, for the test name — read off the shape so the two cannot disagree */
+const inWords = (shape: HouseholdShape = {}) => {
+  const parts = [];
+  if (shape.maritalStatus === "married") parts.push("married single earner");
+  if (shape.children) parts.push(`${shape.children} children`);
+  return parts.length ? `${parts.join(", ")}, ` : "";
+};
 
 interface Fixture {
   code: string;
   gross: number;
+  household?: HouseholdShape;
   expectedNet: number;
+  /** both asserted where the fixture was derived and every component is known */
+  expectedTax?: number;
+  expectedContributions?: number;
   tolerance: number;
   source: string;
 }
@@ -100,9 +122,25 @@ const checkAgainstSources = (
 ) =>
   describe(title, () => {
     for (const f of set) {
-      it(`${f.code}: net on gross ${f.gross} within ±${f.tolerance} of ${f.expectedNet} (${f.source})`, () => {
-        const r = calculate(generalRule(f.code, employmentType), single(f.gross, employmentType));
-        expect(Math.abs(r.netAnnual - f.expectedNet)).toBeLessThanOrEqual(f.tolerance);
+      const who = inWords(f.household);
+      it(`${f.code}: ${who}net on gross ${f.gross} within ±${f.tolerance} of ${f.expectedNet} (${f.source})`, () => {
+        const r = calculate(
+          generalRule(f.code, employmentType),
+          householdOf(f.gross, employmentType, f.household),
+        );
+        expect(Math.abs(r.netAnnual - f.expectedNet), "net").toBeLessThanOrEqual(f.tolerance);
+        if (f.expectedTax !== undefined) {
+          expect(Math.abs(r.incomeTax - f.expectedTax), "income tax").toBeLessThanOrEqual(
+            f.tolerance,
+          );
+        }
+        if (f.expectedContributions !== undefined) {
+          const total = r.contributions.reduce((a, c) => a + c.amount, 0);
+          expect(
+            Math.abs(total - f.expectedContributions),
+            "contributions",
+          ).toBeLessThanOrEqual(f.tolerance);
+        }
       });
     }
   });
@@ -111,6 +149,287 @@ checkAgainstSources(
   "official calculator fixtures — single employee, no children",
   "employee",
   employeeFixtures,
+);
+
+// The set above pins one household at one income against a third party. These
+// widen it to the shapes spec 001 asks for — a second and third income level,
+// a married single-earner couple, and a household with children — and assert
+// income tax and contributions alongside net, so a compensating pair of errors
+// cannot hide inside a net that still looks right.
+//
+// Their expected values are worked from the statute rather than run through a
+// national calculator, with the same caveat the self-employed set carries
+// below. Calibration, though, is encouraging: at €60,000 single the same
+// derivations land within €6 of the externally sourced nets for Spain,
+// Portugal, the Netherlands and Poland, and the two that drift — Germany by
+// €256, France by €216 — drift exactly where those rules already declare an
+// approximation (the Vorsorgepauschale, the aggregate contribution rate). So
+// treat a euro of movement here as a real change in behaviour, but not as
+// evidence about the last euro of a real payslip.
+
+const MARRIED: HouseholdShape = { maritalStatus: "married" };
+const TWO_CHILDREN: HouseholdShape = { children: 2 };
+
+const derivedEmployeeFixtures: Fixture[] = [
+  // --- several income levels: the brackets either side of the reference case
+  {
+    code: "DE",
+    gross: 30000,
+    expectedNet: 21447,
+    expectedTax: 2268,
+    expectedContributions: 6285,
+    tolerance: 0.6,
+    source: "§32a EStG 2025 zone 2",
+  },
+  {
+    code: "DE",
+    gross: 100000,
+    // above both contribution ceilings, so the marginal euro carries income tax only
+    expectedNet: 59519,
+    expectedTax: 23395,
+    expectedContributions: 17086,
+    tolerance: 0.6,
+    source: "§32a EStG 2025 zone 4 + 2025 ceilings",
+  },
+  {
+    code: "FR",
+    gross: 30000,
+    expectedNet: 22588,
+    expectedTax: 1160,
+    expectedContributions: 6252,
+    tolerance: 0.6,
+    source: "barème 2025, tranche à 11%",
+  },
+  {
+    code: "FR",
+    gross: 100000,
+    expectedNet: 63913,
+    expectedTax: 15247,
+    expectedContributions: 20840,
+    tolerance: 0.6,
+    source: "barème 2025, tranche à 30%",
+  },
+  {
+    code: "ES",
+    gross: 30000,
+    expectedNet: 23128,
+    expectedTax: 4928,
+    expectedContributions: 1944,
+    tolerance: 0.6,
+    source: "AEAT 2025 scale + average autonomic scale",
+  },
+  {
+    code: "ES",
+    gross: 100000,
+    // past the €58,914 contribution ceiling, which is why contributions barely move
+    expectedNet: 63953,
+    expectedTax: 32229,
+    expectedContributions: 3818,
+    tolerance: 0.6,
+    source: "AEAT 2025 scale + SS ceiling",
+  },
+  {
+    code: "PT",
+    gross: 30000,
+    expectedNet: 21693,
+    expectedTax: 5007,
+    expectedContributions: 3300,
+    tolerance: 0.6,
+    source: "Lei 55-A/2025 scale",
+  },
+  {
+    code: "PT",
+    gross: 100000,
+    expectedNet: 57220,
+    expectedTax: 31780,
+    expectedContributions: 11000,
+    tolerance: 0.6,
+    source: "Lei 55-A/2025 scale, top brackets",
+  },
+  {
+    code: "NL",
+    gross: 30000,
+    // arbeidskorting is still building here; above ~€43k it starts withdrawing
+    expectedNet: 27525,
+    expectedTax: 2475,
+    expectedContributions: 0,
+    tolerance: 0.6,
+    source: "Belastingdienst 2025 box 1 + heffingskortingen",
+  },
+  {
+    code: "NL",
+    gross: 100000,
+    expectedNet: 62264,
+    expectedTax: 37736,
+    expectedContributions: 0,
+    tolerance: 0.6,
+    source: "Belastingdienst 2025 box 1, top rate",
+  },
+  {
+    code: "PL",
+    gross: 127800,
+    expectedNet: 91080,
+    expectedTax: 9273,
+    expectedContributions: 27446,
+    tolerance: 0.6,
+    source: "skala podatkowa 2025, first bracket",
+  },
+  {
+    code: "PL",
+    gross: 426000,
+    // over the 120,000 zł threshold and the ZUS pension ceiling both
+    expectedNet: 256457,
+    expectedTax: 95045,
+    expectedContributions: 74498,
+    tolerance: 0.6,
+    source: "skala podatkowa 2025, 32% bracket + ZUS ceiling",
+  },
+
+  // --- married single-earner: each country's joint mechanism, or its absence
+  {
+    code: "DE",
+    gross: 60000,
+    household: MARRIED,
+    // Ehegattensplitting: twice the tax on half, so the tax is always even
+    expectedNet: 42576,
+    expectedTax: 4854,
+    expectedContributions: 12570,
+    tolerance: 0.6,
+    source: "§32a Abs. 5 EStG (Splittingverfahren)",
+  },
+  {
+    code: "FR",
+    gross: 60000,
+    household: MARRIED,
+    // quotient familial: 2 parts, and the 10% abatement cap doubles
+    expectedNet: 45177,
+    expectedTax: 2319,
+    expectedContributions: 12504,
+    tolerance: 0.6,
+    source: "quotient familial, 2 parts",
+  },
+  {
+    code: "ES",
+    gross: 60000,
+    household: MARRIED,
+    // joint filing: the €3,400 reduction and a doubled personal minimum
+    expectedNet: 43800,
+    expectedTax: 12382,
+    expectedContributions: 3818,
+    tolerance: 0.6,
+    source: "tributación conjunta, reducción 3.400 €",
+  },
+  {
+    code: "PT",
+    gross: 60000,
+    household: MARRIED,
+    // quociente conjugal: taxable income halved, taxed, doubled
+    expectedNet: 42656,
+    expectedTax: 10744,
+    expectedContributions: 6600,
+    tolerance: 0.6,
+    source: "quociente conjugal, art. 69.º CIRS",
+  },
+  {
+    code: "NL",
+    gross: 60000,
+    household: MARRIED,
+    // box 1 is individual — marrying a non-earner changes nothing at all
+    expectedNet: 43713,
+    expectedTax: 16287,
+    expectedContributions: 0,
+    tolerance: 0.6,
+    source: "Belastingdienst 2025 — individual taxation",
+  },
+  {
+    code: "PL",
+    gross: 255600,
+    household: MARRIED,
+    // wspólne rozliczenie: half the base taxed twice, so the free amount counts twice
+    expectedNet: 181800,
+    expectedTax: 18907,
+    expectedContributions: 54893,
+    tolerance: 0.6,
+    source: "wspólne rozliczenie małżonków",
+  },
+
+  // --- two children: allowances, credits, parts and quotients
+  {
+    code: "DE",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // Kinderfreibetrag: €9,600 per child between two parents, so €4,800 each.
+    // A single filer takes that half — the transfer of the other parent's
+    // share, and the Günstigerprüfung against Kindergeld, are not modeled.
+    expectedNet: 41175,
+    expectedTax: 6255,
+    expectedContributions: 12570,
+    tolerance: 0.6,
+    source: "Kinderfreibetrag 2025, half share (§32 Abs. 6 EStG)",
+  },
+  {
+    code: "FR",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // two half-parts take a single parent to 2 parts — the same quotient a
+    // childless couple gets, which is why this matches the married case above.
+    // The plafonnement that would claw part of this back is not modeled.
+    expectedNet: 45177,
+    expectedTax: 2319,
+    expectedContributions: 12504,
+    tolerance: 0.6,
+    source: "quotient familial, 2 parts (plafonnement not modeled)",
+  },
+  {
+    code: "ES",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // mínimo por descendientes: €2,400 then €2,700, relieved at scale rates
+    expectedNet: 42457,
+    expectedTax: 13725,
+    expectedContributions: 3818,
+    tolerance: 0.6,
+    source: "mínimo por descendientes, art. 58 LIRPF",
+  },
+  {
+    code: "PT",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // a flat €600 credit per child against the tax, not the base
+    expectedNet: 38878,
+    expectedTax: 14522,
+    expectedContributions: 6600,
+    tolerance: 0.6,
+    source: "dedução por dependente, 600 € each",
+  },
+  {
+    code: "NL",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // children reach Dutch households through benefits, not income tax
+    expectedNet: 43713,
+    expectedTax: 16287,
+    expectedContributions: 0,
+    tolerance: 0.6,
+    source: "Belastingdienst 2025 — no child effect in box 1",
+  },
+  {
+    code: "PL",
+    gross: 255600,
+    household: TWO_CHILDREN,
+    // ulga na dzieci: 1,112.04 zł each, capped at the tax due
+    expectedNet: 160913,
+    expectedTax: 39794,
+    expectedContributions: 54893,
+    tolerance: 0.6,
+    source: "ulga prorodzinna 2025",
+  },
+];
+
+checkAgainstSources(
+  "derived fixtures — employee households across incomes, marriage and children",
+  "employee",
+  derivedEmployeeFixtures,
 );
 
 // The self-employed fixtures are a different kind of check from the employee
@@ -131,7 +450,7 @@ const selfEmployedFixtures: Fixture[] = [
     // KV 17.1% + PV 3.6% on the full 60,000 (below the 66,150 ceiling) = 12,420.
     // Taxable 47,580 falls in §32a zone 3: y = 3.0137, tax = 9,843 (floored).
     expectedNet: 37737,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "§32a EStG 2025 + 2025 KV/PV rates and Beitragsbemessungsgrenze",
   },
   {
@@ -140,7 +459,7 @@ const selfEmployedFixtures: Fixture[] = [
     // Micro-BNC: 24.6% social on turnover = 14,760; 34% abatement leaves 39,600
     // taxable, one part, barème 2025 = 4,983.99.
     expectedNet: 40256,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "URSSAF micro-entrepreneur BNC rate 2025 + barème 2025",
   },
   {
@@ -151,7 +470,7 @@ const selfEmployedFixtures: Fixture[] = [
     // 52,960; state + average autonomic scale, mínimo personal 5,550 relieved
     // at scale rates, gives 14,242.20.
     expectedNet: 40718,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "art. 30.2.4ª LIRPF + RETA 2025 quota table",
   },
   {
@@ -160,7 +479,7 @@ const selfEmployedFixtures: Fixture[] = [
     // Below the cap: 7% of the 20,220 left after a 315/month quota is 1,415.40,
     // deducted in full. Pins the uncapped branch of the same deduction.
     expectedNet: 17384,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "art. 30.2.4ª LIRPF + RETA 2025 quota table",
   },
   {
@@ -170,7 +489,7 @@ const selfEmployedFixtures: Fixture[] = [
     // tramo is read on the LGSS figure — 5,890/month, uncapped — and stays at
     // 420/month; capping that reduction too would read 6,166 and charge 590.
     expectedNet: 50081,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "art. 308 LGSS tramo definition + art. 30.2.4ª LIRPF",
   },
   {
@@ -179,7 +498,7 @@ const selfEmployedFixtures: Fixture[] = [
     // Regime simplificado: SS 21.4% on 70% of turnover = 8,988; coeficiente
     // 0.75 leaves 45,000 taxable; 2025 scale = 11,975.58.
     expectedNet: 39036,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "art. 31 CIRS + Código Contributivo, Lei 55-A/2025 scale",
   },
   {
@@ -189,7 +508,7 @@ const selfEmployedFixtures: Fixture[] = [
     // belastbare winst; Zvw 5.26% = 2,641.77; box 1 less algemene and
     // arbeidskorting = 11,367.08.
     expectedNet: 45991,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "Belastingdienst 2025 ondernemersaftrek, MKB-vrijstelling and Zvw rate",
   },
   {
@@ -199,7 +518,7 @@ const selfEmployedFixtures: Fixture[] = [
     // wage), health 4.9% of 234,312.48 = 11,481.31 and fully deductible under
     // the 12,900 limit; 19% of 222,831.17 = 42,337.92.
     expectedNet: 180493,
-    tolerance: 2,
+    tolerance: 0.6,
     source: "ustawa o PIT art. 30c + ZUS 2025 declared base",
   },
 ];

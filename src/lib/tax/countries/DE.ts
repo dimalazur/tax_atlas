@@ -169,10 +169,17 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       : [];
 
   const allowance = input.employmentType === "employee" ? p.employeeAllowance : 0;
-  const childDeduction = input.children * p.childAllowancePerChild;
+  // The seeded figure is what a couple gets between them; each parent is
+  // assessed on half, so a single filer takes half unless the other parent's
+  // share is transferred — which this does not model.
+  const childDeduction =
+    input.children * p.childAllowancePerChild * (input.maritalStatus === "married" ? 1 : 0.5);
 
   const taxableOf = (gross: number, social: ContributionLine[], extra: number) =>
     Math.max(0, gross - sum(social) - allowance - extra);
+
+  // §32a rounds the assessed tax down to whole euros
+  const taxOn = (taxable: number) => Math.floor(deFormula(p.zones, taxable));
 
   let baseIncomeTax: number;
   let taxableTotal: number;
@@ -182,12 +189,13 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       taxableOf(input.spouseGrossAnnual, spouseSocial, 0) -
       childDeduction;
     taxableTotal = Math.max(0, joint);
-    baseIncomeTax = 2 * deFormula(p.zones, taxableTotal / 2);
+    // The Splittingtabelle is twice a Grundtabelle entry, and those are whole
+    // euros — so the halved tax rounds before it is doubled, never after.
+    baseIncomeTax = 2 * taxOn(taxableTotal / 2);
   } else {
     taxableTotal = taxableOf(input.grossAnnual, primarySocial, childDeduction);
-    baseIncomeTax = deFormula(p.zones, taxableTotal);
+    baseIncomeTax = taxOn(taxableTotal);
   }
-  baseIncomeTax = Math.max(0, Math.floor(baseIncomeTax));
 
   const region = selectRegion(p.regions ?? [], input.region);
   const churchTax = baseIncomeTax * (region?.churchTaxRate ?? 0);
@@ -281,7 +289,7 @@ const rules2025: RuleSeed[] = [
       ...COMMON_ASSUMPTIONS,
       "Church tax charged only when a church-tax option is selected; solidarity surcharge not modeled (abolished for most incomes).",
       "Social contributions treated as fully deductible (approximation of Vorsorgeaufwendungen).",
-      "Child allowance applied instead of Kindergeld comparison (Günstigerprüfung not modeled).",
+      "Child allowance applied instead of Kindergeld comparison (Günstigerprüfung not modeled); a single filer takes half of it, the other parent's share being transferable but not modeled.",
     ],
     status: "verified",
   },
