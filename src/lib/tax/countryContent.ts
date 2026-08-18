@@ -1,11 +1,18 @@
 import { esScale, selectRegion } from "./engine";
 import type {
   ATParams,
+  BEParams,
+  BERegion,
+  BGParams,
   CZParams,
   DEParams,
+  DKParams,
+  DKRegion,
+  EEParams,
   ESBeckhamParams,
   ESParams,
   FRParams,
+  IEParams,
   ITParams,
   ITRegion,
   NLParams,
@@ -15,6 +22,8 @@ import type {
   PTIficiParams,
   PTParams,
   ROParams,
+  SEParams,
+  SERegion,
 } from "./engine";
 import type { Bracket, EmploymentType } from "./types";
 
@@ -49,6 +58,15 @@ const czk = (n: number) =>
 
 const ron = (n: number) =>
   `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} lei`;
+
+const sek = (n: number) =>
+  `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} kr`;
+
+const dkk = (n: number) =>
+  `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} kr.`;
+
+const bgn = (n: number) =>
+  `${new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(n)} лв`;
 
 const pc = (r: number, digits = 1) => `${(r * 100).toFixed(digits).replace(/\.0+$/, "")}%`;
 
@@ -498,6 +516,245 @@ export const countryContent: Record<string, CountryContent> = {
         { label: "Health (CASS)", value: pc(p.cassRate) },
         { label: "Income tax", value: pc(p.rate) },
         { label: "Employer contribution (CAM)", value: pc(p.employerRate, 2) },
+      ];
+    },
+  },
+
+  IE: {
+    mechanism: {
+      employee: [
+        "Only two rates — 20% up to the standard rate band and 40% above — but the band, not the rate, is what decides your bill.",
+        "Tax credits are subtracted from the tax itself: everyone gets the personal credit, and employees get the PAYE credit on top, which together exempt roughly the first €18,000.",
+        "A married couple is assessed jointly and gets a wider band, widened further by the second earner's income up to a transferable limit — one-earner couples gain the most.",
+        "Two separate charges sit beside income tax: the USC on almost all income, and PRSI at a flat rate.",
+      ],
+      self_employed: [
+        "The self-assessed pay the same rates and the same USC and PRSI, but the PAYE credit is replaced by the Earned Income Credit.",
+        "The 3% USC surcharge on non-PAYE income above €100,000 is not modeled here.",
+      ],
+    },
+    bracketTable: (params) => {
+      const p = params as IEParams;
+      return {
+        title: "Rate bands",
+        rows: [
+          { range: `up to the standard rate band (${eur(p.band.single)} single)`, rate: pc(p.standardRate) },
+          { range: "above the band", rate: pc(p.higherRate) },
+        ],
+        note: "A married couple's band is wider and rises with the second earner's income.",
+      };
+    },
+    parameters: (params, et) => {
+      const p = params as IEParams;
+      return [
+        { label: "Standard rate band (single)", value: eur(p.band.single) },
+        { label: "Standard rate band (married, one earner)", value: eur(p.band.married) },
+        { label: "Personal credit", value: `${eur(p.credits.personal)} (${eur(p.credits.marriedPersonal)} married)` },
+        {
+          label: et === "employee" ? "PAYE credit" : "Earned Income Credit",
+          value: eur(et === "employee" ? p.credits.employee : p.credits.earnedIncome),
+        },
+        { label: "USC rates", value: p.usc.map((b) => pc(b.rate)).join(" / ") },
+        { label: "USC exemption below", value: eur(p.uscExemption) },
+        { label: "PRSI", value: pc(p.prsiRate, 2) },
+        ...(et === "employee"
+          ? [{ label: "Employer PRSI", value: pc(p.employerPrsiRate, 2) }]
+          : []),
+      ];
+    },
+  },
+
+  BE: {
+    regionLabel: "Municipal surcharge",
+    mechanism: {
+      employee: [
+        "Belgium reaches its top 50% rate at under €50,000, which is why it sits at the heavy end of almost every comparison.",
+        "Before tax, 13.07% social security and a lump-sum professional expense deduction of 30% come off, and the tax-free allowance is granted as a credit at the lowest bracket rate.",
+        "A single-earner couple benefits from the quotient conjugal: up to 30% of the earner's income is taxed in the other spouse's hands, capped.",
+        "Every municipality adds a surcharge on top of the federal tax — typically 6–9%.",
+      ],
+      self_employed: [
+        "The self-employed pay the same scale after social contributions at their own rate, which is capped at a ceiling rather than charged on all income.",
+        "Real business expenses, which most independents deduct instead of the lump sum, are not modeled here.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Federal brackets",
+      rows: bracketRows((params as BEParams).brackets, eur),
+      note: "Before the municipal surcharge and the tax-free allowance.",
+    }),
+    parameters: (params, et, regionCode) => {
+      const p = params as BEParams;
+      const region = selectRegion((p.regions ?? []) as BERegion[], regionCode);
+      return [
+        { label: "Tax-free allowance", value: eur(p.taxFreeAllowance) },
+        { label: "Child supplements (1st…4th+)", value: p.childAllowance.map(eur).join(" / ") },
+        {
+          label: et === "employee" ? "Social security (employee)" : "Social contributions",
+          value: et === "employee" ? pc(p.socialRate, 2) : pc(p.selfEmployed.socialRate, 1),
+        },
+        {
+          label: "Professional expenses",
+          value: `${pc(p.professionalExpenses.rate)} up to ${eur(p.professionalExpenses.cap)}`,
+        },
+        {
+          label: "Marital quotient",
+          value: `${pc(p.maritalQuotient.rate)} up to ${eur(p.maritalQuotient.cap)}`,
+        },
+        ...(region ? [{ label: `Municipal surcharge (${region.name})`, value: pc(region.municipalRate) }] : []),
+        ...(et === "employee" ? [{ label: "Employer contributions", value: `≈ ${pc(p.employerRate)}` }] : []),
+      ];
+    },
+  },
+
+  SE: {
+    regionLabel: "Municipality",
+    mechanism: {
+      employee: [
+        "Most Swedish income tax is municipal and roughly flat — around 32%, varying by a few points between municipalities.",
+        "The state adds 20% only on income above the threshold, so the marginal rate jumps sharply at one point and is flat either side of it.",
+        "Two things soften the flat rate at the bottom: the grundavdrag, a basic allowance that shrinks as income rises, and the jobbskatteavdrag, a credit on earned income that is withdrawn again at the top.",
+        "Employer contributions of 31.42% sit on top of gross and are where much of Sweden's tax actually lands.",
+      ],
+      self_employed: [
+        "A sole trader pays egenavgifter on profit instead of employer contributions, then the same municipal and state tax.",
+        "The profit-smoothing funds that most Swedish sole traders use are not modeled here.",
+      ],
+    },
+    bracketTable: (params, et, regionCode) => {
+      const p = params as SEParams;
+      const region = selectRegion((p.regions ?? []) as SERegion[], regionCode);
+      return {
+        title: "Rates",
+        rows: [
+          { range: `municipal (${region?.name ?? "average"})`, rate: pc(region?.municipalRate ?? 0, 2) },
+          { range: `state tax above ${sek(p.stateThreshold)}`, rate: pc(p.stateRate) },
+        ],
+        note: "Municipal tax applies after the grundavdrag; state tax applies to earned income.",
+      };
+    },
+    parameters: (params, et) => {
+      const p = params as SEParams;
+      return [
+        { label: "State tax threshold", value: sek(p.stateThreshold) },
+        {
+          label: "Grundavdrag",
+          value: `${sek(p.basicAllowance.max)} falling to ${sek(p.basicAllowance.min)}`,
+        },
+        { label: "Jobbskatteavdrag (max)", value: sek(p.jobTaxCredit.cap) },
+        ...(et === "employee"
+          ? [{ label: "Employer contributions", value: pc(p.employerRate, 2) }]
+          : [{ label: "Egenavgifter", value: pc(p.selfEmployed.socialRate, 2) }]),
+      ];
+    },
+  },
+
+  DK: {
+    regionLabel: "Municipality & church",
+    mechanism: {
+      employee: [
+        "The 8% labour market contribution comes off the top of gross pay before anything else; every other Danish tax is charged on what is left.",
+        "Municipal tax of roughly 25% does most of the work, with a 12.01% bottom-bracket state tax on top and a 15% top-bracket tax above the threshold.",
+        "The personal allowance and the employment allowance reduce what is taxed, and a statutory ceiling caps the combined rate.",
+        "Church tax is paid only by members of the Folkekirke; employer costs are famously near zero, which is the flip side of the high employee burden.",
+      ],
+      self_employed: [
+        "Business profit is taxed on the same scales but carries no labour market contribution or employment allowance in this model.",
+        "The virksomhedsordning, which most Danish sole traders use to defer and smooth tax, is not modeled.",
+      ],
+    },
+    bracketTable: (params, et, regionCode) => {
+      const p = params as DKParams;
+      const region = selectRegion((p.regions ?? []) as DKRegion[], regionCode);
+      return {
+        title: "Rates",
+        rows: [
+          { range: "labour market contribution (on gross)", rate: pc(p.labourMarketRate) },
+          { range: `municipal (${region?.name ?? "average"})`, rate: pc(region?.municipalRate ?? 0, 2) },
+          { range: "bottom-bracket state tax", rate: pc(p.bottomRate, 2) },
+          { range: `top-bracket tax above ${dkk(p.topThreshold)}`, rate: pc(p.topRate) },
+        ],
+        note: `Combined tax is capped at ${pc(p.taxCeiling, 2)}.`,
+      };
+    },
+    parameters: (params) => {
+      const p = params as DKParams;
+      return [
+        { label: "Personal allowance", value: dkk(p.personalAllowance) },
+        {
+          label: "Employment allowance",
+          value: `${pc(p.employmentAllowance.rate, 1)} up to ${dkk(p.employmentAllowance.cap)}`,
+        },
+        { label: "Tax ceiling", value: pc(p.taxCeiling, 2) },
+        { label: "Employer cost on top", value: `${dkk(p.employerAnnual)} per year (ATP)` },
+      ];
+    },
+  },
+
+  BG: {
+    mechanism: {
+      employee: [
+        "One rate: 10% of income after contributions, the lowest headline rate in the European Union.",
+        "Employee social and health contributions of 13.78% are capped at the maximum insurable income, so the effective rate falls as pay rises — the opposite of a progressive system.",
+        "Children give a deduction from the annual taxable base, claimed once per household and worth several hundred lev per child.",
+      ],
+      self_employed: [
+        "Liberal professions deduct 25% of revenue as statutory expenses before tax and contributions, leaving an effective rate well below 10%.",
+        "Contributions are paid on a declared base up to the same ceiling.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Income tax rate",
+      rows: [{ range: "all income", rate: pc((params as BGParams).rate) }],
+      note: "Applied after social and health contributions.",
+    }),
+    parameters: (params, et) => {
+      const p = params as BGParams;
+      return [
+        {
+          label: et === "employee" ? "Social & health (employee)" : "Self-insured contributions",
+          value: pc(et === "employee" ? p.employeeSocialRate : p.selfEmployed.socialRate, 2),
+        },
+        { label: "Maximum insurable income", value: `${bgn(p.socialCeilingMonthly)} / month` },
+        { label: "Child relief (1st / 2nd / 3rd+)", value: p.childRelief.map(bgn).join(" / ") },
+        ...(et === "employee"
+          ? [{ label: "Employer contributions", value: pc(p.employerRate, 2) }]
+          : [{ label: "Statutory expenses", value: pc(p.selfEmployed.expenseRate) }]),
+      ];
+    },
+  },
+
+  EE: {
+    mechanism: {
+      employee: [
+        "A single 22% rate, raised from 20% in 2025, on income after the basic exemption.",
+        "The basic exemption is the only progressive element: worth €7,848 a year at low incomes, it tapers to nothing between €14,400 and €25,200, which produces a steep effective marginal rate in that band.",
+        "The employee pays only unemployment insurance and the funded-pension contribution; the 33% social tax is an employer cost, which is why Estonian employer cost is high and employee deductions are small.",
+      ],
+      self_employed: [
+        "A sole trader pays the 33% social tax personally on business income, then 22% income tax on what remains.",
+        "That makes the self-employed burden markedly heavier than the employee's, before any business expenses.",
+      ],
+    },
+    bracketTable: (params) => ({
+      title: "Income tax rate",
+      rows: [{ range: "all income above the basic exemption", rate: pc((params as EEParams).rate) }],
+    }),
+    parameters: (params, et) => {
+      const p = params as EEParams;
+      return [
+        { label: "Basic exemption (maximum)", value: eur(p.basicExemption.max) },
+        {
+          label: "Exemption tapers between",
+          value: `${eur(p.basicExemption.phaseOutFrom)} and ${eur(p.basicExemption.phaseOutTo)}`,
+        },
+        ...(et === "employee"
+          ? [
+              { label: "Unemployment insurance", value: pc(p.unemploymentRate, 1) },
+              { label: "Funded pension", value: pc(p.pensionRate) },
+              { label: "Employer social tax", value: pc(p.employerSocialRate, 1) },
+            ]
+          : [{ label: "Social tax (self-paid)", value: pc(p.selfEmployed.socialRate) }]),
       ];
     },
   },

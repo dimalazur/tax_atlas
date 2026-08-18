@@ -1327,6 +1327,451 @@ function calcRO(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Ireland — rate bands and credits, with USC and PRSI alongside
+// ---------------------------------------------------------------------------
+
+export interface IEParams {
+  standardRate: number;
+  higherRate: number;
+  band: { single: number; married: number; secondEarnerIncrease: number };
+  credits: { personal: number; marriedPersonal: number; employee: number; earnedIncome: number };
+  usc: Bracket[];
+  uscExemption: number;
+  prsiRate: number;
+  employerPrsiRate: number;
+}
+
+function calcIE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as IEParams;
+  const married = input.maritalStatus === "married";
+  const employee = input.employmentType === "employee";
+  const spouse = married ? input.spouseGrossAnnual : 0;
+  const grossTotal = input.grossAnnual + spouse;
+
+  // jointly assessed: one band for the couple, widened by the second earner's income
+  const band = married
+    ? p.band.married + Math.min(spouse, p.band.secondEarnerIncrease)
+    : p.band.single;
+  const beforeCredits =
+    Math.min(grossTotal, band) * p.standardRate +
+    Math.max(0, grossTotal - band) * p.higherRate;
+
+  const earners = [input.grossAnnual, ...(married ? [spouse] : [])].filter((g) => g > 0);
+  const perEarnerCredit = employee ? p.credits.employee : p.credits.earnedIncome;
+  const credits =
+    (married ? p.credits.marriedPersonal : p.credits.personal) +
+    earners.length * perEarnerCredit;
+  const incomeTax = Math.max(0, beforeCredits - credits);
+
+  // USC and PRSI are individual, on each earner's own income
+  const usc = earners.reduce(
+    (a, g) => a + (g <= p.uscExemption ? 0 : progressiveTax(p.usc, g)),
+    0,
+  );
+  const prsi = grossTotal * p.prsiRate;
+  const contributions = [
+    { name: "Universal Social Charge", amount: usc },
+    { name: "PRSI", amount: prsi },
+  ];
+  const net = grossTotal - incomeTax - sum(contributions);
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employee ? grossTotal * (1 + p.employerPrsiRate) : null,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Standard rate band", amount: band },
+      { label: "Tax before credits", amount: beforeCredits },
+      { label: "Tax credits", amount: -credits || 0 },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "USC & PRSI", amount: sum(contributions), kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Belgium — steep brackets, a marital quotient, and a municipal surcharge
+// ---------------------------------------------------------------------------
+
+export interface BERegion extends RegionOption {
+  /** additional municipal tax as a share of the assessed income tax */
+  municipalRate: number;
+}
+
+export interface BEParams {
+  brackets: Bracket[];
+  taxFreeAllowance: number;
+  /** extra tax-free allowance for the first, second, third… child */
+  childAllowance: number[];
+  socialRate: number;
+  professionalExpenses: { rate: number; cap: number };
+  maritalQuotient: { rate: number; cap: number };
+  employerRate: number;
+  selfEmployed: { socialRate: number; ceilingAnnual: number };
+  regions: BERegion[];
+}
+
+const beChildAllowance = (steps: number[], children: number) =>
+  children <= 0 ? 0 : steps[Math.min(children - 1, steps.length - 1)];
+
+function calcBE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as BEParams;
+  const region = selectRegion((p.regions ?? []) as BERegion[], input.region);
+  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
+  const married = input.maritalStatus === "married";
+  const employee = input.employmentType === "employee";
+  const spouse = married ? input.spouseGrossAnnual : 0;
+  const grossTotal = input.grossAnnual + spouse;
+
+  const socialOf = (gross: number) =>
+    employee
+      ? gross * p.socialRate
+      : Math.min(gross, p.selfEmployed.ceilingAnnual) * p.selfEmployed.socialRate;
+  const netTaxableOf = (gross: number) => {
+    if (gross <= 0) return 0;
+    const social = socialOf(gross);
+    const expenses = Math.min((gross - social) * p.professionalExpenses.rate, p.professionalExpenses.cap);
+    return Math.max(0, gross - social - expenses);
+  };
+
+  let bases = [netTaxableOf(input.grossAnnual), ...(married ? [netTaxableOf(spouse)] : [])];
+  if (married) {
+    // quotient conjugal: part of the higher income is taxed in the other's hands
+    const [high, low] = [...bases].sort((a, b) => b - a);
+    const transfer = Math.min(high * p.maritalQuotient.rate, p.maritalQuotient.cap) - low;
+    if (transfer > 0) bases = [high - transfer, low + transfer];
+  }
+
+  const allowance = p.taxFreeAllowance + beChildAllowance(p.childAllowance, input.children);
+  const lowestRate = p.brackets[0].rate;
+  const beforeSurcharge = bases.reduce(
+    (a, base) => a + Math.max(0, progressiveTax(p.brackets, base) - allowance * lowestRate),
+    0,
+  );
+  const municipal = beforeSurcharge * (region?.municipalRate ?? 0);
+  const incomeTax = beforeSurcharge + municipal;
+
+  const social = socialOf(input.grossAnnual) + (married ? socialOf(spouse) : 0);
+  const contributions = [
+    { name: employee ? "Social security (employee)" : "Social contributions (INASTI)", amount: social },
+  ];
+  const net = grossTotal - incomeTax - social;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: employee ? grossTotal * (1 + p.employerRate) : null,
+    notes,
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social contributions", amount: social, kind: "deduction" as const },
+      { label: "Taxable income after professional expenses", amount: bases.reduce((a, b) => a + b, 0) },
+      { label: "Tax before the municipal surcharge", amount: beforeSurcharge },
+      { label: "Municipal surcharge", amount: municipal },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sweden — municipal tax carries the burden; the state adds 20% at the top
+// ---------------------------------------------------------------------------
+
+export interface SERegion extends RegionOption {
+  /** kommunalskatt, the rate that does most of the work */
+  municipalRate: number;
+}
+
+export interface SEParams {
+  stateRate: number;
+  stateThreshold: number;
+  basicAllowance: { min: number; max: number; phaseOutFrom: number; phaseOutRate: number };
+  jobTaxCredit: { rate: number; cap: number; taperFrom: number; taperRate: number };
+  employerRate: number;
+  selfEmployed: { socialRate: number };
+  regions: SERegion[];
+}
+
+const seBasicAllowance = (p: SEParams["basicAllowance"], income: number) =>
+  Math.max(
+    p.min,
+    Math.min(p.max, p.max - Math.max(0, income - p.phaseOutFrom) * p.phaseOutRate),
+  );
+
+function calcSEPerson(p: SEParams, gross: number, employmentType: string, municipalRate: number) {
+  if (gross <= 0) return { social: 0, taxable: 0, tax: 0, credit: 0 };
+  const self = employmentType === "self_employed";
+  const social = self ? gross * p.selfEmployed.socialRate : 0;
+  const earned = Math.max(0, gross - social);
+  const taxable = Math.max(0, earned - seBasicAllowance(p.basicAllowance, earned));
+  const municipal = taxable * municipalRate;
+  const state = Math.max(0, earned - p.stateThreshold) * p.stateRate;
+  // the credit is withdrawn again as income rises past the state-tax threshold
+  const credit = Math.min(
+    municipal,
+    Math.max(
+      0,
+      Math.min(p.jobTaxCredit.cap, earned * p.jobTaxCredit.rate) -
+        Math.max(0, earned - p.jobTaxCredit.taperFrom) * p.jobTaxCredit.taperRate,
+    ),
+  );
+  return { social, taxable, tax: Math.max(0, municipal + state - credit), credit };
+}
+
+function calcSE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as SEParams;
+  const region = selectRegion((p.regions ?? []) as SERegion[], input.region);
+  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+  const rate = region?.municipalRate ?? 0;
+
+  const people = [
+    calcSEPerson(p, input.grossAnnual, input.employmentType, rate),
+    ...(married ? [calcSEPerson(p, input.spouseGrossAnnual, input.employmentType, rate)] : []),
+  ];
+  const total = (pick: (person: (typeof people)[number]) => number) =>
+    people.reduce((a, person) => a + pick(person), 0);
+
+  const incomeTax = total((x) => x.tax);
+  const social = total((x) => x.social);
+  const contributions = social > 0 ? [{ name: "Egenavgifter (self-employed)", amount: social }] : [];
+  const net = grossTotal - incomeTax - social;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
+    notes,
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      ...(social > 0
+        ? [{ label: "Social contributions", amount: social, kind: "deduction" as const }]
+        : []),
+      { label: "Taxable income after the basic allowance", amount: total((x) => x.taxable) },
+      { label: "Jobbskatteavdrag", amount: -total((x) => x.credit) || 0 },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Denmark — 8% off the top, then municipal, bottom and top-bracket tax
+// ---------------------------------------------------------------------------
+
+export interface DKRegion extends RegionOption {
+  municipalRate: number;
+  /** church tax, paid only by members of the Folkekirke */
+  churchRate: number;
+}
+
+export interface DKParams {
+  labourMarketRate: number;
+  bottomRate: number;
+  topRate: number;
+  topThreshold: number;
+  personalAllowance: number;
+  employmentAllowance: { rate: number; cap: number };
+  taxCeiling: number;
+  /** the employer's whole statutory cost, a fixed annual amount */
+  employerAnnual: number;
+  regions: DKRegion[];
+}
+
+function calcDKPerson(p: DKParams, gross: number, employmentType: string, region?: DKRegion) {
+  if (gross <= 0) return { am: 0, base: 0, taxable: 0, tax: 0 };
+  const employee = employmentType === "employee";
+  const am = employee ? gross * p.labourMarketRate : 0;
+  const base = gross - am;
+  const employmentAllowance = employee
+    ? Math.min(base * p.employmentAllowance.rate, p.employmentAllowance.cap)
+    : 0;
+  const taxable = Math.max(0, base - employmentAllowance - p.personalAllowance);
+
+  const municipal = taxable * ((region?.municipalRate ?? 0) + (region?.churchRate ?? 0));
+  const bottom = Math.max(0, base - p.personalAllowance) * p.bottomRate;
+  const top = Math.max(0, base - p.topThreshold) * p.topRate;
+  const tax = Math.min(municipal + bottom + top, base * p.taxCeiling);
+  return { am, base, taxable, tax };
+}
+
+function calcDK(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as DKParams;
+  const region = selectRegion((p.regions ?? []) as DKRegion[], input.region);
+  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const people = [
+    calcDKPerson(p, input.grossAnnual, input.employmentType, region),
+    ...(married ? [calcDKPerson(p, input.spouseGrossAnnual, input.employmentType, region)] : []),
+  ];
+  const total = (pick: (person: (typeof people)[number]) => number) =>
+    people.reduce((a, person) => a + pick(person), 0);
+
+  const am = total((x) => x.am);
+  const incomeTax = total((x) => x.tax);
+  const contributions = am > 0 ? [{ name: "Arbejdsmarkedsbidrag (8%)", amount: am }] : [];
+  const net = grossTotal - incomeTax - am;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee" ? grossTotal + p.employerAnnual : null,
+    notes,
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      ...(am > 0
+        ? [{ label: "Labour market contribution", amount: am, kind: "deduction" as const }]
+        : []),
+      { label: "Taxable income after allowances", amount: total((x) => x.taxable) },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Bulgaria — a 10% flat rate with capped contributions
+// ---------------------------------------------------------------------------
+
+export interface BGParams {
+  rate: number;
+  employeeSocialRate: number;
+  socialCeilingMonthly: number;
+  employerRate: number;
+  /** annual taxable-income relief for the first, second, third-and-later child */
+  childRelief: number[];
+  selfEmployed: { socialRate: number; expenseRate: number };
+}
+
+function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as BGParams;
+  const married = input.maritalStatus === "married";
+  const self = input.employmentType === "self_employed";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+  const ceiling = p.socialCeilingMonthly * 12;
+
+  const socialOf = (gross: number) =>
+    gross <= 0
+      ? 0
+      : self
+        ? Math.min(gross * (1 - p.selfEmployed.expenseRate), ceiling) * p.selfEmployed.socialRate
+        : Math.min(gross, ceiling) * p.employeeSocialRate;
+
+  const social = socialOf(input.grossAnnual) + (married ? socialOf(input.spouseGrossAnnual) : 0);
+  const relief = input.children > 0 ? p.childRelief[Math.min(input.children - 1, p.childRelief.length - 1)] : 0;
+  const earned = self ? grossTotal * (1 - p.selfEmployed.expenseRate) : grossTotal;
+  const taxable = Math.max(0, earned - social - relief);
+  const incomeTax = taxable * p.rate;
+
+  const contributions = [
+    { name: self ? "Social & health (self-insured)" : "Social & health insurance", amount: social },
+  ];
+  const net = grossTotal - incomeTax - social;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual: self ? null : grossTotal * (1 + p.employerRate),
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Social & health insurance", amount: social, kind: "deduction" as const },
+      { label: "Taxable income", amount: taxable },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Estonia — one rate, with a basic exemption that tapers away
+// ---------------------------------------------------------------------------
+
+export interface EEParams {
+  rate: number;
+  basicExemption: { max: number; phaseOutFrom: number; phaseOutTo: number };
+  unemploymentRate: number;
+  pensionRate: number;
+  employerSocialRate: number;
+  selfEmployed: { socialRate: number };
+}
+
+const eeExemption = (p: EEParams["basicExemption"], income: number) => {
+  if (income <= p.phaseOutFrom) return p.max;
+  if (income >= p.phaseOutTo) return 0;
+  return p.max * (1 - (income - p.phaseOutFrom) / (p.phaseOutTo - p.phaseOutFrom));
+};
+
+function calcEEPerson(p: EEParams, gross: number, employmentType: string) {
+  if (gross <= 0) return { social: 0, taxable: 0, tax: 0, exemption: 0 };
+  const self = employmentType === "self_employed";
+  const social = self
+    ? gross * p.selfEmployed.socialRate
+    : gross * (p.unemploymentRate + p.pensionRate);
+  const earned = Math.max(0, gross - social);
+  const exemption = eeExemption(p.basicExemption, earned);
+  const taxable = Math.max(0, earned - exemption);
+  return { social, taxable, tax: taxable * p.rate, exemption };
+}
+
+function calcEE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
+  const p = rule.params as unknown as EEParams;
+  const married = input.maritalStatus === "married";
+  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
+
+  const people = [
+    calcEEPerson(p, input.grossAnnual, input.employmentType),
+    ...(married ? [calcEEPerson(p, input.spouseGrossAnnual, input.employmentType)] : []),
+  ];
+  const total = (pick: (person: (typeof people)[number]) => number) =>
+    people.reduce((a, person) => a + pick(person), 0);
+
+  const social = total((x) => x.social);
+  const incomeTax = total((x) => x.tax);
+  const contributions = [
+    {
+      name:
+        input.employmentType === "employee"
+          ? "Unemployment & funded pension"
+          : "Social tax (self-employed)",
+      amount: social,
+    },
+  ];
+  const net = grossTotal - incomeTax - social;
+
+  return {
+    incomeTax,
+    contributions,
+    netAnnual: net,
+    employerCostAnnual:
+      input.employmentType === "employee" ? grossTotal * (1 + p.employerSocialRate) : null,
+    notes: [...rule.assumptions],
+    steps: [
+      { label: "Gross household income", amount: grossTotal },
+      { label: "Employee contributions", amount: social, kind: "deduction" as const },
+      { label: "Basic exemption", amount: total((x) => x.exemption) },
+      { label: "Taxable income", amount: total((x) => x.taxable) },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+      { label: "Net income", amount: net },
+    ],
+  };
+}
+
 const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => CountryResult> = {
   DE: calcDE,
   FR: calcFR,
@@ -1338,6 +1783,12 @@ const calculators: Record<string, (rule: TaxRuleDoc, input: HouseholdInput) => C
   AT: calcAT,
   CZ: calcCZ,
   RO: calcRO,
+  IE: calcIE,
+  BE: calcBE,
+  SE: calcSE,
+  DK: calcDK,
+  BG: calcBG,
+  EE: calcEE,
   "ES:beckham": calcESBeckham,
   "PT:ifici": calcPTIfici,
   "NL:ruling30": calcNLRuling30,

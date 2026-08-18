@@ -5,7 +5,7 @@ import type { EmploymentType, MaritalStatus } from "./types";
  * The currencies the URL scheme accepts. Kept here rather than derived from the
  * seed data so the parser stays free of it; a test holds the two in step.
  */
-export const SUPPORTED_CURRENCIES = ["EUR", "PLN", "CZK", "RON"];
+export const SUPPORTED_CURRENCIES = ["EUR", "PLN", "CZK", "RON", "SEK", "DKK", "BGN"];
 
 /**
  * The household inputs as the address bar carries them. Saved comparisons store

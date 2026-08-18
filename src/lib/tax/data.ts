@@ -164,6 +164,42 @@ export const costOfLiving = [
     ...PRICE_LEVEL_SOURCE,
     rents: rents("Bucharest", [500, 700, 900], [350, 500, 650]),
   },
+  {
+    countryCode: "IE",
+    priceLevel: 138.9,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Dublin", [2000, 2600, 3300], [1400, 1800, 2200]),
+  },
+  {
+    countryCode: "BE",
+    priceLevel: 111.7,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Brussels", [1100, 1450, 1850], [850, 1100, 1400]),
+  },
+  {
+    countryCode: "SE",
+    priceLevel: 118.0,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Stockholm", [1400, 1900, 2400], [950, 1250, 1600]),
+  },
+  {
+    countryCode: "DK",
+    priceLevel: 143.0,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Copenhagen", [1600, 2200, 2800], [1150, 1500, 1900]),
+  },
+  {
+    countryCode: "BG",
+    priceLevel: 54.6,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Sofia", [600, 850, 1100], [400, 550, 750]),
+  },
+  {
+    countryCode: "EE",
+    priceLevel: 84.0,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Tallinn", [700, 950, 1250], [500, 650, 850]),
+  },
 ];
 
 export const countries = [
@@ -177,6 +213,12 @@ export const countries = [
   { code: "AT", name: "Austria", currency: "EUR", flag: "🇦🇹", active: true },
   { code: "CZ", name: "Czechia", currency: "CZK", flag: "🇨🇿", active: true },
   { code: "RO", name: "Romania", currency: "RON", flag: "🇷🇴", active: true },
+  { code: "IE", name: "Ireland", currency: "EUR", flag: "🇮🇪", active: true },
+  { code: "BE", name: "Belgium", currency: "EUR", flag: "🇧🇪", active: true },
+  { code: "SE", name: "Sweden", currency: "SEK", flag: "🇸🇪", active: true },
+  { code: "DK", name: "Denmark", currency: "DKK", flag: "🇩🇰", active: true },
+  { code: "BG", name: "Bulgaria", currency: "BGN", flag: "🇧🇬", active: true },
+  { code: "EE", name: "Estonia", currency: "EUR", flag: "🇪🇪", active: true },
 ];
 
 const FX_SOURCE = {
@@ -191,6 +233,9 @@ export const exchangeRates: ExchangeRateDoc[] = [
   { base: "EUR", quote: "PLN", rate: 4.26, ...FX_SOURCE },
   { base: "EUR", quote: "CZK", rate: 24.9, ...FX_SOURCE },
   { base: "EUR", quote: "RON", rate: 4.98, ...FX_SOURCE },
+  { base: "EUR", quote: "SEK", rate: 11.35, ...FX_SOURCE },
+  { base: "EUR", quote: "DKK", rate: 7.46, ...FX_SOURCE },
+  { base: "EUR", quote: "BGN", rate: 1.95583, ...FX_SOURCE },
 ];
 
 /** the currencies a visitor may enter an income in */
@@ -646,6 +691,148 @@ export const roParams = {
   },
 };
 
+const municipalNote = (where: string, what: string) =>
+  `${what} for ${where} transcribed from the published rates; neighbouring municipalities differ by a point or more.`;
+
+export const ieParams = {
+  standardRate: 0.2,
+  higherRate: 0.4,
+  band: { single: 44000, married: 53000, secondEarnerIncrease: 35000 },
+  credits: { personal: 2000, marriedPersonal: 4000, employee: 2000, earnedIncome: 2000 },
+  usc: [
+    { upTo: 12012, rate: 0.005 },
+    { upTo: 27382, rate: 0.02 },
+    { upTo: 70044, rate: 0.03 },
+    { upTo: null, rate: 0.08 },
+  ],
+  uscExemption: 13000,
+  prsiRate: 0.041,
+  employerPrsiRate: 0.1115,
+};
+
+export const beRegions = [
+  {
+    code: "AVG",
+    name: "National average (7.5%)",
+    default: true,
+    municipalRate: 0.075,
+  },
+  {
+    code: "BRU",
+    name: "Brussels (7%)",
+    municipalRate: 0.07,
+    note: municipalNote("the Brussels-Capital Region", "Additional municipal tax"),
+  },
+  {
+    code: "ANT",
+    name: "Antwerp (8%)",
+    municipalRate: 0.08,
+    note: municipalNote("the city of Antwerp", "Additional municipal tax"),
+  },
+];
+
+export const beParams = {
+  brackets: [
+    { upTo: 16320, rate: 0.25 },
+    { upTo: 28800, rate: 0.4 },
+    { upTo: 49840, rate: 0.45 },
+    { upTo: null, rate: 0.5 },
+  ],
+  taxFreeAllowance: 10910,
+  childAllowance: [1920, 4950, 11090, 17960],
+  socialRate: 0.1307,
+  professionalExpenses: { rate: 0.3, cap: 5750 },
+  maritalQuotient: { rate: 0.3, cap: 12150 },
+  employerRate: 0.25,
+  selfEmployed: { socialRate: 0.205, ceilingAnnual: 105000 },
+  regions: beRegions,
+};
+
+export const seRegions = [
+  {
+    code: "AVG",
+    name: "National average (32.41%)",
+    default: true,
+    municipalRate: 0.3241,
+  },
+  {
+    code: "STO",
+    name: "Stockholm (29.98%)",
+    municipalRate: 0.2998,
+    note: municipalNote("Stockholm municipality", "Kommunalskatt including the regional part"),
+  },
+  {
+    code: "GOT",
+    name: "Gothenburg (33.06%)",
+    municipalRate: 0.3306,
+    note: municipalNote("Gothenburg municipality", "Kommunalskatt including the regional part"),
+  },
+];
+
+export const seParams = {
+  stateRate: 0.2,
+  stateThreshold: 625800,
+  basicAllowance: { min: 16800, max: 45300, phaseOutFrom: 180000, phaseOutRate: 0.1 },
+  jobTaxCredit: { rate: 0.1, cap: 37000, taperFrom: 625800, taperRate: 0.03 },
+  employerRate: 0.3142,
+  selfEmployed: { socialRate: 0.2897 },
+  regions: seRegions,
+};
+
+export const dkRegions = [
+  {
+    code: "AVG",
+    name: "National average (25.07%, no church tax)",
+    default: true,
+    municipalRate: 0.25068,
+    churchRate: 0,
+  },
+  {
+    code: "CPH",
+    name: "Copenhagen (23.50%)",
+    municipalRate: 0.235,
+    churchRate: 0,
+    note: municipalNote("Copenhagen municipality", "Kommuneskat"),
+  },
+  {
+    code: "AVGC",
+    name: "National average, church member (+0.65%)",
+    municipalRate: 0.25068,
+    churchRate: 0.0065,
+    note: "Kirkeskat is paid only by members of the Folkekirke and varies by parish.",
+  },
+];
+
+export const dkParams = {
+  labourMarketRate: 0.08,
+  bottomRate: 0.1201,
+  topRate: 0.15,
+  topThreshold: 611800,
+  personalAllowance: 51600,
+  employmentAllowance: { rate: 0.108, cap: 55600 },
+  taxCeiling: 0.5207,
+  employerAnnual: 2376,
+  regions: dkRegions,
+};
+
+export const bgParams = {
+  rate: 0.1,
+  employeeSocialRate: 0.1378,
+  socialCeilingMonthly: 3750,
+  employerRate: 0.1892,
+  childRelief: [6000, 12000, 18000],
+  selfEmployed: { socialRate: 0.278, expenseRate: 0.25 },
+};
+
+export const eeParams = {
+  rate: 0.22,
+  basicExemption: { max: 7848, phaseOutFrom: 14400, phaseOutTo: 25200 },
+  unemploymentRate: 0.016,
+  pensionRate: 0.02,
+  employerSocialRate: 0.338,
+  selfEmployed: { socialRate: 0.33 },
+};
+
 const eur0 = (n: number) => `€${new Intl.NumberFormat("en-IE").format(Math.round(n))}`;
 const pln0 = (n: number) => `${new Intl.NumberFormat("en-IE").format(Math.round(n))} zł`;
 
@@ -1077,6 +1264,200 @@ const rules2025: RuleSeed[] = [
       "Pension contribution charged on a base of 12 or 24 minimum wages according to income, not on actual income.",
       "Health contribution charged on income without the statutory floor and ceiling.",
       "Business expenses beyond contributions are not deducted.",
+    ],
+  },
+  {
+    countryCode: "IE",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "PAYE employee",
+    params: ieParams,
+    sourceName: "Revenue Commissioners",
+    sourceUrl: "https://www.revenue.ie/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Joint assessment for married couples, with the standard rate band widened by the second earner's income up to the transferable limit.",
+      "Personal and employee tax credits applied; no other credits (rent, medical, tuition) are modeled.",
+      "USC charged on each earner's own income, with the low-income exemption; the reduced rate for medical-card holders is not modeled.",
+      "Child Benefit is a payment outside the tax system and is not counted.",
+    ],
+  },
+  {
+    countryCode: "IE",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Self-assessed (Schedule D)",
+    params: ieParams,
+    sourceName: "Revenue Commissioners",
+    sourceUrl: "https://www.revenue.ie/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Earned Income Credit replaces the PAYE credit; the USC surcharge on non-PAYE income above €100,000 is not modeled.",
+      "Business expenses and capital allowances are not deducted.",
+    ],
+  },
+  {
+    countryCode: "BE",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Werknemer / travailleur salarié",
+    params: beParams,
+    sourceName: "FOD Financiën / SPF Finances",
+    sourceUrl: "https://financien.belgium.be/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Lump-sum professional expenses at 30% up to the statutory cap; actual expenses are not modeled.",
+      "The marital quotient transfers up to 30% of the higher income to a lower-earning spouse, capped.",
+      "The tax-free allowance and child supplements are granted at the lowest bracket rate.",
+      "Municipal surcharge defaults to the national average; picking a municipality applies its own rate.",
+      "The special social security contribution and the werkbonus are not modeled.",
+    ],
+  },
+  {
+    countryCode: "BE",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Zelfstandige / indépendant",
+    params: beParams,
+    sourceName: "FOD Financiën / RSVZ",
+    sourceUrl: "https://financien.belgium.be/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Social contributions at the standard rate on net professional income up to the highest bracket ceiling; quarterly minimums are not enforced.",
+      "The same lump-sum professional expenses are applied as for employees, which understates real business costs.",
+    ],
+  },
+  {
+    countryCode: "SE",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Anställd (kommunal- och statlig skatt)",
+    params: seParams,
+    sourceName: "Skatteverket",
+    sourceUrl: "https://www.skatteverket.se/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Municipal tax defaults to the national average; picking a municipality applies its own rate.",
+      "The grundavdrag is approximated by a straight taper between its statutory floor and ceiling rather than by the official table.",
+      "The jobbskatteavdrag is approximated as a proportion of earned income up to a cap, withdrawn again above the state-tax threshold; the official formula depends on the price base amount and age.",
+      "The employee's 7% pension contribution is fully credited against tax in practice and is therefore not shown.",
+      "Figures are in Swedish krona.",
+    ],
+  },
+  {
+    countryCode: "SE",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Enskild firma (egenavgifter)",
+    params: seParams,
+    sourceName: "Skatteverket",
+    sourceUrl: "https://www.skatteverket.se/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Egenavgifter at the standard rate on profit; the reduced rate for new businesses is not modeled.",
+      "Periodiseringsfond and expansionsfond, which most sole traders use to smooth profit, are not modeled.",
+    ],
+  },
+  {
+    countryCode: "DK",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Lønmodtager (A-indkomst)",
+    params: dkParams,
+    sourceName: "Skattestyrelsen",
+    sourceUrl: "https://skat.dk/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "The 8% labour market contribution is taken first; every later tax is charged on what remains.",
+      "Municipal tax defaults to the national average; church tax applies only if the church-member option is chosen.",
+      "The employment allowance and personal allowance are applied; the job allowance and pension deductions are not.",
+      "The tax ceiling caps the combined rate.",
+      "The employer's statutory cost is little more than ATP — Danish employer contributions are famously low.",
+      "Figures are in Danish kroner.",
+    ],
+  },
+  {
+    countryCode: "DK",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Selvstændig (personlig virksomhed)",
+    params: dkParams,
+    sourceName: "Skattestyrelsen",
+    sourceUrl: "https://skat.dk/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Modeled outside the virksomhedsordning, which most Danish sole traders use and which changes the outcome substantially.",
+      "No labour market contribution or employment allowance is applied to business profit.",
+    ],
+  },
+  {
+    countryCode: "BG",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Трудов договор (плосък данък 10%)",
+    params: bgParams,
+    sourceName: "Национална агенция за приходите",
+    sourceUrl: "https://nra.bg/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Employee social and health contributions applied at the combined rate up to the maximum insurable income.",
+      "Child tax relief is applied as a deduction from the annual taxable base, claimed once per household.",
+      "Figures are in Bulgarian lev, which is pegged to the euro.",
+    ],
+  },
+  {
+    countryCode: "BG",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "Свободна професия (10%)",
+    params: bgParams,
+    sourceName: "Национална агенция за приходите",
+    sourceUrl: "https://nra.bg/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Statutory 25% lump-sum expense recognition for liberal professions.",
+      "Self-insured contributions on the declared base up to the maximum insurable income; the statutory minimum base is not enforced.",
+    ],
+  },
+  {
+    countryCode: "EE",
+    taxYear: 2025,
+    employmentType: "employee",
+    regimeName: "Töötaja (22% tulumaks)",
+    params: eeParams,
+    sourceName: "Maksu- ja Tolliamet",
+    sourceUrl: "https://www.emta.ee/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Rate of 22% from 2025; the basic exemption tapers to zero between the statutory bounds.",
+      "Employee pays unemployment insurance and the second-pillar pension contribution at the default rate; the raised 4% and 6% options are not modeled.",
+      "Social tax of 33% is an employer cost and is shown as such, not deducted from the employee.",
+    ],
+  },
+  {
+    countryCode: "EE",
+    taxYear: 2025,
+    employmentType: "self_employed",
+    regimeName: "FIE (füüsilisest isikust ettevõtja)",
+    params: eeParams,
+    sourceName: "Maksu- ja Tolliamet",
+    sourceUrl: "https://www.emta.ee/",
+    status: "draft",
+    assumptions: [
+      ...commonAssumptions,
+      "Social tax of 33% is paid by the FIE on business income, with the statutory minimum obligation not enforced.",
+      "Business expenses are not deducted.",
     ],
   },
 ];
