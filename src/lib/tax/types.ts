@@ -19,6 +19,8 @@ export interface ContributionLine {
 export interface ComputationStep {
   label: string;
   amount: number;
+  /** deduction steps subtract from gross; gross minus all deductions equals net */
+  kind?: "deduction";
 }
 
 export interface CountryResult {

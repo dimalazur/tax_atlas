@@ -64,6 +64,11 @@ describe("computation steps", () => {
         const taxStep = steps.find((s) => s.label === "Income tax");
         expect(taxStep).toBeDefined();
         expect(taxStep!.amount).toBeCloseTo(r.incomeTax, 6);
+
+        const deductions = steps
+          .filter((s) => s.kind === "deduction")
+          .reduce((a, s) => a + s.amount, 0);
+        expect(grossTotal - deductions).toBeCloseTo(r.netAnnual, 6);
       });
     }
   }

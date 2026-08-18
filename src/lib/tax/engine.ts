@@ -153,7 +153,7 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 
   const steps = [
     { label: "Gross household income", amount: grossTotal },
-    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
     {
       label:
         input.maritalStatus === "married"
@@ -161,7 +161,7 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
           : "Taxable income",
       amount: taxableTotal,
     },
-    { label: "Income tax", amount: incomeTax },
+    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
     { label: "Net income", amount: net },
   ];
 
@@ -240,10 +240,10 @@ function calcFR(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 
   const steps = [
     { label: "Gross household income", amount: grossTotal },
-    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
     { label: "Taxable income after deductions", amount: taxableBeforeAbatement },
     { label: `Income per part (${parts} part${parts === 1 ? "" : "s"})`, amount: perPart },
-    { label: "Income tax", amount: incomeTax },
+    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
     { label: "Net income", amount: net },
   ];
 
@@ -329,11 +329,11 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 
   const steps = [
     { label: "Gross household income", amount: grossTotal },
-    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
     { label: "Tax base", amount: taxBase },
     { label: "Tax on base (scale)", amount: taxOnBase },
     { label: "Relief for personal & family minimum", amount: -minimumRelief },
-    { label: "Income tax", amount: incomeTax },
+    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
     { label: "Net income", amount: net },
   ];
 
@@ -401,11 +401,11 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 
   const steps = [
     { label: "Gross household income", amount: grossTotal },
-    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
     { label: "Taxable income", amount: taxableTotal },
     { label: "Tax before credits", amount: taxBeforeCredits },
     { label: "Child tax credit", amount: -childCredit },
-    { label: "Income tax", amount: incomeTax },
+    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
     { label: "Net income", amount: net },
   ];
 
@@ -540,8 +540,8 @@ function calcNL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       label: "General & labour tax credits",
       amount: -(primary.credits + spouse.credits),
     },
-    { label: "Income tax", amount: incomeTax },
-    { label: "Social contributions", amount: sum(contributions) },
+    { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
+    { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
     { label: "Net income", amount: net },
   ];
 
@@ -625,9 +625,9 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       notes: [...notes, "Linear 19% regime: no tax-free amount, no child credit, no joint filing."],
       steps: [
         { label: "Gross household income", amount: grossTotal },
-        { label: "ZUS social contributions (flat)", amount: a.zus + b.zus },
-        { label: "Health contribution (4.9%)", amount: a.health + b.health },
-        { label: "Income tax", amount: incomeTax },
+        { label: "ZUS social contributions (flat)", amount: a.zus + b.zus, kind: "deduction" as const },
+        { label: "Health contribution (4.9%)", amount: a.health + b.health, kind: "deduction" as const },
+        { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
         { label: "Net income", amount: net },
       ],
     };
@@ -667,12 +667,12 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     notes,
     steps: [
       { label: "Gross household income", amount: grossTotal },
-      { label: "ZUS social contributions", amount: a.zus + b.zus },
-      { label: "Health contribution (9%)", amount: a.health + b.health },
+      { label: "ZUS social contributions", amount: a.zus + b.zus, kind: "deduction" as const },
+      { label: "Health contribution (9%)", amount: a.health + b.health, kind: "deduction" as const },
       { label: "Tax base", amount: a.taxBase + b.taxBase },
       { label: "Tax before credits", amount: taxBeforeCredits },
       { label: "Child tax credit", amount: -childCredit },
-      { label: "Income tax", amount: incomeTax },
+      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
       { label: "Net income", amount: net },
     ],
   };

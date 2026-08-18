@@ -274,7 +274,9 @@ export function CountryPageClient({ code }: { code: string }) {
                             {s.label}
                           </span>
                           <span className={`tabular-nums ${last ? "font-semibold" : ""}`}>
-                            {s.amount < 0 ? `− ${fmt(-s.amount)}` : fmt(s.amount)}
+                            {s.kind === "deduction" || s.amount < 0
+                              ? `− ${fmt(Math.abs(s.amount))}`
+                              : fmt(s.amount)}
                           </span>
                         </div>
                       );
