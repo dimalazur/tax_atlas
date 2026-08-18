@@ -139,6 +139,14 @@ describe("staleness policy", () => {
     expect(isStale({ status: "verified", verifiedAt: daysAgo(179) }, now)).toBe(false);
   });
 
+  it("gives the last day of the window to the rule, not to the job", () => {
+    // The boundary is only pinnable here, where the clock is a parameter. The
+    // mutation reads the clock itself, so by the time it runs, a rule dated
+    // this morning 180 days ago is already older than 180 days — which is why
+    // freshness.test.ts brackets the window at 179 and 181 instead.
+    expect(isStale({ status: "verified", verifiedAt: daysAgo(180) }, now)).toBe(false);
+  });
+
   it("only verification goes stale — a draft was never a claim to begin with", () => {
     for (const status of ["draft", "stale", "unreviewed"] as const) {
       expect(isStale({ status, verifiedAt: daysAgo(400) }, now)).toBe(false);
