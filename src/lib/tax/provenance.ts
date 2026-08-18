@@ -37,7 +37,11 @@ export interface SeedData {
   rules: RuleSeed[];
   costOfLiving: CostOfLivingSeed[];
   exchangeRates: ExchangeRateDoc[];
-  /** the day the seed data was last checked against its sources */
+  /**
+   * The day the tax rules were last checked against their sources. Only the
+   * rules take their date from here — exchange rates and cost-of-living rows
+   * carry their own, because they are checked on their own cycles.
+   */
   verifiedAt: string;
 }
 
@@ -61,11 +65,7 @@ export function buildSeedDocuments(data: SeedData): SeedDocuments {
       verifiedAt: data.verifiedAt,
       status: r.status ?? "draft",
     })),
-    costOfLiving: data.costOfLiving.map((c) => ({
-      ...c,
-      verifiedAt: data.verifiedAt,
-      status: "draft" as const,
-    })),
+    costOfLiving: data.costOfLiving.map((c) => ({ ...c, status: "draft" as const })),
     exchangeRates: data.exchangeRates,
   };
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { countries } from "@/lib/tax/data";
+import { countries } from "@/lib/tax/countries";
 import { CountryPageClient } from "./CountryPageClient";
 
 export function generateStaticParams() {

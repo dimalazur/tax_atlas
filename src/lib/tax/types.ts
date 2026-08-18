@@ -134,7 +134,8 @@ export type RuleSeed = Omit<
 };
 
 /** cost-of-living rows carry their own source, but standing is set at seed time */
-export type CostOfLivingSeed = Omit<CostOfLivingDoc, "verifiedAt" | "status">;
+/** cost-of-living rows state the day they were checked; only their standing is defaulted */
+export type CostOfLivingSeed = Omit<CostOfLivingDoc, "status">;
 
 export interface CountryDoc {
   code: string;
