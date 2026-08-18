@@ -1,13 +1,11 @@
 import { selectRegion } from "../brackets";
-import type {
-  CountryResult,
-  HouseholdInput,
-  RegionOption,
-  RuleSeed,
-  TaxRuleDoc,
-} from "../types";
-import { COMMON_ASSUMPTIONS } from "./common";
-import { municipalNote } from "./common";
+import type { RegionOption, RuleSeed } from "../types";
+import {
+  COMMON_ASSUMPTIONS,
+  municipalNote,
+  perPerson,
+  type PersonContext,
+} from "./common";
 import { dkk, pc } from "./format";
 import type { CountryModule } from "./types";
 
@@ -34,7 +32,7 @@ export interface DKParams {
   regions: DKRegion[];
 }
 
-function calcDKPerson(p: DKParams, gross: number, employmentType: string, region?: DKRegion) {
+function assessDK(p: DKParams, { gross, employmentType, region }: PersonContext<DKRegion>) {
   if (gross <= 0) return { am: 0, base: 0, taxable: 0, tax: 0 };
   const employee = employmentType === "employee";
   const am = employee ? gross * p.labourMarketRate : 0;
@@ -51,43 +49,23 @@ function calcDKPerson(p: DKParams, gross: number, employmentType: string, region
   return { am, base, taxable, tax };
 }
 
-function calcDK(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as DKParams;
-  const region = selectRegion((p.regions ?? []) as DKRegion[], input.region);
-  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-
-  const people = [
-    calcDKPerson(p, input.grossAnnual, input.employmentType, region),
-    ...(married ? [calcDKPerson(p, input.spouseGrossAnnual, input.employmentType, region)] : []),
-  ];
-  const total = (pick: (person: (typeof people)[number]) => number) =>
-    people.reduce((a, person) => a + pick(person), 0);
-
-  const am = total((x) => x.am);
-  const incomeTax = total((x) => x.tax);
-  const contributions = am > 0 ? [{ name: "Arbejdsmarkedsbidrag (8%)", amount: am }] : [];
-  const net = grossTotal - incomeTax - am;
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual:
-      input.employmentType === "employee" ? grossTotal + p.employerAnnual : null,
-    notes,
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      ...(am > 0
-        ? [{ label: "Labour market contribution", amount: am, kind: "deduction" as const }]
-        : []),
-      { label: "Taxable income after allowances", amount: total((x) => x.taxable) },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
-  };
-}
+const calcDK = perPerson({
+  assess: assessDK,
+  household: (p, { grossTotal, total }) => {
+    const am = total((x) => x.am);
+    return {
+      incomeTax: total((x) => x.tax),
+      contributions: am > 0 ? [{ name: "Arbejdsmarkedsbidrag (8%)", amount: am }] : [],
+      employerCost: grossTotal + p.employerAnnual,
+      steps: [
+        ...(am > 0
+          ? [{ label: "Labour market contribution", amount: am, kind: "deduction" as const }]
+          : []),
+        { label: "Taxable income after allowances", amount: total((x) => x.taxable) },
+      ],
+    };
+  },
+});
 
 const dkRegions: DKRegion[] = [
   {

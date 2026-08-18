@@ -1,10 +1,5 @@
-import type {
-  CountryResult,
-  HouseholdInput,
-  RuleSeed,
-  TaxRuleDoc,
-} from "../types";
-import { COMMON_ASSUMPTIONS, sum } from "./common";
+import type { RuleSeed } from "../types";
+import { COMMON_ASSUMPTIONS, perPerson, sum, type PersonContext } from "./common";
 import { pc, ron } from "./format";
 import type { CountryModule } from "./types";
 
@@ -27,7 +22,7 @@ export interface ROParams {
   };
 }
 
-function calcROPerson(p: ROParams, gross: number, employmentType: string) {
+function assessRO(p: ROParams, { gross, employmentType }: PersonContext) {
   if (gross <= 0) return { cas: 0, cass: 0, taxable: 0, tax: 0 };
 
   if (employmentType === "self_employed") {
@@ -51,41 +46,24 @@ function calcROPerson(p: ROParams, gross: number, employmentType: string) {
   return { cas, cass, taxable, tax: taxable * p.rate };
 }
 
-function calcRO(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as ROParams;
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-
-  const people = [
-    calcROPerson(p, input.grossAnnual, input.employmentType),
-    ...(married ? [calcROPerson(p, input.spouseGrossAnnual, input.employmentType)] : []),
-  ];
-  const total = (pick: (person: (typeof people)[number]) => number) =>
-    people.reduce((a, person) => a + pick(person), 0);
-
-  const incomeTax = total((x) => x.tax);
-  const contributions = [
-    { name: "Pension contribution (CAS)", amount: total((x) => x.cas) },
-    { name: "Health contribution (CASS)", amount: total((x) => x.cass) },
-  ];
-  const net = grossTotal - incomeTax - sum(contributions);
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual:
-      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
-    notes: [...rule.assumptions],
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      { label: "Pension & health contributions", amount: sum(contributions), kind: "deduction" as const },
-      { label: "Taxable income", amount: total((x) => x.taxable) },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
-  };
-}
+const calcRO = perPerson({
+  assess: assessRO,
+  household: (p, { grossTotal, total }) => {
+    const contributions = [
+      { name: "Pension contribution (CAS)", amount: total((x) => x.cas) },
+      { name: "Health contribution (CASS)", amount: total((x) => x.cass) },
+    ];
+    return {
+      incomeTax: total((x) => x.tax),
+      contributions,
+      employerCost: grossTotal * (1 + p.employerRate),
+      steps: [
+        { label: "Pension & health contributions", amount: sum(contributions), kind: "deduction" },
+        { label: "Taxable income", amount: total((x) => x.taxable) },
+      ],
+    };
+  },
+});
 
 const roParams: ROParams = {
   rate: 0.1,

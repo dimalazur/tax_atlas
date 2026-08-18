@@ -1,12 +1,6 @@
 import { progressiveTax } from "../brackets";
-import type {
-  Bracket,
-  CountryResult,
-  HouseholdInput,
-  RuleSeed,
-  TaxRuleDoc,
-} from "../types";
-import { COMMON_ASSUMPTIONS, sum } from "./common";
+import type { Bracket, RuleSeed } from "../types";
+import { COMMON_ASSUMPTIONS, perPerson, sum, type PersonContext } from "./common";
 import { bracketRows, czk, pc } from "./format";
 import type { CountryModule } from "./types";
 
@@ -39,7 +33,7 @@ const czChildCredit = (credits: number[], children: number) => {
   return total;
 };
 
-function calcCZPerson(p: CZParams, gross: number, employmentType: string, children: number) {
+function assessCZ(p: CZParams, { gross, employmentType, children }: PersonContext) {
   if (gross <= 0) return { social: 0, health: 0, taxable: 0, before: 0, credits: 0, tax: 0 };
 
   const self = employmentType === "self_employed";
@@ -57,45 +51,26 @@ function calcCZPerson(p: CZParams, gross: number, employmentType: string, childr
   return { social, health, taxable, before, credits, tax: Math.max(0, before - credits) };
 }
 
-function calcCZ(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as CZParams;
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-
-  const people = [
-    calcCZPerson(p, input.grossAnnual, input.employmentType, input.children),
-    ...(married ? [calcCZPerson(p, input.spouseGrossAnnual, input.employmentType, 0)] : []),
-  ];
-  const total = (pick: (person: (typeof people)[number]) => number) =>
-    people.reduce((a, person) => a + pick(person), 0);
-
-  const incomeTax = total((x) => x.tax);
-  const contributions = [
-    { name: "Social insurance", amount: total((x) => x.social) },
-    { name: "Health insurance", amount: total((x) => x.health) },
-  ];
-  const net = grossTotal - incomeTax - sum(contributions);
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual:
-      input.employmentType === "employee"
-        ? grossTotal * (1 + p.employerSocialRate + p.employerHealthRate)
-        : null,
-    notes: [...rule.assumptions],
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      { label: "Social & health insurance", amount: sum(contributions), kind: "deduction" as const },
-      { label: "Tax base", amount: total((x) => x.taxable) },
-      { label: "Tax before credits", amount: total((x) => x.before) },
-      { label: "Personal & child credits", amount: -total((x) => x.credits) || 0 },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
-  };
-}
+const calcCZ = perPerson({
+  assess: assessCZ,
+  household: (p, { grossTotal, total }) => {
+    const contributions = [
+      { name: "Social insurance", amount: total((x) => x.social) },
+      { name: "Health insurance", amount: total((x) => x.health) },
+    ];
+    return {
+      incomeTax: total((x) => x.tax),
+      contributions,
+      employerCost: grossTotal * (1 + p.employerSocialRate + p.employerHealthRate),
+      steps: [
+        { label: "Social & health insurance", amount: sum(contributions), kind: "deduction" },
+        { label: "Tax base", amount: total((x) => x.taxable) },
+        { label: "Tax before credits", amount: total((x) => x.before) },
+        { label: "Personal & child credits", amount: -total((x) => x.credits) || 0 },
+      ],
+    };
+  },
+});
 
 const czParams: CZParams = {
   brackets: [

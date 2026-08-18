@@ -1,13 +1,6 @@
 import { progressiveTax, selectRegion } from "../brackets";
-import type {
-  Bracket,
-  CountryResult,
-  HouseholdInput,
-  RegionOption,
-  RuleSeed,
-  TaxRuleDoc,
-} from "../types";
-import { COMMON_ASSUMPTIONS } from "./common";
+import type { Bracket, RegionOption, RuleSeed } from "../types";
+import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
 import type { CountryModule, ParameterRow } from "./types";
 
@@ -56,8 +49,9 @@ function itEmploymentCredit(pieces: ITCreditPiece[], income: number): number {
   return 0;
 }
 
-function calcITPerson(p: ITParams, gross: number, employmentType: string, surcharge: number) {
+function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<ITRegion>) {
   if (gross <= 0) return { social: 0, taxable: 0, irpef: 0, credit: 0, local: 0 };
+  const surcharge = (region?.regionalRate ?? 0) + (region?.municipalRate ?? 0);
   const employee = employmentType === "employee";
   const social = gross * (employee ? p.employeeSocialRate : p.selfEmployed.socialRate);
   const taxable = Math.max(0, gross - social);
@@ -72,54 +66,33 @@ function calcITPerson(p: ITParams, gross: number, employmentType: string, surcha
   };
 }
 
-function calcIT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as ITParams;
-  const region = selectRegion(p.regions ?? [], input.region);
-  const surcharge = (region?.regionalRate ?? 0) + (region?.municipalRate ?? 0);
-  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
-  const married = input.maritalStatus === "married";
-
-  // IRPEF is assessed individually; a couple is two separate assessments
-  const people = [
-    calcITPerson(p, input.grossAnnual, input.employmentType, surcharge),
-    ...(married ? [calcITPerson(p, input.spouseGrossAnnual, input.employmentType, surcharge)] : []),
-  ];
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-  const total = (pick: (person: (typeof people)[number]) => number) =>
-    people.reduce((a, person) => a + pick(person), 0);
-
-  const social = total((x) => x.social);
-  const irpef = total((x) => x.irpef);
-  const local = total((x) => x.local);
-  const incomeTax = irpef + local;
-  const contributions = [
-    {
-      name: input.employmentType === "employee" ? "INPS (employee)" : "Gestione separata",
-      amount: social,
-    },
-  ];
-  const net = grossTotal - incomeTax - social;
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual:
-      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
-    notes,
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      { label: "Social contributions", amount: social, kind: "deduction" as const },
-      { label: "Taxable income", amount: total((x) => x.taxable) },
-      { label: "IRPEF before credits", amount: irpef + total((x) => x.credit) },
-      { label: "Employment credit", amount: -total((x) => x.credit) || 0 },
-      { label: "IRPEF", amount: irpef },
-      { label: "Regional & municipal surcharge", amount: local },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
-  };
-}
+// IRPEF is assessed individually; a couple is two separate assessments
+const calcIT = perPerson({
+  assess: assessIT,
+  household: (p, { grossTotal, employmentType, total }) => {
+    const social = total((x) => x.social);
+    const irpef = total((x) => x.irpef);
+    const local = total((x) => x.local);
+    return {
+      incomeTax: irpef + local,
+      contributions: [
+        {
+          name: employmentType === "employee" ? "INPS (employee)" : "Gestione separata",
+          amount: social,
+        },
+      ],
+      employerCost: grossTotal * (1 + p.employerRate),
+      steps: [
+        { label: "Social contributions", amount: social, kind: "deduction" },
+        { label: "Taxable income", amount: total((x) => x.taxable) },
+        { label: "IRPEF before credits", amount: irpef + total((x) => x.credit) },
+        { label: "Employment credit", amount: -total((x) => x.credit) || 0 },
+        { label: "IRPEF", amount: irpef },
+        { label: "Regional & municipal surcharge", amount: local },
+      ],
+    };
+  },
+});
 
 const surchargeNote = (where: string) =>
   `Addizionale regionale and comunale rates for ${where} transcribed from the published tables; municipal rates vary by comune and exemption thresholds are not modeled.`;

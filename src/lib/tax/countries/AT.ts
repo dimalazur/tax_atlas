@@ -1,12 +1,6 @@
 import { progressiveTax } from "../brackets";
-import type {
-  Bracket,
-  CountryResult,
-  HouseholdInput,
-  RuleSeed,
-  TaxRuleDoc,
-} from "../types";
-import { COMMON_ASSUMPTIONS } from "./common";
+import type { Bracket, RuleSeed } from "../types";
+import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
 import type { CountryModule } from "./types";
 
@@ -36,7 +30,7 @@ export interface ATParams {
   };
 }
 
-function calcATPerson(p: ATParams, gross: number, employmentType: string, children: number) {
+function assessAT(p: ATParams, { gross, employmentType, children }: PersonContext) {
   if (gross <= 0) return { social: 0, taxable: 0, tax: 0, specialTax: 0, credits: 0 };
 
   if (employmentType === "self_employed") {
@@ -69,50 +63,32 @@ function calcATPerson(p: ATParams, gross: number, employmentType: string, childr
   return { social, taxable, tax: Math.max(0, before - credits), specialTax, credits };
 }
 
-function calcAT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as ATParams;
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-
-  // assessed individually; the family bonus is claimed once per child
-  const people = [
-    calcATPerson(p, input.grossAnnual, input.employmentType, input.children),
-    ...(married ? [calcATPerson(p, input.spouseGrossAnnual, input.employmentType, 0)] : []),
-  ];
-  const total = (pick: (person: (typeof people)[number]) => number) =>
-    people.reduce((a, person) => a + pick(person), 0);
-
-  const social = total((x) => x.social);
-  const incomeTax = total((x) => x.tax) + total((x) => x.specialTax);
-  const contributions = [
-    {
-      name:
-        input.employmentType === "employee"
-          ? "Sozialversicherung (employee)"
-          : "GSVG (self-employed)",
-      amount: social,
-    },
-  ];
-  const net = grossTotal - incomeTax - social;
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual:
-      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
-    notes: [...rule.assumptions],
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      { label: "Social contributions", amount: social, kind: "deduction" as const },
-      { label: "Taxable ordinary income", amount: total((x) => x.taxable) },
-      { label: "Tax on ordinary income", amount: total((x) => x.tax) },
-      { label: "Tax on the 13th/14th salary (6%)", amount: total((x) => x.specialTax) },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
-  };
-}
+// assessed individually; the family bonus is claimed once per child
+const calcAT = perPerson({
+  assess: assessAT,
+  household: (p, { grossTotal, employmentType, total }) => {
+    const social = total((x) => x.social);
+    return {
+      incomeTax: total((x) => x.tax) + total((x) => x.specialTax),
+      contributions: [
+        {
+          name:
+            employmentType === "employee"
+              ? "Sozialversicherung (employee)"
+              : "GSVG (self-employed)",
+          amount: social,
+        },
+      ],
+      employerCost: grossTotal * (1 + p.employerRate),
+      steps: [
+        { label: "Social contributions", amount: social, kind: "deduction" },
+        { label: "Taxable ordinary income", amount: total((x) => x.taxable) },
+        { label: "Tax on ordinary income", amount: total((x) => x.tax) },
+        { label: "Tax on the 13th/14th salary (6%)", amount: total((x) => x.specialTax) },
+      ],
+    };
+  },
+});
 
 const atParams: ATParams = {
   brackets: [

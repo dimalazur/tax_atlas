@@ -1,13 +1,11 @@
 import { selectRegion } from "../brackets";
-import type {
-  CountryResult,
-  HouseholdInput,
-  RegionOption,
-  RuleSeed,
-  TaxRuleDoc,
-} from "../types";
-import { COMMON_ASSUMPTIONS } from "./common";
-import { municipalNote } from "./common";
+import type { RegionOption, RuleSeed } from "../types";
+import {
+  COMMON_ASSUMPTIONS,
+  municipalNote,
+  perPerson,
+  type PersonContext,
+} from "./common";
 import { pc, sek } from "./format";
 import type { CountryModule } from "./types";
 
@@ -36,8 +34,9 @@ const seBasicAllowance = (p: SEParams["basicAllowance"], income: number) =>
     Math.min(p.max, p.max - Math.max(0, income - p.phaseOutFrom) * p.phaseOutRate),
   );
 
-function calcSEPerson(p: SEParams, gross: number, employmentType: string, municipalRate: number) {
+function assessSE(p: SEParams, { gross, employmentType, region }: PersonContext<SERegion>) {
   if (gross <= 0) return { social: 0, taxable: 0, tax: 0, credit: 0 };
+  const municipalRate = region?.municipalRate ?? 0;
   const self = employmentType === "self_employed";
   const social = self ? gross * p.selfEmployed.socialRate : 0;
   const earned = Math.max(0, gross - social);
@@ -56,45 +55,25 @@ function calcSEPerson(p: SEParams, gross: number, employmentType: string, munici
   return { social, taxable, tax: Math.max(0, municipal + state - credit), credit };
 }
 
-function calcSE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as SEParams;
-  const region = selectRegion((p.regions ?? []) as SERegion[], input.region);
-  const notes = [...rule.assumptions, ...(region?.note ? [region.note] : [])];
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-  const rate = region?.municipalRate ?? 0;
-
-  const people = [
-    calcSEPerson(p, input.grossAnnual, input.employmentType, rate),
-    ...(married ? [calcSEPerson(p, input.spouseGrossAnnual, input.employmentType, rate)] : []),
-  ];
-  const total = (pick: (person: (typeof people)[number]) => number) =>
-    people.reduce((a, person) => a + pick(person), 0);
-
-  const incomeTax = total((x) => x.tax);
-  const social = total((x) => x.social);
-  const contributions = social > 0 ? [{ name: "Egenavgifter (self-employed)", amount: social }] : [];
-  const net = grossTotal - incomeTax - social;
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual:
-      input.employmentType === "employee" ? grossTotal * (1 + p.employerRate) : null,
-    notes,
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      ...(social > 0
-        ? [{ label: "Social contributions", amount: social, kind: "deduction" as const }]
-        : []),
-      { label: "Taxable income after the basic allowance", amount: total((x) => x.taxable) },
-      { label: "Jobbskatteavdrag", amount: -total((x) => x.credit) || 0 },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
-  };
-}
+const calcSE = perPerson({
+  assess: assessSE,
+  household: (p, { grossTotal, total }) => {
+    const social = total((x) => x.social);
+    return {
+      incomeTax: total((x) => x.tax),
+      contributions:
+        social > 0 ? [{ name: "Egenavgifter (self-employed)", amount: social }] : [],
+      employerCost: grossTotal * (1 + p.employerRate),
+      steps: [
+        ...(social > 0
+          ? [{ label: "Social contributions", amount: social, kind: "deduction" as const }]
+          : []),
+        { label: "Taxable income after the basic allowance", amount: total((x) => x.taxable) },
+        { label: "Jobbskatteavdrag", amount: -total((x) => x.credit) || 0 },
+      ],
+    };
+  },
+});
 
 const seRegions: SERegion[] = [
   {

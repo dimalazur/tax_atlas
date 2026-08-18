@@ -1,10 +1,5 @@
-import type {
-  CountryResult,
-  HouseholdInput,
-  RuleSeed,
-  TaxRuleDoc,
-} from "../types";
-import { COMMON_ASSUMPTIONS } from "./common";
+import type { RuleSeed } from "../types";
+import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { eur, pc } from "./format";
 import type { CountryModule } from "./types";
 
@@ -27,7 +22,7 @@ const eeExemption = (p: EEParams["basicExemption"], income: number) => {
   return p.max * (1 - (income - p.phaseOutFrom) / (p.phaseOutTo - p.phaseOutFrom));
 };
 
-function calcEEPerson(p: EEParams, gross: number, employmentType: string) {
+function assessEE(p: EEParams, { gross, employmentType }: PersonContext) {
   if (gross <= 0) return { social: 0, taxable: 0, tax: 0, exemption: 0 };
   const self = employmentType === "self_employed";
   const social = self
@@ -39,48 +34,30 @@ function calcEEPerson(p: EEParams, gross: number, employmentType: string) {
   return { social, taxable, tax: taxable * p.rate, exemption };
 }
 
-function calcEE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
-  const p = rule.params as unknown as EEParams;
-  const married = input.maritalStatus === "married";
-  const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
-
-  const people = [
-    calcEEPerson(p, input.grossAnnual, input.employmentType),
-    ...(married ? [calcEEPerson(p, input.spouseGrossAnnual, input.employmentType)] : []),
-  ];
-  const total = (pick: (person: (typeof people)[number]) => number) =>
-    people.reduce((a, person) => a + pick(person), 0);
-
-  const social = total((x) => x.social);
-  const incomeTax = total((x) => x.tax);
-  const contributions = [
-    {
-      name:
-        input.employmentType === "employee"
-          ? "Unemployment & funded pension"
-          : "Social tax (self-employed)",
-      amount: social,
-    },
-  ];
-  const net = grossTotal - incomeTax - social;
-
-  return {
-    incomeTax,
-    contributions,
-    netAnnual: net,
-    employerCostAnnual:
-      input.employmentType === "employee" ? grossTotal * (1 + p.employerSocialRate) : null,
-    notes: [...rule.assumptions],
-    steps: [
-      { label: "Gross household income", amount: grossTotal },
-      { label: "Employee contributions", amount: social, kind: "deduction" as const },
-      { label: "Basic exemption", amount: total((x) => x.exemption) },
-      { label: "Taxable income", amount: total((x) => x.taxable) },
-      { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
-      { label: "Net income", amount: net },
-    ],
-  };
-}
+const calcEE = perPerson({
+  assess: assessEE,
+  household: (p, { grossTotal, employmentType, total }) => {
+    const social = total((x) => x.social);
+    return {
+      incomeTax: total((x) => x.tax),
+      contributions: [
+        {
+          name:
+            employmentType === "employee"
+              ? "Unemployment & funded pension"
+              : "Social tax (self-employed)",
+          amount: social,
+        },
+      ],
+      employerCost: grossTotal * (1 + p.employerSocialRate),
+      steps: [
+        { label: "Employee contributions", amount: social, kind: "deduction" },
+        { label: "Basic exemption", amount: total((x) => x.exemption) },
+        { label: "Taxable income", amount: total((x) => x.taxable) },
+      ],
+    };
+  },
+});
 
 const eeParams: EEParams = {
   rate: 0.22,
