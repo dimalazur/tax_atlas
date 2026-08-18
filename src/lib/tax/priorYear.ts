@@ -1,5 +1,5 @@
 import { calculate, selectRule } from "./engine";
-import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
+import type { HouseholdInput, TaxRuleDoc } from "./types";
 
 /**
  * Last year's outcome beside this year's, measured in whatever currency the
@@ -23,13 +23,18 @@ export interface PriorYear {
  */
 export function priorYearOf(
   rules: TaxRuleDoc[],
-  employmentType: EmploymentType,
   rule: TaxRuleDoc,
   input: HouseholdInput,
   net: number,
   toCallersCurrency: (local: number) => number = (n) => n,
 ): PriorYear | null {
-  const prev = selectRule(rules, rule.countryCode, employmentType, rule.taxYear - 1, rule.regime);
+  const prev = selectRule(
+    rules,
+    rule.countryCode,
+    input.employmentType,
+    rule.taxYear - 1,
+    rule.regime,
+  );
   if (!prev || prev.taxYear !== rule.taxYear - 1) return null;
 
   const priorNet = toCallersCurrency(calculate(prev, input).netAnnual);

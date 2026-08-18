@@ -120,6 +120,6 @@ export function buildCountryModel({
         colorSlot: r.employmentType === "employee" ? 2 : 3,
         points: netAt(r, r.employmentType),
       })),
-    priorYear: priorYearOf(rules, snapshot.employmentType, rule, input, result.netAnnual),
+    priorYear: priorYearOf(rules, rule, input, result.netAnnual),
   };
 }

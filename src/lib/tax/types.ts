@@ -133,7 +133,6 @@ export type RuleSeed = Omit<
   params: object;
 };
 
-/** cost-of-living rows carry their own source, but standing is set at seed time */
 /** cost-of-living rows state the day they were checked; only their standing is defaulted */
 export type CostOfLivingSeed = Omit<CostOfLivingDoc, "status">;
 

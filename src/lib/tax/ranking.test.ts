@@ -111,9 +111,11 @@ describe("the household the visitor described", () => {
     expect(inZloty).toBeLessThan(inEuro);
   });
 
-  it("honours every currency the form can offer, not just the euro", () => {
+  it("converts from every currency the data can quote, not just the euro", () => {
     // Each non-euro currency has to move the answer; a currency silently read as
-    // euros would leave the net identical and go unnoticed on screen.
+    // euros would leave the net identical and go unnoticed on screen. This pins
+    // the tax layer's half of that bargain — whether the form hands the whole
+    // set through is a component concern, and components are not tested here.
     const inEuro = netOf("DE", { income: "60000", currency: "EUR" });
     for (const currency of SUPPORTED_CURRENCIES.filter((c) => c !== "EUR")) {
       expect(netOf("DE", { income: "60000", currency }), currency).not.toBeCloseTo(inEuro, 2);

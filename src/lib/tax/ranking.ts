@@ -131,7 +131,7 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
           result.employerCostAnnual === null ? null : localToEUR(result.employerCostAnnual),
         effectiveRate: effectiveRate(grossLocal, result.netAnnual),
         marginal: marginalRate(rule, input, MARGINAL_STEP_EUR * localFactor),
-        priorYear: priorYearOf(rules, employmentType, rule, input, netEUR, localToEUR),
+        priorYear: priorYearOf(rules, rule, input, netEUR, localToEUR),
         regionOptions: availableRegions(rule),
         regimeOptions,
         input,
