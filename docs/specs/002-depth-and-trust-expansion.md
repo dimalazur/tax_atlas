@@ -32,6 +32,7 @@ Eight increments, in recommended build order, each shippable independently:
 9. **Historical tax years** — prior-year rule sets (starting with 2024) selectable across the app, with a year-over-year net delta wherever two consecutive years exist. *(Added 2026-08-18, reversing the original out-of-scope decision.)*
 10. **Regional variation** — where a country's tax genuinely varies by region or by an opt-in local levy (Spanish autonomous-community IRPF scales, German church tax), the visitor can pick that region instead of living with a national average, with the default choice reproducing today's verified national numbers exactly. *(Added 2026-08-18, reversing the original out-of-scope decision.)*
 11. **Regime eligibility checking** — the visitor answers a few short questions about their situation once, and each special regime says whether they actually qualify for it, why not, or what is still unanswered — instead of leaving them to read the conditions and adjudicate themselves. *(Added 2026-08-18, reversing the original out-of-scope decision.)*
+12. **Housing costs** — beyond the single price-level index, the visitor can subtract a rent estimate for the dwelling they actually intend to rent, in the capital or at the national average, so the comparison reflects what is left after the largest bill of a move. *(Added 2026-08-18, reversing the original out-of-scope decision.)*
 
 ## User Stories
 
@@ -130,6 +131,16 @@ Eight increments, in recommended build order, each shippable independently:
 61. As a user, I want to apply a regime I do not (yet) qualify for anyway — clearly marked as such — so that I can model the scenario I am negotiating towards.
 62. As a skeptical user, I want the adjudication to state that it is a simplified reading of the published conditions and not a determination by the tax authority, so that nobody treats it as a ruling.
 
+### Housing costs
+
+63. As a person deciding between Amsterdam and Lisbon, I want to subtract a rent estimate from each country's net, so that the comparison reflects the money I would actually have left.
+64. As a user, I want to choose the dwelling I am really planning to rent — a one, two, or three-bedroom flat — so that a single person and a family of four do not get the same housing assumption.
+65. As a user, I want to choose between the capital and the national average, so that the comparison matches whether I am moving to the expensive city or the wider country.
+66. As a user, I want the rent subtracted per country shown on the card next to the net figure, so that I can see exactly what was taken off and disagree with it.
+67. As a user, I want the ranking to re-sort on income after housing, so that a country whose salary advantage is eaten by rent stops looking better than it is.
+68. As a user, I want the housing choice carried in the shareable URL, so that a shared link reproduces the comparison I was looking at.
+69. As a skeptical user, I want rent figures to carry their source, reference date and verification status like every other number — and to say plainly that they are market estimates for a typical flat, not quotes — so that housing depth does not overstate its own accuracy.
+
 ## Implementation Decisions
 
 - **Build order** is the numbered order above; each increment ships and is committed independently (small, human-style commits per established convention).
@@ -143,6 +154,7 @@ Eight increments, in recommended build order, each shippable independently:
 - **Historical tax years** reuse the existing schema: `taxYear` is already on every rule document, so history is additional rule documents, not a schema change. Rule selection everywhere goes through one year-aware helper (requested year, falling back to the latest available); the selected year joins the shared URL-parameter scheme. Prior-year rules are seeded as `draft` until they pass the same official-source verification as current rules, so the existing status badges and the data health page surface them honestly. The year-over-year delta is display-layer subtraction of two engine results; the engine stays year-unaware.
 - **Regional variation** stays params-as-data: a rule's params may carry a list of region options, each with a code, a display name, an optional "default" marker, an optional note stating its verification standing, and whatever country-specific parameters the region changes (an autonomic bracket scale for Spain, a church-tax rate for Germany). The engine exposes one generic helper to enumerate a rule's regions and one to resolve a requested code (unknown or absent code falls back to the region marked default), so the UI never needs to know a country's param shape. Spain's scale splits into the real state scale plus a per-region autonomic scale combined by a shared bracket-merging helper, with the default region carrying the legally-defined supplementary scale — so the default combination reproduces the current verified aggregate exactly and existing fixtures keep passing. Germany's regions are the church-tax choice (none / 8% / 9%), applied to the computed income tax and shown as its own deduction step. Countries with no regional variation expose no regions and gain no UI. Region choices are per-country UI state carried in the shared URL scheme as one compact parameter; non-default regions surface their note in the result's assumptions.
 - **Regime eligibility** is data on the regime rule, not code: alongside the human-readable condition strings, each regime rule carries an ordered list of structured checks (required employment type, a limit on tax years already resident, a bar on having been resident in the recent past, a minimum qualifying salary, and self-declared qualifying activity). The visitor's answers form one small profile carried in the shared URL scheme and shared across all countries. A pure engine function adjudicates profile against checks and returns one verdict per regime — eligible, ineligible, or unknown — plus a per-condition breakdown naming which check produced the verdict. Any failed check makes the verdict ineligible; any unanswered check makes it unknown; silence is never eligibility. The verdict is advisory: selecting a regime is never blocked by it, and every verdict carries the disclaimer that it is a simplified reading of published conditions, not a determination by a tax authority.
+- **Housing costs** extend the same cost-of-living table rather than adding a second one: a country's row carries, alongside its price level, a small rent table of monthly estimates by dwelling size and by capital-versus-national-average, with its own source and verification status. The comparison math stays in the pure TS layer next to the engine (price adjustment and rent subtraction as separate, individually testable functions) while the engine itself stays price- and rent-unaware. Housing is opt-in: with no dwelling chosen the ranking is unchanged. When both the price adjustment and housing are on, rent is subtracted first and the remainder restated in EU-average prices, with a stated caveat that the price index itself already includes housing, so the two overlap.
 - **No auth, no persistence of user inputs beyond URLs, local anonymous Convex** — all unchanged from Spec 001.
 
 ## Testing Decisions
@@ -153,7 +165,9 @@ Good tests assert external behavior at the highest existing seam, never implemen
 - **Convex seam (convex-test)** — the staleness mutation: rules verified recently stay verified, rules older than the threshold flip to stale, draft rules are untouched. Seeding invariants: every rule (including regimes) carries provenance; price-index rows carry provenance.
 - **UI seam (Playwright)** — the core loop against seeded local data: income entry → ranked cards; household change → re-rank; shared-URL reload → identical state; regime toggle → badge and re-rank; pair view → headline delta present; cost-of-living toggle → re-sort with both figures shown; data health page → counts match seeded statuses. Screenshot-free, assertion-based (roles/text), deterministic.
 
-Client-side display math (currency conversion, price-level division, per-rule age) stays untested at unit level where it is trivially exercised by the Playwright assertions above.
+- **Cost-of-living seam (vitest, part of the pure TS layer)** — price adjustment and rent subtraction: adjusting by an index of 100 is the identity; a cheaper country's adjusted net rises relative to a dearer one; choosing no dwelling leaves net untouched; a larger dwelling and the capital never cost less than a smaller one and the national average; a country missing rent data is reported as missing rather than treated as free.
+
+Client-side display math (currency conversion, per-rule age) stays untested at unit level where it is trivially exercised by the Playwright assertions above.
 
 ## Out of Scope
 
@@ -163,7 +177,8 @@ Client-side display math (currency conversion, price-level division, per-rule ag
 - Regional variation in anything other than the income-tax scale and church tax — regionally raised personal minimums, regional deductions and credits, and region-specific social-security treatment stay national and are stated as assumptions.
 - Eligibility conditions that cannot be settled by a short questionnaire — nationality and visa status, the employer's own registration or approval obligations, prior-application deadlines, and any authority discretion. The adjudication covers the conditions expressible as the structured checks above and says so.
 - Any claim that an eligibility verdict is binding: it is a simplified reading of published conditions, never a substitute for the tax authority's own determination.
-- Rent/housing data or any cost-of-living detail beyond the single price-level index.
+- Cost-of-living detail beyond the price-level index and the rent table: utilities, transport, childcare, healthcare and tax-adjacent local charges stay out, as do purchase prices, mortgages and city-level granularity below capital-versus-national-average.
+- Any claim that a rent figure is an offer or a quote: rents are market estimates for a typical flat, carrying their own source and status.
 - Accounts, saved comparisons, or server-side persistence of user inputs.
 - Countries beyond the four named additions.
 - Automated (unreviewed) updates to tax parameters — human-approved re-verification remains the only write path, per Spec 001.
