@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
+import { RuleProvenance, RuleStatusBadge, rateStanding } from "@/components/tax/RuleProvenance";
 
 export default function MethodologyPage() {
   const ruleset = useQuery(api.calculator.getRuleset);
@@ -200,7 +200,7 @@ export default function MethodologyPage() {
           <h2 className="mb-2 text-lg font-semibold">Exchange rates</h2>
           {ruleset.exchangeRates.map((fx) => (
             <p key={`${fx.base}${fx.quote}`} className="text-sm text-muted-foreground">
-              1 {fx.base} = {fx.rate} {fx.quote} · verified {fx.verifiedAt} ·{" "}
+              1 {fx.base} = {fx.rate} {fx.quote} · {rateStanding(fx)} ·{" "}
               <a href={fx.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">
                 {fx.sourceName}
               </a>

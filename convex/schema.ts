@@ -100,5 +100,7 @@ export default defineSchema({
     sourceName: v.string(),
     sourceUrl: v.string(),
     verifiedAt: v.string(),
+    // the ECB reference day this rate came from, when automation wrote it
+    autoUpdatedAt: v.optional(v.string()),
   }).index("by_pair", ["base", "quote"]),
 });

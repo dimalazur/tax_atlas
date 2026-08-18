@@ -38,6 +38,10 @@ export function RuleStatusBadge({ status, compact }: { status: string; compact?:
   );
 }
 
+/** the same distinction for an exchange rate, which has no status of its own */
+export const rateStanding = (fx: { verifiedAt: string; autoUpdatedAt?: string }) =>
+  fx.autoUpdatedAt ? `auto-updated ${fx.autoUpdatedAt}` : `verified ${fx.verifiedAt}`;
+
 /** the line under a result: which year, who last touched it, and from where */
 export function RuleProvenance({ rule }: { rule: RuleStanding }) {
   return (

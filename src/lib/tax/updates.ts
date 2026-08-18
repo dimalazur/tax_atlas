@@ -269,5 +269,33 @@ export function reviewUpdate(
   return { decision: "apply", changes };
 }
 
+/** how far an exchange rate may move between two automated refreshes */
+export const MAX_RATE_DRIFT = 0.1;
+
+/**
+ * The same gate, for the one feed that publishes machine-readable numbers of
+ * its own. There is no shape to check — a rate is a single number — so what is
+ * left is that it is a rate at all, and that it has not moved further than a
+ * currency moves.
+ */
+export function reviewRateUpdate(
+  current: { quote: string; rate: number },
+  rate: number,
+): { decision: "apply" | "refuse"; reason?: string } {
+  if (!Number.isFinite(rate) || rate <= 0)
+    return { decision: "refuse", reason: `${current.quote} was published as ${rate}` };
+
+  const drift = Math.abs(rate - current.rate) / current.rate;
+  if (drift > MAX_RATE_DRIFT)
+    return {
+      decision: "refuse",
+      reason: `${current.quote} moves ${(drift * 100).toFixed(1)}% since the last rate on file, past the ${(
+        MAX_RATE_DRIFT * 100
+      ).toFixed(0)}% limit`,
+    };
+
+  return { decision: "apply" };
+}
+
 /** a one-line summary of a change, for the review queue */
 export const describeChange = (c: ParamChange) => `${c.path}: ${c.from} → ${c.to}`;

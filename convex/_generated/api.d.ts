@@ -11,6 +11,7 @@
 import type * as calculator from "../calculator.js";
 import type * as comparisons from "../comparisons.js";
 import type * as crons from "../crons.js";
+import type * as exchange from "../exchange.js";
 import type * as freshness from "../freshness.js";
 import type * as seed from "../seed.js";
 import type * as tasks from "../tasks.js";
@@ -26,6 +27,7 @@ declare const fullApi: ApiFromModules<{
   calculator: typeof calculator;
   comparisons: typeof comparisons;
   crons: typeof crons;
+  exchange: typeof exchange;
   freshness: typeof freshness;
   seed: typeof seed;
   tasks: typeof tasks;

@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { RuleStatusBadge } from "@/components/tax/RuleProvenance";
+import { RuleStatusBadge, rateStanding } from "@/components/tax/RuleProvenance";
 import { describeChange } from "@/lib/tax/updates";
 
 const STALE_AFTER_DAYS = 180;
@@ -319,8 +319,8 @@ export default function DataHealthPage() {
                 key={`${fx.base}${fx.quote}`}
                 className="text-sm text-muted-foreground"
               >
-                1 {fx.base} = {fx.rate} {fx.quote} · verified {fx.verifiedAt} (
-                {ageInDays(fx.verifiedAt)} days ago) ·{" "}
+                1 {fx.base} = {fx.rate} {fx.quote} · {rateStanding(fx)} (
+                {ageInDays(fx.autoUpdatedAt ?? fx.verifiedAt)} days ago) ·{" "}
                 <a
                   href={fx.sourceUrl}
                   target="_blank"

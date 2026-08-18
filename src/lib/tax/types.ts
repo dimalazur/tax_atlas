@@ -158,4 +158,6 @@ export interface ExchangeRateDoc {
   sourceName: string;
   sourceUrl: string;
   verifiedAt: string;
+  /** the ECB reference day this rate came from, when automation wrote it */
+  autoUpdatedAt?: string;
 }
