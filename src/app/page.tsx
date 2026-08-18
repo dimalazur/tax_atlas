@@ -39,6 +39,7 @@ import { Separator } from "@/components/ui/separator";
 import { SweepChart } from "@/components/tax/SweepChart";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { SaveComparison } from "@/components/tax/SaveComparison";
+import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
 import {
   HouseholdForm,
   RegimeSelect,
@@ -370,14 +371,7 @@ function CountryCard({
                   >
                     {r.rule.regime ? `special regime · ${r.rule.regimeName}` : r.rule.regimeName}
                   </Badge>
-                  {r.rule.status !== "verified" && (
-                    <Badge
-                      variant="outline"
-                      className="border-amber-500 font-normal text-amber-600 dark:text-amber-400"
-                    >
-                      {r.rule.status === "draft" ? "draft — unverified" : "needs re-verification"}
-                    </Badge>
-                  )}
+                  {r.rule.status !== "verified" && <RuleStatusBadge status={r.rule.status} />}
                 </div>
                 <div className="mt-1 text-sm text-muted-foreground">
                   net {fmt(r.netEUR / 12, "EUR")}/month
@@ -497,15 +491,7 @@ function CountryCard({
             )}
 
             <p className="mt-4 text-xs text-muted-foreground">
-              Tax year {r.rule.taxYear} · last verified {r.rule.verifiedAt} ·{" "}
-              <a
-                href={r.rule.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="underline underline-offset-4"
-              >
-                {r.rule.sourceName}
-              </a>
+              <RuleProvenance rule={r.rule} />
             </p>
 
             <p className="mt-3 text-sm">

@@ -104,10 +104,16 @@ export interface TaxRuleDoc {
   params: Record<string, unknown>;
   sourceName: string;
   sourceUrl: string;
+  /** the day a person last checked this rule against its source */
   verifiedAt: string;
-  status: "draft" | "verified" | "stale";
+  /** the day automation last wrote to it, which is never the same thing */
+  autoUpdatedAt?: string;
+  status: RuleStatus;
   assumptions: string[];
 }
+
+/** `unreviewed` is written only by automation, `verified` only by a person */
+export type RuleStatus = "draft" | "verified" | "stale" | "unreviewed";
 
 export interface CountryDoc {
   code: string;

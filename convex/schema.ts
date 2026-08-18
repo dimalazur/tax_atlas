@@ -29,12 +29,41 @@ export default defineSchema({
     params: v.any(),
     sourceName: v.string(),
     sourceUrl: v.string(),
+    // the day a person last checked this rule against its source
     verifiedAt: v.string(),
-    status: v.union(v.literal("draft"), v.literal("verified"), v.literal("stale")),
+    // the day automation last wrote to it, which is never the same thing
+    autoUpdatedAt: v.optional(v.string()),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("verified"),
+      v.literal("stale"),
+      // written by automation through the update gate; no person has checked it
+      v.literal("unreviewed"),
+    ),
     assumptions: v.array(v.string()),
   })
     .index("by_country", ["countryCode"])
     .index("by_status", ["status"]),
+
+  // every automated proposal, applied or refused, with what it displaced
+  ruleRevisions: defineTable({
+    ruleId: v.id("taxRules"),
+    countryCode: v.string(),
+    at: v.number(),
+    decision: v.union(v.literal("applied"), v.literal("refused"), v.literal("reverted")),
+    // the guardrail that refused it; absent when it was applied
+    guardrail: v.optional(v.string()),
+    reason: v.optional(v.string()),
+    changes: v.array(v.object({ path: v.string(), from: v.number(), to: v.number() })),
+    sourceName: v.string(),
+    sourceUrl: v.string(),
+    fetchedAt: v.string(),
+    // the rule as it stood before an applied change, so reverting is restoring
+    previousParams: v.optional(v.any()),
+    previousStatus: v.optional(v.string()),
+  })
+    .index("by_rule", ["ruleId"])
+    .index("by_time", ["at"]),
 
   costOfLiving: defineTable({
     countryCode: v.string(),

@@ -14,6 +14,7 @@ import type * as crons from "../crons.js";
 import type * as freshness from "../freshness.js";
 import type * as seed from "../seed.js";
 import type * as tasks from "../tasks.js";
+import type * as updates from "../updates.js";
 
 import type {
   ApiFromModules,
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   freshness: typeof freshness;
   seed: typeof seed;
   tasks: typeof tasks;
+  updates: typeof updates;
 }>;
 
 /**

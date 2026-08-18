@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
 
 export default function MethodologyPage() {
   const ruleset = useQuery(api.calculator.getRuleset);
@@ -29,6 +30,23 @@ export default function MethodologyPage() {
             data health page
           </Link>{" "}
           for the current verification status of every rule.
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          A number reaches this site by one of two paths, and they do not carry the
+          same weight. A person reading the official source and writing the number
+          down is the only path to the{" "}
+          <span className="font-medium">verified</span> badge. Automation may also
+          move a number that an official source publishes in machine-readable form,
+          but only within a parameter set a person already approved, only from that
+          same source, only by a plausible amount, and only if the result still
+          produces a plausible household — and what it writes is badged{" "}
+          <span className="font-medium">auto-updated — unreviewed</span> until a
+          person checks it. Automation can never mark anything verified, and every
+          automated change keeps the value it replaced so it can be put back. The{" "}
+          <Link href="/data-health" className="underline underline-offset-4">
+            data health page
+          </Link>{" "}
+          lists what automation has changed lately and what it was refused.
         </p>
       </header>
 
@@ -80,27 +98,10 @@ export default function MethodologyPage() {
                         <Badge variant="secondary" className="font-normal">
                           {rule.regimeName}
                         </Badge>
-                        <Badge
-                          variant="outline"
-                          className={
-                            rule.status === "verified"
-                              ? "border-emerald-500 font-normal text-emerald-600 dark:text-emerald-400"
-                              : "border-amber-500 font-normal text-amber-600 dark:text-amber-400"
-                          }
-                        >
-                          {rule.status}
-                        </Badge>
+                        <RuleStatusBadge status={rule.status} compact />
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Tax year {rule.taxYear} · last verified {rule.verifiedAt} ·{" "}
-                        <a
-                          href={rule.sourceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="underline underline-offset-4"
-                        >
-                          {rule.sourceName}
-                        </a>
+                        <RuleProvenance rule={rule} />
                       </p>
                       <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
                         {rule.assumptions.map((a: string) => (

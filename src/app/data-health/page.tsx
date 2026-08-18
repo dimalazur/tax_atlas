@@ -5,6 +5,8 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { RuleStatusBadge } from "@/components/tax/RuleProvenance";
+import { describeChange } from "@/lib/tax/updates";
 
 const STALE_AFTER_DAYS = 180;
 
@@ -14,27 +16,16 @@ function ageInDays(verifiedAt: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(verifiedAt).getTime()) / DAY_MS));
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    verified: "border-emerald-500 text-emerald-600 dark:text-emerald-400",
-    draft: "border-amber-500 text-amber-600 dark:text-amber-400",
-    stale: "border-red-500 text-red-600 dark:text-red-400",
-  };
-  return (
-    <Badge variant="outline" className={`font-normal ${styles[status] ?? ""}`}>
-      {status}
-    </Badge>
-  );
-}
-
 export default function DataHealthPage() {
   const ruleset = useQuery(api.calculator.getRuleset);
+  const revisions = useQuery(api.updates.reviewQueue, {});
 
   const rules = ruleset?.rules ?? [];
   const counts = {
     verified: rules.filter((r) => r.status === "verified").length,
     draft: rules.filter((r) => r.status === "draft").length,
     stale: rules.filter((r) => r.status === "stale").length,
+    unreviewed: rules.filter((r) => r.status === "unreviewed").length,
   };
   const total = rules.length;
   const verifiedShare = total > 0 ? counts.verified / total : 0;
@@ -61,7 +52,11 @@ export default function DataHealthPage() {
           it is marked <span className="font-medium">verified</span>. A monthly
           check flags any rule whose verification is older than {STALE_AFTER_DAYS}{" "}
           days as <span className="font-medium">stale</span> until it is
-          re-verified. This page shows where that process stands right now.
+          re-verified. Automation can also move a published number through the
+          update gate, but what it writes stays{" "}
+          <span className="font-medium">unreviewed</span> until a person checks it,
+          and it can never mark anything verified. This page shows where that
+          process stands right now.
         </p>
       </header>
 
@@ -69,7 +64,7 @@ export default function DataHealthPage() {
 
       {ruleset && (
         <>
-          <section className="mb-8 grid gap-4 sm:grid-cols-3">
+          <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="py-4">
               <CardHeader className="px-4">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -106,6 +101,18 @@ export default function DataHealthPage() {
               <CardContent className="px-4">
                 <p className="text-3xl font-bold text-red-600 dark:text-red-400">
                   {counts.stale}
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="py-4">
+              <CardHeader className="px-4">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Auto-updated, unreviewed
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4">
+                <p className="text-3xl font-bold text-sky-600 dark:text-sky-400">
+                  {counts.unreviewed}
                 </p>
               </CardContent>
             </Card>
@@ -182,13 +189,86 @@ export default function DataHealthPage() {
                           {ageInDays(rule.verifiedAt)} d
                         </td>
                         <td className="px-3 py-2">
-                          <StatusBadge status={rule.status} />
+                          <RuleStatusBadge status={rule.status} compact />
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+            </div>
+          </section>
+
+          <section className="mb-8">
+            <h2 className="mb-1 text-lg font-semibold">What automation has done lately</h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Every proposal an automated feed has made, whether it was applied or
+              refused by the update gate. Approving one (promoting it to verified)
+              and reverting one are maintainer commands, not buttons:{" "}
+              <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                npx convex run updates:approve
+              </code>{" "}
+              and{" "}
+              <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                npx convex run updates:revert
+              </code>
+              .
+            </p>
+            {revisions === undefined && (
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            )}
+            {revisions?.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                Nothing yet — no automated feed has proposed a change to a tax rule.
+              </p>
+            )}
+            <div className="space-y-3">
+              {revisions?.map((rev) => (
+                <div key={rev._id} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-medium">
+                      {countryOf(rev.countryCode)?.name ?? rev.countryCode}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={`font-normal ${
+                        rev.decision === "applied"
+                          ? "border-sky-500 text-sky-600 dark:text-sky-400"
+                          : rev.decision === "reverted"
+                            ? "border-amber-500 text-amber-600 dark:text-amber-400"
+                            : "border-red-500 text-red-600 dark:text-red-400"
+                      }`}
+                    >
+                      {rev.decision}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      read {rev.fetchedAt.slice(0, 10)} from{" "}
+                      <a
+                        href={rev.sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-4"
+                      >
+                        {rev.sourceName}
+                      </a>
+                    </span>
+                  </div>
+                  {rev.reason && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Refused by the {rev.guardrail} guardrail: {rev.reason}
+                    </p>
+                  )}
+                  {rev.changes.length > 0 && (
+                    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                      {rev.changes.map((c) => (
+                        <li key={c.path} className="font-mono">
+                          {describeChange(c)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
             </div>
           </section>
 
@@ -199,7 +279,7 @@ export default function DataHealthPage() {
                 <p key={c.countryCode} className="text-sm text-muted-foreground">
                   {countryOf(c.countryCode)?.name ?? c.countryCode}: {c.priceLevel} (EU27 = 100,{" "}
                   {c.referenceYear}) · verified {c.verifiedAt} ({ageInDays(c.verifiedAt)} days
-                  ago) · <StatusBadge status={c.status} /> ·{" "}
+                  ago) · <RuleStatusBadge status={c.status} compact /> ·{" "}
                   <a
                     href={c.sourceUrl}
                     target="_blank"

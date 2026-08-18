@@ -21,6 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { HouseholdForm, useHouseholdState } from "@/components/tax/household";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { MiniLineChart, type MiniSeries } from "@/components/tax/MiniLineChart";
+import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
 
 const GROSS_MIN_EUR = 10000;
 const GROSS_MAX_EUR = 200000;
@@ -252,14 +253,7 @@ export function CountryPageClient({ code }: { code: string }) {
             <Badge variant="secondary" className="font-normal">
               tax year {rule.taxYear}
             </Badge>
-            {rule.status !== "verified" && (
-              <Badge
-                variant="outline"
-                className="border-amber-500 font-normal text-amber-600 dark:text-amber-400"
-              >
-                {rule.status === "draft" ? "draft — unverified" : "needs re-verification"}
-              </Badge>
-            )}
+            {rule.status !== "verified" && <RuleStatusBadge status={rule.status} />}
           </div>
         )}
       </header>
@@ -468,15 +462,7 @@ export function CountryPageClient({ code }: { code: string }) {
         <section className="mb-8">
           <h2 className="mb-2 text-lg font-semibold">Sources &amp; assumptions</h2>
           <p className="text-sm text-muted-foreground">
-            Tax year {rule.taxYear} · last verified {rule.verifiedAt} ·{" "}
-            <a
-              href={rule.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4"
-            >
-              {rule.sourceName}
-            </a>
+            <RuleProvenance rule={rule} />
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
             {(model?.result.notes ?? rule.assumptions).map((a: string) => (
