@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { parseHousing } from "@/lib/tax/cost";
 import { selectRegion } from "@/lib/tax/engine";
+import { parseSnapshot, snapshotToQuery } from "@/lib/tax/snapshot";
+import type { HouseholdSnapshot } from "@/lib/tax/snapshot";
 import type {
   EligibilityProfile,
   EmploymentType,
@@ -80,21 +81,6 @@ function usePerCountryChoice() {
   return { map, set, setMap };
 }
 
-function parsePerCountry(raw: string | null, pattern: RegExp): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const pair of (raw ?? "").split(",")) {
-    const m = pattern.exec(pair);
-    if (m) out[m[1].toUpperCase()] = m[2];
-  }
-  return out;
-}
-
-const serializePerCountry = (map: Record<string, string>) =>
-  Object.keys(map)
-    .sort()
-    .map((c) => `${c}:${map[c]}`)
-    .join(",");
-
 /** household inputs synced with the shared ?income=…&type=… URL scheme */
 export function useHouseholdState(): HouseholdState {
   const [incomeStr, setIncomeStr] = useState("60000");
@@ -132,63 +118,44 @@ export function useHouseholdState(): HouseholdState {
   );
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const num = (v: string | null) => (v && /^\d+$/.test(v) ? v : null);
-    const income = num(q.get("income"));
-    if (income) setIncomeStr(income);
-    if (q.get("currency") === "PLN") setInputCurrency("PLN");
-    if (q.get("type") === "self_employed") setEmploymentType("self_employed");
-    if (q.get("marital") === "married") setMaritalStatus("married");
-    const spouse = num(q.get("spouse"));
-    if (spouse) setSpouseIncomeStr(spouse);
-    const kids = num(q.get("children"));
-    if (kids && Number(kids) <= 5) setChildren(kids);
-    const year = q.get("year");
-    if (year && /^\d{4}$/.test(year)) setTaxYearStr(year);
-    const parsedRegions = parsePerCountry(q.get("region"), /^([A-Za-z]{2}):([A-Za-z0-9]{1,8})$/);
-    for (const c of Object.keys(parsedRegions)) parsedRegions[c] = parsedRegions[c].toUpperCase();
-    if (Object.keys(parsedRegions).length > 0) setRegions(parsedRegions);
-    const parsedRegimes = parsePerCountry(q.get("regime"), /^([A-Za-z]{2}):([a-z0-9]{1,16})$/);
-    if (Object.keys(parsedRegimes).length > 0) setRegimes(parsedRegimes);
-    const resident = q.get("resident");
-    if (resident && /^\d{1,2}$/.test(resident)) setYearsResidentStr(resident);
-    const prior = q.get("prior");
-    if (prior === "yes" || prior === "no") setRecentlyResidentStr(prior);
-    const declarations = (q.get("declare") ?? "")
-      .split(",")
-      .filter((id) => /^[a-z0-9-]{1,40}$/.test(id));
-    if (declarations.length > 0) {
-      setDeclaredMap(Object.fromEntries(declarations.map((id) => [id, true])));
-    }
-    if (q.get("col") === "1") setAdjustPrices(true);
-    const housing = q.get("housing");
-    if (housing && parseHousing(housing)) setHousingStr(housing);
+    const s = parseSnapshot(window.location.search);
+    setIncomeStr(s.income);
+    setInputCurrency(s.currency);
+    setEmploymentType(s.employmentType);
+    setMaritalStatus(s.maritalStatus);
+    setSpouseIncomeStr(s.spouseIncome);
+    setChildren(s.children);
+    setTaxYearStr(s.taxYear);
+    setRegions(s.regions);
+    setRegimes(s.regimes);
+    setYearsResidentStr(s.yearsResident);
+    setRecentlyResidentStr(s.recentlyResident);
+    setDeclaredMap(Object.fromEntries(s.declared.map((id) => [id, true])));
+    setAdjustPrices(s.adjustPrices);
+    setHousingStr(s.housing);
     setUrlReady(true);
   }, [setRegions, setRegimes]);
 
-  const search = useMemo(() => {
-    const q = new URLSearchParams();
-    q.set("income", incomeStr || "0");
-    if (inputCurrency !== "EUR") q.set("currency", inputCurrency);
-    if (employmentType !== "employee") q.set("type", employmentType);
-    if (maritalStatus !== "single") {
-      q.set("marital", maritalStatus);
-      q.set("spouse", spouseIncomeStr || "0");
-    }
-    if (children !== "0") q.set("children", children);
-    if (taxYearStr) q.set("year", taxYearStr);
-    const regionStr = serializePerCountry(regions);
-    if (regionStr) q.set("region", regionStr);
-    const regimeStr = serializePerCountry(regimes);
-    if (regimeStr) q.set("regime", regimeStr);
-    if (yearsResidentStr) q.set("resident", yearsResidentStr);
-    if (recentlyResidentStr) q.set("prior", recentlyResidentStr);
-    const declareStr = Object.keys(declared).sort().join(",");
-    if (declareStr) q.set("declare", declareStr);
-    if (adjustPrices) q.set("col", "1");
-    if (housingStr) q.set("housing", housingStr);
-    return `?${q.toString()}`;
-  }, [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices, housingStr]);
+  const search = useMemo(
+    () =>
+      snapshotToQuery({
+        income: incomeStr,
+        currency: inputCurrency === "PLN" ? "PLN" : "EUR",
+        employmentType,
+        maritalStatus,
+        spouseIncome: spouseIncomeStr,
+        children,
+        taxYear: taxYearStr,
+        regions,
+        regimes,
+        yearsResident: yearsResidentStr,
+        recentlyResident: recentlyResidentStr as HouseholdSnapshot["recentlyResident"],
+        declared: Object.keys(declared),
+        adjustPrices,
+        housing: housingStr,
+      }),
+    [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices, housingStr],
+  );
 
   useEffect(() => {
     if (!urlReady) return;

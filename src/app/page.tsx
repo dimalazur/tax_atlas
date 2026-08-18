@@ -36,6 +36,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SweepChart } from "@/components/tax/SweepChart";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
+import { SaveComparison } from "@/components/tax/SaveComparison";
 import {
   HouseholdForm,
   RegimeSelect,
@@ -200,6 +201,9 @@ export default function Home() {
             <Link href="/data-health" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
               Data health
             </Link>
+            <Link href="/saved" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              Saved
+            </Link>
           </nav>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -213,6 +217,8 @@ export default function Home() {
         years={years}
         eligibility={results?.some((r) => r.regimeOptions.length > 0)}
       />
+
+      <SaveComparison search={household.search} />
 
       {results !== null && results.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">

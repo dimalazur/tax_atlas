@@ -49,6 +49,21 @@ export default defineSchema({
     status: v.union(v.literal("draft"), v.literal("verified"), v.literal("stale")),
   }).index("by_country", ["countryCode"]),
 
+  // an account is a key its holder keeps; the server stores only its hash
+  accounts: defineTable({
+    keyHash: v.string(),
+    createdAt: v.number(),
+  }).index("by_key_hash", ["keyHash"]),
+
+  savedComparisons: defineTable({
+    accountId: v.id("accounts"),
+    name: v.string(),
+    // the same query string the address bar carries, normalized before storage
+    query: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_account", ["accountId"]),
+
   exchangeRates: defineTable({
     base: v.string(),
     quote: v.string(),
