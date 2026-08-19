@@ -18,9 +18,13 @@ export const LAUNCH_COUNTRIES = [
   "Poland",
 ];
 
-/** every ranked country card's trigger, in the order the page ranks them */
+/**
+ * Every ranked country card's trigger, in the order the page ranks them. The
+ * headline figure changes with the view, so the marker is the line every card
+ * carries in all three: the share of the payer's spend the worker keeps.
+ */
 export const cards = (page: Page): Locator =>
-  page.getByRole("button").filter({ hasText: /net €/ });
+  page.getByRole("button").filter({ hasText: /the worker keeps/ });
 
 /** the line that says which year a rule is for, when it was checked, and by whom */
 export const provenanceLines = (page: Page): Locator =>
@@ -71,7 +75,7 @@ export async function methodologyReady(page: Page): Promise<void> {
   await expect(provenanceLines(page).first()).toBeVisible();
 }
 
-/** the whole ranking as structured rows, in the order it is displayed */
+/** the whole ranking as structured rows, in the order it is displayed; net view only */
 export async function ranking(page: Page): Promise<RankedCard[]> {
   const texts = await cards(page).allInnerTexts();
   return texts.map((text) => {
@@ -87,6 +91,32 @@ export async function ranking(page: Page): Promise<RankedCard[]> {
     };
   });
 }
+
+/**
+ * Each card's headline figure and the caption naming what it is. Which figure a
+ * card leads with changes with the view — take-home, employer cost, the gross a
+ * net costs — so what is read back is the pair, never the number alone.
+ */
+export async function headlines(page: Page): Promise<{ amount: number; caption: string }[]> {
+  return (await cards(page).allInnerTexts()).map((text) => {
+    const m = /€([\d,]+)\n(.+ \/ year)/.exec(text);
+    if (!m) throw new Error(`no headline figure on a card: ${text}`);
+    return { amount: Number(m[1].replace(/,/g, "")), caption: m[2] };
+  });
+}
+
+/** what each card says the worker is left with, in the order the page ranks them */
+export async function kept(page: Page): Promise<number[]> {
+  return (await cards(page).allInnerTexts()).map((text) => {
+    const m = /keeps €([\d,]+)/.exec(text);
+    if (!m) throw new Error(`no kept figure on a card: ${text}`);
+    return Number(m[1].replace(/,/g, ""));
+  });
+}
+
+/** the countries in the order the page ranks them, whichever view is in force */
+export const rankedCountries = async (page: Page): Promise<string[]> =>
+  (await cards(page).allInnerTexts()).map((text) => text.split("\n")[2]);
 
 /** the ranking keyed by country, for comparing one state of the form against another */
 export const byCountry = (rows: RankedCard[]): Record<string, RankedCard> =>

@@ -94,6 +94,17 @@ describe("comparing two countries", () => {
     expect(viewFor("DE", "FR", { income: "" }).model).toBeNull();
   });
 
+  // The page has no view switch, so a URL written in one of the ranking's other
+  // views must not quietly turn its two columns into something else.
+  it("answers the take-home question whatever view the URL was written in", () => {
+    const asked = modelFor("DE", "FR");
+    for (const view of ["cost", "gross"] as const) {
+      const arrived = modelFor("DE", "FR", { view, targetNet: "20000" });
+      expect(arrived.a.netEUR, view).toBeCloseTo(asked.a.netEUR, 6);
+      expect(arrived.deltaEUR, view).toBeCloseTo(asked.deltaEUR, 6);
+    }
+  });
+
   it("names a country the ruleset does not have rather than showing an empty page", () => {
     const view = viewFor("DE", "XX");
     expect(view.unknown).toEqual(["XX"]);

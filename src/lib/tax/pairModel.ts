@@ -167,7 +167,14 @@ export function buildPairView(
   if (unknown.length > 0) return { model: null, unknown, failed: [] };
 
   const sides = codes.map((code) => ruleset.countries.find((c) => c.code === code)!);
-  const { ranked, failed } = rankCountries({ ...ruleset, countries: sides }, snapshot);
+  // The pair view asks one question — what each of two countries leaves this
+  // household — and offers no switch to ask another, so it states which of the
+  // ranking's views it is rather than inheriting whichever one a shared URL
+  // happened to be written in.
+  const { ranked, failed } = rankCountries(
+    { ...ruleset, countries: sides },
+    { ...snapshot, view: "net" },
+  );
 
   const [a, b] = codes.map((code) => ranked.find((r) => r.country.code === code));
   if (!a || !b) return { model: null, unknown: [], failed };

@@ -18,8 +18,7 @@ export function householdInputFor(
   rates: ExchangeRateDoc[],
   country: CountryDoc,
 ): HouseholdInput {
-  const localFactor = rateFor(rates, country.currency);
-  const local = (typed: string) => toEUR(Number(typed) || 0, snapshot.currency, rates) * localFactor;
+  const local = (typed: string) => localAmount(typed, snapshot, rates, country);
 
   return {
     grossAnnual: local(snapshot.income),
@@ -29,6 +28,20 @@ export function householdInputFor(
     employmentType: snapshot.employmentType,
     region: snapshot.regions[country.code],
   };
+}
+
+/**
+ * One figure the visitor typed, restated in a country's own currency — the one
+ * conversion every amount crossing into the engine goes through, whether it is
+ * a gross, a spouse's income, or a net being solved for.
+ */
+export function localAmount(
+  typed: string,
+  snapshot: HouseholdSnapshot,
+  rates: ExchangeRateDoc[],
+  country: CountryDoc,
+): number {
+  return toEUR(Number(typed) || 0, snapshot.currency, rates) * rateFor(rates, country.currency);
 }
 
 /** the share of gross the household does not keep; zero when there is no gross to divide by */

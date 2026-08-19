@@ -217,3 +217,202 @@ describe("the figures a card shows", () => {
     for (const r of priored) expect(r.priorYear!.year).toBe(r.rule.taxYear - 1);
   });
 });
+
+// The same countries and the same household seen from three sides. What moves
+// between the views is which figure the order is taken on — and, in the
+// gross-for-net view, where the gross itself comes from.
+describe("what the payer parts with", () => {
+  it("counts an employer's whole cost, and a client's invoice for a sole trader", () => {
+    for (const r of ask().ranked) {
+      expect(r.payerCostEUR, r.country.code).toBeCloseTo(r.employerCostEUR!, 6);
+      expect(r.payerCostEUR, r.country.code).toBeGreaterThan(r.grossEUR);
+    }
+    // nobody pays employer contributions on a contractor's invoice, so the
+    // invoice is the whole of what the payer parts with
+    for (const r of ask({ employmentType: "self_employed" }).ranked) {
+      expect(r.employerCostEUR, r.country.code).toBeNull();
+      expect(r.payerCostEUR, r.country.code).toBeCloseTo(r.grossEUR, 6);
+    }
+  });
+
+  it("states the wedge as what the payer spends less what the worker keeps", () => {
+    for (const r of ask().ranked) {
+      expect(r.wedgeEUR, r.country.code).toBeCloseTo(r.payerCostEUR - r.netEUR, 6);
+      expect(r.keptShare, r.country.code).toBeCloseTo(r.netEUR / r.payerCostEUR, 6);
+      expect(r.keptShare, r.country.code).toBeGreaterThan(0);
+      expect(r.keptShare, r.country.code).toBeLessThan(1);
+    }
+  });
+});
+
+describe("ranking by what an employer spends", () => {
+  it("puts the cheapest hire first", () => {
+    const { ranked } = ask({ view: "cost" });
+    expect(ranked).toHaveLength(countries.length);
+    for (let i = 1; i < ranked.length; i++) {
+      // to the cent, which is as far as two costs are ever told apart
+      expect(Math.round(ranked[i - 1].payerCostEUR * 100)).toBeLessThanOrEqual(
+        Math.round(ranked[i].payerCostEUR * 100),
+      );
+    }
+  });
+
+  it("is a different order from the one the employee is shown", () => {
+    const cheapest = ask({ view: "cost" }).ranked.map((r) => r.country.code);
+    const richest = ask().ranked.map((r) => r.country.code);
+    expect(cheapest).not.toEqual(richest);
+    expect([...cheapest].sort()).toEqual([...richest].sort());
+  });
+
+  // every client pays a contractor the invoice and nothing besides, so the
+  // cost is the same everywhere and the order would otherwise be arbitrary
+  it("breaks a tie on cost by what the worker keeps of it", () => {
+    const { ranked } = ask({ view: "cost", employmentType: "self_employed" });
+    for (const r of ranked) expect(r.payerCostEUR).toBeCloseTo(ranked[0].payerCostEUR, 6);
+    for (let i = 1; i < ranked.length; i++) {
+      expect(ranked[i - 1].comparedEUR).toBeGreaterThanOrEqual(ranked[i].comparedEUR);
+    }
+  });
+
+  it("changes nothing about the figures themselves", () => {
+    const byNet = ask().ranked.find((r) => r.country.code === "DE")!;
+    const byCost = ask({ view: "cost" }).ranked.find((r) => r.country.code === "DE")!;
+    expect(byCost.netEUR).toBeCloseTo(byNet.netEUR, 6);
+    expect(byCost.payerCostEUR).toBeCloseTo(byNet.payerCostEUR, 6);
+  });
+});
+
+describe("the figure a view leads with", () => {
+  it("names the figure it ranked on, in each view", () => {
+    const captions = {
+      net: "net / year",
+      cost: "employer cost / year",
+      gross: "gross needed / year",
+    } as const;
+    for (const view of ["net", "cost", "gross"] as const) {
+      const { ranked } = ask({ view, targetNet: "40000" });
+      for (const r of ranked) {
+        const where = `${view} ${r.country.code}`;
+        expect(r.headline.caption, where).toBe(captions[view]);
+        expect(r.headline.amount, where).toBeCloseTo(
+          view === "cost" ? r.payerCostEUR : view === "gross" ? r.grossEUR : r.comparedEUR,
+          6,
+        );
+      }
+    }
+  });
+
+  it("takes the order on that same figure, so the list cannot rank on a hidden one", () => {
+    for (const view of ["net", "cost", "gross"] as const) {
+      const amounts = ask({ view, targetNet: "40000" }).ranked.map((r) => r.headline.amount);
+      const expected = view === "net" ? [...amounts].sort((a, b) => b - a) : [...amounts].sort((a, b) => a - b);
+      for (const [i, amount] of amounts.entries()) {
+        expect(Math.round(amount * 100), `${view} #${i}`).toBe(Math.round(expected[i] * 100));
+      }
+    }
+  });
+
+  it("calls the cost of a contractor an invoice rather than an employer's cost", () => {
+    for (const r of ask({ view: "cost", employmentType: "self_employed" }).ranked) {
+      expect(r.headline.caption, r.country.code).toBe("invoice total / year");
+    }
+  });
+
+  it("says what the take-home figure has been adjusted for", () => {
+    expect(ask({ adjustPrices: true }).ranked[0].headline.caption).toBe("net, EU-average prices");
+    expect(ask({ housing: "capital-2" }).ranked[0].headline.caption).toBe("after rent / year");
+  });
+});
+
+describe("solving for the gross a wanted net costs", () => {
+  const wanted = (over: Partial<HouseholdSnapshot> = {}) =>
+    ask({ view: "gross", targetNet: "40000", ...over });
+
+  it("gives every country the gross that lands on the target", () => {
+    const { ranked, failed } = wanted();
+    expect(failed).toEqual([]);
+    expect(ranked).toHaveLength(countries.length);
+    for (const r of ranked) {
+      expect(r.netEUR, r.country.code).toBeCloseTo(40000, 2);
+      expect(r.grossEUR, r.country.code).toBeGreaterThan(40000);
+    }
+  });
+
+  it("asks the country where that net is cheapest to reach first", () => {
+    const { ranked } = wanted();
+    for (let i = 1; i < ranked.length; i++) {
+      expect(ranked[i - 1].grossEUR).toBeLessThanOrEqual(ranked[i].grossEUR);
+    }
+  });
+
+  it("reports every other figure at the gross it found, not at the one nobody typed", () => {
+    for (const r of wanted({ income: "999999" }).ranked) {
+      const where = r.country.code;
+      expect(r.grossEUR, where).toBeLessThan(200000);
+      expect(r.effectiveRate, where).toBeCloseTo(1 - r.netEUR / r.grossEUR, 6);
+      if (r.employerCostEUR !== null) expect(r.employerCostEUR, where).toBeGreaterThan(r.grossEUR);
+    }
+  });
+
+  it("ignores the gross the visitor last typed, since the target is the question", () => {
+    const low = wanted({ income: "10000" }).ranked.map((r) => Math.round(r.grossEUR));
+    const high = wanted({ income: "150000" }).ranked.map((r) => Math.round(r.grossEUR));
+    expect(low).toEqual(high);
+  });
+
+  // What a contractor pricing a rate is actually asking: to be left with what a
+  // salary would leave, what must the invoice say? Only holding the net equal
+  // makes the two routes comparable, which is why it is answered here.
+  it("states what the same net costs the other way round", () => {
+    for (const r of wanted().ranked) {
+      const where = r.country.code;
+      expect(r.otherWay, where).not.toBeNull();
+      expect(r.otherWay!.employmentType, where).toBe("self_employed");
+      expect(r.otherWay!.grossEUR, where).toBeGreaterThan(40000);
+      // a client owes nothing on top of an invoice, so the two are equal there
+      expect(r.otherWay!.payerCostEUR, where).toBeCloseTo(r.otherWay!.grossEUR, 6);
+    }
+  });
+
+  it("looks the other way for a sole trader too, and counts the employer's own cost", () => {
+    for (const r of wanted({ employmentType: "self_employed" }).ranked) {
+      const where = r.country.code;
+      expect(r.otherWay!.employmentType, where).toBe("employee");
+      expect(r.otherWay!.payerCostEUR, where).toBeGreaterThan(r.otherWay!.grossEUR);
+    }
+  });
+
+  it("swaps the two routes over when the visitor swaps employment type", () => {
+    const asEmployee = wanted().ranked.find((r) => r.country.code === "DE")!;
+    const asTrader = wanted({ employmentType: "self_employed" }).ranked.find(
+      (r) => r.country.code === "DE",
+    )!;
+    // the same two numbers, read from either side
+    expect(asEmployee.otherWay!.grossEUR).toBeCloseTo(asTrader.grossEUR, 4);
+    expect(asTrader.otherWay!.payerCostEUR).toBeCloseTo(asEmployee.payerCostEUR, 4);
+  });
+
+  it("asks the question only where the net is the thing held fixed", () => {
+    for (const r of ask().ranked) expect(r.otherWay, r.country.code).toBeNull();
+    for (const r of ask({ view: "cost" }).ranked) expect(r.otherWay, r.country.code).toBeNull();
+  });
+
+  it("says nothing at all until there is a target to solve for", () => {
+    expect(ask({ view: "gross", targetNet: "0" })).toEqual({ ranked: [], failed: [] });
+    expect(ask({ view: "gross", targetNet: "" })).toEqual({ ranked: [], failed: [] });
+  });
+
+  it("names the country it cannot reach rather than dropping it from the list", () => {
+    const { ranked, failed } = ask({
+      view: "gross",
+      targetNet: "40000",
+      maritalStatus: "married",
+      spouseIncome: "400000",
+    });
+    // the spouse alone already nets more than the target everywhere, so no
+    // gross of the visitor's own can land on it
+    expect(ranked).toEqual([]);
+    expect(failed).toHaveLength(countries.length);
+    for (const f of failed) expect(f.reason).toContain("net");
+  });
+});

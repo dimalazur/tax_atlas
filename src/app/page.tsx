@@ -7,6 +7,7 @@ import { api } from "../../convex/_generated/api";
 import { availableTaxYears } from "@/lib/tax/engine";
 import { countryContent } from "@/lib/tax/countries";
 import { pairSlug } from "@/lib/tax/pairModel";
+import { snapshotToQuery, type ComparisonView } from "@/lib/tax/snapshot";
 import { rankCountries, type RankedCountry } from "@/lib/tax/ranking";
 import { toEUR } from "@/lib/tax/currency";
 import { toRuleDocs } from "@/lib/tax/provenance";
@@ -27,6 +28,7 @@ import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance
 import {
   AdjustmentControls,
   HouseholdForm,
+  ViewSwitch,
   RegimeSelect,
   RegionSelect,
   useHouseholdState,
@@ -48,7 +50,7 @@ export default function Home() {
   const ruleset = useQuery(api.calculator.getRuleset);
 
   const household = useHouseholdState();
-  const { incomeStr, inputCurrency, adjustPrices, search } = household;
+  const { incomeStr, inputCurrency, adjustPrices, view, search } = household;
 
   const allRules = useMemo(() => toRuleDocs(ruleset?.rules ?? []), [ruleset]);
   const years = availableTaxYears(allRules);
@@ -104,27 +106,33 @@ export default function Home() {
         </p>
       </header>
 
+      <ViewSwitch state={household} />
+
       <HouseholdForm
         state={household}
         years={years}
         currencies={currencies}
         eligibility={results?.some((r) => r.regimeOptions.length > 0)}
+        incomeField={view === "gross" ? "target" : "gross"}
       />
 
       <SaveComparison search={household.search} />
 
-      {results !== null && results.length > 0 && <AdjustmentControls state={household} />}
+      {view === "net" && results !== null && results.length > 0 && (
+        <AdjustmentControls state={household} />
+      )}
 
       {results === null && (
         <p className="text-sm text-muted-foreground">Loading tax rules…</p>
       )}
       {results !== null && results.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Enter a gross income above to compare countries.
+          Enter {view === "gross" ? "the net you want" : "a gross income"} above to compare
+          countries.
         </p>
       )}
 
-      {results && results.length > 1 && (
+      {view === "net" && results && results.length > 1 && (
         <p className="mb-4 text-sm">
           <Link
             href={`/compare/${pairSlug(results[0].country.code, results[1].country.code)}${search}`}
@@ -144,6 +152,7 @@ export default function Home() {
             search={search}
             household={household}
             adjustPrices={adjustPrices}
+            view={view}
           />
         ))}
       </div>
@@ -157,8 +166,8 @@ export default function Home() {
               this ranking
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Their rules could not be computed, so they are reported rather than
-              dropped. The ranking above is otherwise complete.
+              They could not be placed, so they are reported rather than dropped. The
+              ranking above is otherwise complete.
             </p>
             <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
               {ranking.failed.map((f) => (
@@ -177,20 +186,22 @@ export default function Home() {
             <h2 className="mb-1 font-semibold">Net income across the salary range</h2>
             <p className="mb-4 text-xs text-muted-foreground">
               Household net (EUR) as the primary gross income varies, with your other
-              inputs held fixed. The dashed line marks your current income.
+              inputs held fixed.
+              {/* in the gross-for-net view there is no gross to mark: finding it is the question */}
+              {view !== "gross" && " The dashed line marks your current income."}
               {results.length > SWEEP_COUNTRIES &&
-                ` Showing the ${SWEEP_COUNTRIES} highest-ranked countries at your income — open a country page for the rest.`}
+                ` Showing the ${SWEEP_COUNTRIES} highest-ranked countries — open a country page for the rest.`}
             </p>
             <SweepChart
               countries={sweepCountries}
               rules={allRules}
               rates={ruleset.exchangeRates}
               household={sweepHousehold}
-              currentIncomeEUR={toEUR(
-                Number(incomeStr) || 0,
-                inputCurrency,
-                ruleset.exchangeRates,
-              )}
+              currentIncomeEUR={
+                view === "gross"
+                  ? 0
+                  : toEUR(Number(incomeStr) || 0, inputCurrency, ruleset.exchangeRates)
+              }
             />
           </CardContent>
         </Card>
@@ -207,22 +218,52 @@ export default function Home() {
   );
 }
 
+/**
+ * The card's headline is whichever figure the view in force is about, and the
+ * bar underneath it is the same proportion in both directions: how much of what
+ * the payer spends the worker keeps.
+ */
+function headlineOf(r: RankedCountry, view: ComparisonView, adjustPrices: boolean) {
+  if (view === "cost") {
+    return {
+      amount: r.payerCostEUR,
+      caption: r.employerCostEUR === null ? "invoice total / year" : "employer cost / year",
+    };
+  }
+  if (view === "gross") return { amount: r.grossEUR, caption: "gross needed / year" };
+  return {
+    amount: r.comparedEUR,
+    caption: `${r.rentEUR !== undefined ? "after rent" : "net"}${
+      adjustPrices ? ", EU-average prices" : " / year"
+    }`,
+  };
+}
+
 function CountryCard({
   rank,
   r,
   search,
   household,
   adjustPrices,
+  view,
 }: {
   rank: number;
   r: RankedCountry;
   search: string;
   household: ReturnType<typeof useHouseholdState>;
   adjustPrices: boolean;
+  view: ComparisonView;
 }) {
   const [open, setOpen] = useState(false);
-  const netShare = r.grossEUR > 0 ? Math.max(0, Math.min(1, r.netEUR / r.grossEUR)) : 0;
+  const kept = Math.max(0, Math.min(1, r.keptShare));
   const isLocalCurrency = r.country.currency !== "EUR";
+  const headline = headlineOf(r, view, adjustPrices);
+
+  // A country page answers only the take-home question, so a link out of the
+  // other two views says so rather than arriving somewhere that would read the
+  // household's own figures under a heading it never asked for.
+  const breakdownSearch =
+    view === "net" ? search : snapshotToQuery({ ...household.snapshot, view: "net" });
 
   return (
     <Card className="py-4">
@@ -244,20 +285,27 @@ function CountryCard({
                   {r.rule.status !== "verified" && <RuleStatusBadge status={r.rule.status} />}
                 </div>
                 <div className="mt-1 text-sm text-muted-foreground">
-                  net {fmt(r.netEUR / 12, "EUR")}/month
-                  {isLocalCurrency && <> · {fmt(r.netLocal, r.country.currency)}/year</>}
-                  {" · "}effective rate {pct(r.effectiveRate)}
+                  {view === "gross" ? (
+                    <>
+                      {fmt(r.grossEUR / 12, "EUR")}/month gross
+                      {isLocalCurrency && <> · {fmt(r.netLocal, r.country.currency)}/year net</>}
+                      {" · "}effective rate {pct(r.effectiveRate)}
+                    </>
+                  ) : (
+                    <>
+                      net {fmt(r.netEUR / 12, "EUR")}/month
+                      {isLocalCurrency && <> · {fmt(r.netLocal, r.country.currency)}/year</>}
+                      {" · "}effective rate {pct(r.effectiveRate)}
+                    </>
+                  )}
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-lg font-semibold tabular-nums">
-                  {fmt(r.comparedEUR, "EUR")}
+                  {fmt(headline.amount, "EUR")}
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {r.rentEUR !== undefined ? "after rent" : "net"}
-                  {adjustPrices ? ", EU-average prices" : " / year"}
-                </div>
-                {(adjustPrices || r.rentEUR !== undefined) && (
+                <div className="text-xs text-muted-foreground">{headline.caption}</div>
+                {view === "net" && (adjustPrices || r.rentEUR !== undefined) && (
                   <div className="text-xs text-muted-foreground">
                     {fmt(r.netEUR, "EUR")} nominal
                     {r.rentEUR !== undefined && <> · rent {fmt(r.rentEUR, "EUR")}</>}
@@ -266,13 +314,25 @@ function CountryCard({
                     )}
                   </div>
                 )}
+                {view !== "net" && (
+                  <div className="text-xs text-muted-foreground">
+                    keeps {fmt(r.netEUR, "EUR")} · wedge {fmt(r.wedgeEUR, "EUR")}
+                  </div>
+                )}
+                {r.otherWay && (
+                  <div className="text-xs text-muted-foreground">
+                    {r.otherWay.employmentType === "self_employed"
+                      ? `as a contractor: invoice ${fmt(r.otherWay.grossEUR, "EUR")}`
+                      : `as an employee: gross ${fmt(r.otherWay.grossEUR, "EUR")}, costing ${fmt(r.otherWay.payerCostEUR, "EUR")}`}
+                  </div>
+                )}
               </div>
             </div>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-emerald-500"
-                style={{ width: `${netShare * 100}%` }}
-              />
+            <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-l-full bg-emerald-500" style={{ width: `${kept * 100}%` }} />
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              the worker keeps {pct(r.keptShare)} of what {r.employerCostEUR === null ? "a client" : "an employer"} spends
             </div>
           </CollapsibleTrigger>
 
@@ -361,7 +421,7 @@ function CountryCard({
 
             <p className="mt-3 text-sm">
               <Link
-                href={`/country/${r.country.code.toLowerCase()}${search}`}
+                href={`/country/${r.country.code.toLowerCase()}${breakdownSearch}`}
                 className="font-medium underline underline-offset-4"
               >
                 Full {r.country.name} breakdown →

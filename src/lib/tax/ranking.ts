@@ -1,11 +1,13 @@
 import { adjustForPrices, annualRent, parseHousing, priceLevelOf } from "./cost";
 import { rateFor } from "./currency";
 import { availableRegimes, availableRegions, calculate, marginalRate, selectRule } from "./engine";
-import { effectiveRate, householdInputFor, MARGINAL_STEP_EUR } from "./householdInput";
+import { effectiveRate, householdInputFor, localAmount, MARGINAL_STEP_EUR } from "./householdInput";
 import { priorYearOf, type PriorYear } from "./priorYear";
-import type { HouseholdSnapshot } from "./snapshot";
+import type { ComparisonView, HouseholdSnapshot } from "./snapshot";
+import { grossForNet } from "./solve";
 import type {
   ContributionLine,
+  EmploymentType,
   CostOfLivingDoc,
   CountryDoc,
   CountryResult,
@@ -23,6 +25,15 @@ export interface Ruleset {
   costOfLiving?: CostOfLivingDoc[];
 }
 
+/**
+ * The figure a view ranks on and what it is called, decided together so that a
+ * card cannot label one number and print another.
+ */
+export interface Headline {
+  amount: number;
+  caption: string;
+}
+
 /** one country's place in the ranking, with every figure the card shows already in euro */
 export interface RankedCountry {
   country: CountryDoc;
@@ -35,6 +46,17 @@ export interface RankedCountry {
   incomeTaxEUR: number;
   contributionsEUR: ContributionLine[];
   employerCostEUR: number | null;
+  /**
+   * What the payer parts with altogether: an employer's total cost for an
+   * employee, and for a sole trader the invoice itself, since a client owes
+   * nothing on top of it. The two are comparable, which is the point — it is
+   * the figure a contract is priced against either way.
+   */
+  payerCostEUR: number;
+  /** the payer's spend less what the worker keeps: tax, contributions, both sides' */
+  wedgeEUR: number;
+  /** the share of the payer's spend the worker actually keeps */
+  keptShare: number;
   effectiveRate: number;
   marginal: number;
   /** last year's net beside this year's, in euro like the rest of the card */
@@ -50,6 +72,26 @@ export interface RankedCountry {
   rentLabel?: string;
   /** the figure the ranking sorts on, after whichever adjustments are switched on */
   comparedEUR: number;
+  /** the figure this view is about, named — the one the card leads with */
+  headline: Headline;
+  /**
+   * The same take-home reached the other way round: as a sole trader where the
+   * visitor asked as an employee, and as an employee where they asked as a sole
+   * trader. Only the gross-for-net view computes it, because only there is the
+   * net held fixed — which is what makes the two routes comparable at all, and
+   * what pricing a contract rate against a salary actually needs. Null outside
+   * that view, and where the country has no rule for the other way.
+   */
+  otherWay: OtherWay | null;
+}
+
+/** what the same net costs the payer if the work is done the other way round */
+export interface OtherWay {
+  employmentType: EmploymentType;
+  /** the gross — an invoice total for a sole trader — that reaches the same net */
+  grossEUR: number;
+  /** what the payer parts with altogether to buy it */
+  payerCostEUR: number;
 }
 
 /**
@@ -79,8 +121,10 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
   const rates = ruleset.exchangeRates;
   const costOfLiving = ruleset.costOfLiving ?? [];
 
-  const income = Number(snapshot.income) || 0;
-  if (income <= 0) return { ranked: [], failed: [] };
+  // two of the views are handed a gross and one the net it should produce, but
+  // all three need a figure before there is anything to rank
+  const entered = Number(snapshot.view === "gross" ? snapshot.targetNet : snapshot.income) || 0;
+  if (entered <= 0) return { ranked: [], failed: [] };
 
   const employmentType = snapshot.employmentType;
   const taxYear = snapshot.taxYear ? Number(snapshot.taxYear) : undefined;
@@ -104,7 +148,24 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
 
     const localFactor = rateFor(rates, country.currency);
     const localToEUR = (n: number) => n / localFactor;
-    const input = householdInputFor(snapshot, rates, country);
+    let input = householdInputFor(snapshot, rates, country);
+
+    // In the gross-for-net view the gross is not typed but found, and everything
+    // the card then reports — tax, contributions, employer cost, the rates —
+    // describes the household at that gross rather than at some other one.
+    if (snapshot.view === "gross") {
+      const target = localAmount(snapshot.targetNet, snapshot, rates, country);
+      const solved = grossForNet(rule, input, target);
+      if (solved === null) {
+        failed.push({
+          country,
+          rule,
+          reason: `No gross income in ${country.name} leaves this household that much net.`,
+        });
+        continue;
+      }
+      input = { ...input, grossAnnual: solved };
+    }
 
     try {
       const result = calculate(rule, input);
@@ -114,8 +175,11 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
       const rentEUR = annualRent(costOfLiving, country.code, housing);
       const capitalName = costOfLiving.find((c) => c.countryCode === country.code)?.rents
         ?.capitalName;
+      const employerCostEUR =
+        result.employerCostAnnual === null ? null : localToEUR(result.employerCostAnnual);
+      const payerCostEUR = employerCostEUR ?? localToEUR(grossLocal);
 
-      ranked.push({
+      const placed: Omit<RankedCountry, "headline"> = {
         country,
         rule,
         result,
@@ -127,8 +191,10 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
           name: c.name,
           amount: localToEUR(c.amount),
         })),
-        employerCostEUR:
-          result.employerCostAnnual === null ? null : localToEUR(result.employerCostAnnual),
+        employerCostEUR,
+        payerCostEUR,
+        wedgeEUR: payerCostEUR - netEUR,
+        keptShare: payerCostEUR > 0 ? netEUR / payerCostEUR : 0,
         effectiveRate: effectiveRate(grossLocal, result.netAnnual),
         marginal: marginalRate(rule, input, MARGINAL_STEP_EUR * localFactor),
         priorYear: priorYearOf(rules, rule, input, netEUR, localToEUR),
@@ -145,7 +211,15 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
           netEUR - (rentEUR ?? 0),
           snapshot.adjustPrices ? priceLevel : undefined,
         ),
-      });
+        otherWay:
+          snapshot.view === "gross"
+            ? otherWayTo(
+                localAmount(snapshot.targetNet, snapshot, rates, country),
+                { rules, country, taxYear, input, localToEUR },
+              )
+            : null,
+      };
+      ranked.push({ ...placed, headline: headlineFor(placed, snapshot) });
     } catch (e) {
       failed.push({
         country,
@@ -155,5 +229,81 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
     }
   }
 
-  return { ranked: ranked.sort((a, b) => b.comparedEUR - a.comparedEUR), failed };
+  return { ranked: ranked.sort(bestFirst(snapshot.view)), failed };
+}
+
+/**
+ * The same net earned the other way round. A contractor pricing a rate is
+ * asking exactly this — to be left with what a salary would leave, what must
+ * the invoice say — and the answer is only meaningful with the net held equal,
+ * which is why it is computed here and nowhere else.
+ */
+function otherWayTo(
+  targetNet: number,
+  where: {
+    rules: TaxRuleDoc[];
+    country: CountryDoc;
+    taxYear?: number;
+    input: HouseholdInput;
+    localToEUR: (n: number) => number;
+  },
+): OtherWay | null {
+  const employmentType: EmploymentType =
+    where.input.employmentType === "employee" ? "self_employed" : "employee";
+  const rule = selectRule(where.rules, where.country.code, employmentType, where.taxYear);
+  if (!rule) return null;
+
+  const input = { ...where.input, employmentType };
+  const gross = grossForNet(rule, input, targetNet);
+  if (gross === null) return null;
+
+  const result = calculate(rule, { ...input, grossAnnual: gross });
+  const grossTotal = gross + input.spouseGrossAnnual;
+  return {
+    employmentType,
+    grossEUR: where.localToEUR(grossTotal),
+    payerCostEUR: where.localToEUR(result.employerCostAnnual ?? grossTotal),
+  };
+}
+
+/** what the view is about, in one figure with its name on it */
+function headlineFor(
+  r: Omit<RankedCountry, "headline">,
+  snapshot: HouseholdSnapshot,
+): Headline {
+  if (snapshot.view === "cost") {
+    return {
+      amount: r.payerCostEUR,
+      caption: r.employerCostEUR === null ? "invoice total / year" : "employer cost / year",
+    };
+  }
+  if (snapshot.view === "gross") return { amount: r.grossEUR, caption: "gross needed / year" };
+  return {
+    amount: r.comparedEUR,
+    caption: `${r.rentEUR !== undefined ? "after rent" : "net"}${
+      snapshot.adjustPrices ? ", EU-average prices" : " / year"
+    }`,
+  };
+}
+
+/**
+ * What "best" means in each view. It is always the headline figure — the one
+ * the card leads with — so the order can never be taken on a number the page
+ * does not show. Only the direction differs: the worker wants the most left
+ * over, the payer the least spent, the negotiator the smallest gross. Cost ties
+ * — every client pays a sole trader the invoice and nothing else — fall to what
+ * the worker keeps of it.
+ */
+function bestFirst(view: ComparisonView): (a: RankedCountry, b: RankedCountry) => number {
+  if (view === "cost") {
+    // to the cent: converting a gross into a currency and back does not survive
+    // exact comparison, and costs a fraction of a cent apart are the same cost
+    const cents = (n: number) => Math.round(n * 100);
+    // the tiebreak is on nominal net, not on the adjusted figure: the price and
+    // rent switches belong to the take-home ranking, and must not decide an
+    // order on a page that neither shows them nor offers them
+    return (a, b) => cents(a.headline.amount) - cents(b.headline.amount) || b.netEUR - a.netEUR;
+  }
+  if (view === "gross") return (a, b) => a.headline.amount - b.headline.amount;
+  return (a, b) => b.headline.amount - a.headline.amount;
 }

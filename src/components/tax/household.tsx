@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HOUSING_CHOICES } from "@/lib/tax/cost";
 import { selectRegion } from "@/lib/tax/engine";
-import { parseSnapshot, snapshotToQuery } from "@/lib/tax/snapshot";
-import type { HouseholdSnapshot } from "@/lib/tax/snapshot";
+import { DEFAULT_SNAPSHOT, parseSnapshot, snapshotToQuery } from "@/lib/tax/snapshot";
+import type { ComparisonView, HouseholdSnapshot } from "@/lib/tax/snapshot";
 import type {
   EligibilityProfile,
   EmploymentType,
@@ -64,6 +64,12 @@ export interface HouseholdState {
   /** chosen dwelling as a URL value, e.g. "capital-2"; "" = housing not counted */
   housingStr: string;
   setHousingStr: (v: string) => void;
+  /** which side of the same comparison is being asked for */
+  view: ComparisonView;
+  setView: (v: ComparisonView) => void;
+  /** the net the gross-for-net view solves for, in the input currency */
+  targetNetStr: string;
+  setTargetNetStr: (v: string) => void;
   /** current inputs as one value, the shape the tax layer and the URL both take */
   snapshot: HouseholdSnapshot;
   /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
@@ -100,6 +106,8 @@ export function useHouseholdState(): HouseholdState {
   const [declared, setDeclaredMap] = useState<Record<string, boolean>>({});
   const [adjustPrices, setAdjustPrices] = useState(false);
   const [housingStr, setHousingStr] = useState("");
+  const [view, setView] = useState<ComparisonView>(DEFAULT_SNAPSHOT.view);
+  const [targetNetStr, setTargetNetStr] = useState(DEFAULT_SNAPSHOT.targetNet);
   const [urlReady, setUrlReady] = useState(false);
 
   const setDeclared = useCallback((checkId: string, value: boolean) => {
@@ -136,6 +144,8 @@ export function useHouseholdState(): HouseholdState {
     setDeclaredMap(Object.fromEntries(s.declared.map((id) => [id, true])));
     setAdjustPrices(s.adjustPrices);
     setHousingStr(s.housing);
+    setView(s.view);
+    setTargetNetStr(s.targetNet);
     setUrlReady(true);
   }, [setRegions, setRegimes]);
 
@@ -156,8 +166,10 @@ export function useHouseholdState(): HouseholdState {
       declared: Object.keys(declared),
       adjustPrices,
       housing: housingStr,
+      view,
+      targetNet: targetNetStr,
     }),
-    [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices, housingStr],
+    [incomeStr, inputCurrency, employmentType, maritalStatus, spouseIncomeStr, children, taxYearStr, regions, regimes, yearsResidentStr, recentlyResidentStr, declared, adjustPrices, housingStr, view, targetNetStr],
   );
 
   const search = useMemo(() => snapshotToQuery(snapshot), [snapshot]);
@@ -196,6 +208,10 @@ export function useHouseholdState(): HouseholdState {
     setAdjustPrices,
     housingStr,
     setHousingStr,
+    view,
+    setView,
+    targetNetStr,
+    setTargetNetStr,
     snapshot,
     search,
   };
@@ -351,6 +367,126 @@ export function EligibilityQuestions({ state }: { state: HouseholdState }) {
   );
 }
 
+/** an annual amount as the month it is usually thought in */
+const perMonth = (annual: string, currency: string) =>
+  new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format((Number(annual) || 0) / 12);
+
+/** an amount of money and the currency it is entered in, the form's one money control */
+function MoneyField({
+  id,
+  label,
+  value,
+  onChange,
+  currency,
+  currencies,
+  onCurrencyChange,
+  hint,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  currency: string;
+  currencies?: string[];
+  onCurrencyChange: (v: string) => void;
+  hint?: string;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ""))}
+        />
+        <Select value={currency} onValueChange={onCurrencyChange}>
+          <SelectTrigger className="w-24">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(currencies ?? ["EUR"]).map((c) => (
+              <SelectItem key={c} value={c}>
+                {c}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * The three sides of the same comparison, and — story by story the point of the
+ * switch — what the one in force is answering, named on screen so that no one
+ * reads a payer's cost as a worker's take-home.
+ */
+export function ViewSwitch({ state }: { state: HouseholdState }) {
+  const { view, setView, employmentType, maritalStatus, spouseIncomeStr } = state;
+  const payer = employmentType === "employee" ? "an employer" : "a client";
+  const twoEarners = maritalStatus === "married" && Number(spouseIncomeStr) > 0;
+  const options: { value: ComparisonView; label: string; says: string }[] = [
+    {
+      value: "net",
+      label: "What the worker keeps",
+      says: `Ranked by what this household takes home. You enter the gross ${
+        employmentType === "employee" ? "salary" : "invoice total"
+      }.`,
+    },
+    {
+      value: "cost",
+      label: `What ${payer} spends`,
+      says:
+        employmentType === "employee"
+          ? "Ranked by what an employer parts with altogether for this gross — cheapest hire first. You enter the gross, and the employer's own contributions are added to it."
+          : "A client owes nothing on top of an invoice, so the same invoice costs the same everywhere: these are ordered by what you keep of it, not by what the client spends.",
+    },
+    {
+      value: "gross",
+      label: "The gross a net costs",
+      says: `Ranked by the gross needed to reach the take-home you want — the country where it costs least first. You enter the net, and each country also states what the same net would cost ${
+        employmentType === "employee" ? "as a contractor" : "as an employee"
+      }.`,
+    },
+  ];
+
+  return (
+    <div className="mb-4 grid gap-2 text-sm">
+      <RadioGroup
+        value={view}
+        onValueChange={(v) => setView(v as ComparisonView)}
+        className="flex flex-wrap gap-x-5 gap-y-2"
+      >
+        {options.map((o) => (
+          <div key={o.value} className="flex items-center gap-2">
+            <RadioGroupItem value={o.value} id={`view-${o.value}`} />
+            <Label htmlFor={`view-${o.value}`} className="font-normal">
+              {o.label}
+            </Label>
+          </div>
+        ))}
+      </RadioGroup>
+      <p className="text-xs text-muted-foreground">
+        {options.find((o) => o.value === view)?.says}
+        {/* the engine costs a household, not a hire: with two earners, two employers pay */}
+        {view === "cost" && twoEarners && (
+          <>
+            {" "}
+            Both incomes are counted, so this is what both {payer === "an employer" ? "employers" : "clients"} spend together.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 /**
  * What a net figure is compared on: nominal euro, purchasing power, or what is
  * left once the rent is paid. Both the ranking and the pair view sort on the
@@ -418,6 +554,7 @@ export function HouseholdForm({
   region,
   regime,
   eligibility,
+  incomeField = "gross",
 }: {
   state: HouseholdState;
   years?: number[];
@@ -427,12 +564,20 @@ export function HouseholdForm({
   regime?: { countryCode: string; options: TaxRuleDoc[] };
   /** show the shared eligibility questions — only where a special regime is offered */
   eligibility?: boolean;
+  /**
+   * Which figure the visitor is being asked for. Only the gross-for-net view
+   * asks for a net, and only the comparison page offers that view — everywhere
+   * else the money in this form is a gross.
+   */
+  incomeField?: "gross" | "target";
 }) {
   const {
     incomeStr,
     setIncomeStr,
     inputCurrency,
     setInputCurrency,
+    targetNetStr,
+    setTargetNetStr,
     employmentType,
     setEmploymentType,
     maritalStatus,
@@ -448,29 +593,28 @@ export function HouseholdForm({
   return (
     <Card className="mb-8">
       <CardContent className="grid gap-6 pt-2 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="income">Gross annual income</Label>
-          <div className="flex gap-2">
-            <Input
-              id="income"
-              inputMode="numeric"
-              value={incomeStr}
-              onChange={(e) => setIncomeStr(e.target.value.replace(/[^0-9]/g, ""))}
-            />
-            <Select value={inputCurrency} onValueChange={setInputCurrency}>
-              <SelectTrigger className="w-24">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(currencies ?? ["EUR"]).map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        {incomeField === "target" ? (
+          <MoneyField
+            id="target-net"
+            label="Net income you want"
+            value={targetNetStr}
+            onChange={setTargetNetStr}
+            currency={inputCurrency}
+            currencies={currencies}
+            onCurrencyChange={setInputCurrency}
+            hint={`${perMonth(targetNetStr, inputCurrency)} a month, take-home`}
+          />
+        ) : (
+          <MoneyField
+            id="income"
+            label="Gross annual income"
+            value={incomeStr}
+            onChange={setIncomeStr}
+            currency={inputCurrency}
+            currencies={currencies}
+            onCurrencyChange={setInputCurrency}
+          />
+        )}
 
         <div className="grid gap-2">
           <Label>Employment type</Label>

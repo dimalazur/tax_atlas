@@ -276,7 +276,7 @@ Client-side display math (currency conversion, per-rule age) stays untested at u
 
 Built and in the product: the data health page (with the automated-update review queue), the country pages, the four special regimes, cost-of-living and housing, all seventeen countries, both test seams, historical years, regional variation, eligibility checking, saved comparisons, the automated write path with its gate and the ECB feed, and Iceland.
 
-Not built: **increment 4** (this entry) and **increment 6**, the employer-cost/reverse view — no view-mode switch and no gross-for-net solver exists, though the engine already computes employer cost and displays it as a line.
+Not built: **increment 4** (this entry) and **increment 6**, the employer-cost/reverse view — no view-mode switch and no gross-for-net solver exists, though the engine already computes employer cost and displays it as a line. *(Both have since shipped; see the entries below.)*
 
 Partial: the verification pass. Twelve of fifty-four rules are `verified` — the six launch countries, employees and self-employed. Eleven countries and all four special regimes are still `draft`, as are every prior-year reconstruction. That is what increment 7's "breadth first, then depth, never both on credit" asks for, so the badges are honest; the debt is real and stands.
 
@@ -297,3 +297,24 @@ Two things generalized rather than being copied. `sweepHouseholdFor` builds what
 The table's own shape was wrong on first draft, in a way the vitest reconciliation did not catch because it summed the model rather than reading the column: each contribution printed `− €X` *and* the total below them printed `− €X`, so a reader adding up the column subtracted contributions twice. The subtotal now comes first and its lines are itemised beneath it, unsigned — and the Playwright test adds up the rendered column rather than the model, which is where that class of defect lives.
 
 Story 44's shared-URL-reload assertion, listed under Testing Decisions and previously covered only at the snapshot seam, is now covered end-to-end for this page: `e2e/pair.e2e.ts` reloads a shared comparison and asserts it comes back identical.
+
+### Increment 6 — employer-cost / reverse view (2026-08-19)
+
+One switch, three questions of the same countries and the same household: what the worker keeps, what the payer spends, and what gross a wanted net costs. The perspective in force is named on screen in a sentence rather than implied by a heading, because the whole risk of this increment is a reader taking one figure for another.
+
+`grossForNet` in `solve.ts` is the reverse direction: bisection over the engine, in the country's own currency, because seventeen tax systems compose into a function with no closed form. Its precondition was already paid for — the engine's sanity battery asserts net rises with gross in every country — and the round trip the spec asked for is tested against every seeded rule at four incomes. It returns null rather than a number that does not work: for a target of nothing, for a household already netting more than it asked, and for a country whose net stops climbing, which none does but a 100% top rate would.
+
+Three decisions worth recording:
+
+- **The gross-for-net view recomputes the whole card at the gross it found.** Everything on it — tax, contributions, employer cost, effective rate, the breakdown — describes the household at that gross rather than at the one last typed. A card whose headline came from the solver and whose body came from somewhere else would be the pair view's first bug again.
+- **The figure a view ranks on carries its own name.** `RankedCountry.headline` is `{ amount, caption }`, decided in the ranking beside the sort, and every view sorts on `headline.amount`. A card cannot label one number and print another, and the order cannot be taken on a figure the page does not show.
+- **A payer's cost is an employer's total cost, or a sole trader's invoice.** A client owes nothing on top of an invoice, so for a contractor the two are the same number — which makes the cost *ranking* degenerate for the self-employed, and the page says so outright instead of presenting seventeen identical figures as a league table.
+
+The review found story 37 — the contractor pricing a rate against an employment package — unserved: the figures were commensurable but never on screen together, and flipping the employment radio compares a €60,000 invoice against a hire costing €72,570. It is served now by `otherWay`: in the gross-for-net view each country also solves the *other* employment type for the same net, so the card states what the same take-home costs both ways. Holding the net equal is what makes the two routes comparable at all.
+
+Two things the review caught and this increment fixed rather than shipped:
+
+- The price and rent switches are hidden outside the take-home view, but they were still deciding the cost view's tie-break through `comparedEUR` — state a visitor could neither see nor change. The tie-break is on nominal net now, so the hidden parameter decides nothing.
+- A link out of the reverse views briefly rewrote the household's income and currency into euro, which left a non-euro household's spouse income reinterpreted. It now only states the view, and rewrites nothing.
+
+One honesty note carried rather than engineered away: the engine costs a *household*, so with two earners the employer-cost figure is what both employers spend together. The view says so when there is a second income, rather than presenting it as the cost of one hire.

@@ -14,7 +14,7 @@ import {
 const full =
   "?income=90000&currency=PLN&type=self_employed&marital=married&spouse=30000" +
   "&children=2&year=2024&region=ES:MD&regime=ES:beckham&resident=3&prior=no" +
-  "&declare=es-beckham-activity&col=1&housing=capital-2";
+  "&declare=es-beckham-activity&col=1&housing=capital-2&view=gross&net=42000";
 
 describe("parseSnapshot", () => {
   it("returns the defaults for an empty query", () => {
@@ -38,7 +38,26 @@ describe("parseSnapshot", () => {
       declared: ["es-beckham-activity"],
       adjustPrices: true,
       housing: "capital-2",
+      view: "gross",
+      targetNet: "42000",
     });
+  });
+
+  it("knows only the three views there are", () => {
+    for (const view of ["net", "cost", "gross"] as const) {
+      expect(parseSnapshot(`?view=${view}`).view).toBe(view);
+    }
+    expect(parseSnapshot("?view=employer").view).toBe("net");
+  });
+
+  // The target is what the gross-for-net view solves for and is meaningless to
+  // the other two, so it travels only with the view that asks for it: a link
+  // from the ranking can never arrive carrying a target nobody chose.
+  it("carries the wanted net only in the view that solves for it", () => {
+    expect(snapshotToQuery({ ...DEFAULT_SNAPSHOT, targetNet: "48000" })).not.toContain("net=");
+    expect(
+      snapshotToQuery({ ...DEFAULT_SNAPSHOT, view: "gross", targetNet: "48000" }),
+    ).toContain("net=48000");
   });
 
   it("accepts a URLSearchParams as well as a string", () => {
