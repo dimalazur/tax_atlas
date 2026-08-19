@@ -9,8 +9,14 @@ import type { CountryModule, ParamKinds, ParameterRow } from "./types";
 // ---------------------------------------------------------------------------
 
 export interface ITRegion extends RegionOption {
-  /** addizionale regionale, as a rate on taxable income */
-  regionalRate: number;
+  /** addizionale regionale as the region publishes it: a scale, not one rate */
+  regionalBrackets: Bracket[];
+  /**
+   * Where a region charges one rate on the whole income below a threshold
+   * instead of reading its own scale — Lazio does, and the difference is €208
+   * at the threshold itself.
+   */
+  flatBelow?: { upTo: number; rate: number };
   /** addizionale comunale of the region's main city */
   municipalRate: number;
 }
@@ -70,6 +76,12 @@ function itEmploymentCredit(pieces: ITCreditPiece[], income: number): number {
   return 0;
 }
 
+function itRegionalSurcharge(region: ITRegion | undefined, income: number): number {
+  if (!region) return 0;
+  if (region.flatBelow && income <= region.flatBelow.upTo) return income * region.flatBelow.rate;
+  return progressiveTax(region.regionalBrackets, income);
+}
+
 function itFurtherCredit(c: ITFurtherCredit, income: number): number {
   if (income <= c.from || income > c.taperTo) return 0;
   if (income <= c.taperFrom) return c.amount;
@@ -78,7 +90,6 @@ function itFurtherCredit(c: ITFurtherCredit, income: number): number {
 
 function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<ITRegion>) {
   if (gross <= 0) return { social: 0, taxable: 0, irpef: 0, credit: 0, further: 0, local: 0 };
-  const surcharge = (region?.regionalRate ?? 0) + (region?.municipalRate ?? 0);
   const employee = employmentType === "employee";
   const social = employee
     ? gross * p.employeeSocialRate
@@ -95,7 +106,7 @@ function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<
     irpef: Math.max(0, gross_ - credit - further),
     credit,
     further,
-    local: taxable * surcharge,
+    local: itRegionalSurcharge(region, taxable) + taxable * (region?.municipalRate ?? 0),
   };
 }
 
@@ -132,34 +143,54 @@ const calcIT = perPerson({
 });
 
 const surchargeNote = (where: string) =>
-  `Addizionale regionale and comunale rates for ${where} transcribed from the published tables; municipal rates vary by comune and exemption thresholds are not modeled.`;
+  `Addizionale regionale scale and comunale rate for ${where} as the Dipartimento delle Finanze publishes them for 2025; municipal rates vary by comune, and comunale exemption thresholds and regional detrazioni are not modeled.`;
 
 const itRegions: ITRegion[] = [
   {
     code: "AVG",
     name: "National average",
     default: true,
-    regionalRate: 0.0173,
+    // A stand-in rather than a published scale: no region charges this, and it
+    // is here so a visitor who has not picked a region sees a plausible middle
+    // instead of nothing. The three below are the real published tables.
+    regionalBrackets: [{ upTo: null, rate: 0.0173 }],
     municipalRate: 0.0065,
+    note: "Regional and municipal surcharges shown at a national middle; pick a region to use its own published scale.",
   },
   {
     code: "LAZ",
     name: "Lazio (Rome)",
-    regionalRate: 0.0333,
+    regionalBrackets: [
+      { upTo: 15000, rate: 0.0173 },
+      { upTo: 28000, rate: 0.0333 },
+      { upTo: 50000, rate: 0.0333 },
+      { upTo: null, rate: 0.0333 },
+    ],
+    flatBelow: { upTo: 28000, rate: 0.0173 },
     municipalRate: 0.009,
     note: surchargeNote("Lazio and the comune of Rome"),
   },
   {
     code: "LOM",
     name: "Lombardy (Milan)",
-    regionalRate: 0.0123,
+    regionalBrackets: [
+      { upTo: 15000, rate: 0.0123 },
+      { upTo: 28000, rate: 0.0158 },
+      { upTo: 50000, rate: 0.0172 },
+      { upTo: null, rate: 0.0173 },
+    ],
     municipalRate: 0.008,
     note: surchargeNote("Lombardy and the comune of Milan"),
   },
   {
     code: "CAM",
     name: "Campania (Naples)",
-    regionalRate: 0.0333,
+    regionalBrackets: [
+      { upTo: 15000, rate: 0.0173 },
+      { upTo: 28000, rate: 0.0296 },
+      { upTo: 50000, rate: 0.032 },
+      { upTo: null, rate: 0.0333 },
+    ],
     municipalRate: 0.008,
     note: surchargeNote("Campania and the comune of Naples"),
   },
@@ -201,7 +232,7 @@ const rules2025: RuleSeed[] = [
       "The somma paid through payroll to employees under €20,000 (7.1%, 5.3% or 4.8% of employment income) is not modeled, nor is the trattamento integrativo.",
       "Assegno Unico Universale for children is a benefit paid outside the tax system and is not counted.",
       "INPS employee contribution applied at the standard rate; the extra percentage point charged above the first pensionable band, and the massimale for those first insured from 1996, are not modeled.",
-      "Regional and municipal surcharges default to a national average; picking a region applies that region's published rates.",
+      "Regional and municipal surcharges default to a national middle that no region charges; picking a region applies that region's own published scale.",
     ],
   },
   {
@@ -244,7 +275,10 @@ const paramKinds: ParamKinds = {
   employerRate: "rate",
   "selfEmployed.socialRate": "rate",
   "selfEmployed.contributionCeiling": "amount",
-  "regions[].regionalRate": "rate",
+  "regions[].regionalBrackets[].upTo": "amount",
+  "regions[].regionalBrackets[].rate": "rate",
+  "regions[].flatBelow.upTo": "amount",
+  "regions[].flatBelow.rate": "rate",
   "regions[].municipalRate": "rate",
 };
 
@@ -260,7 +294,7 @@ export const IT: CountryModule = {
         "IRPEF runs on three brackets — 23%, 35% and 43% — applied to income after INPS contributions, which come off the gross first.",
         "The detrazione da lavoro dipendente is a tax credit that shrinks as income rises and reaches zero at €50,000, which is what makes low Italian salaries taxed far more lightly than the headline 23% suggests.",
         "A second credit introduced for 2025 is worth a flat €1,000 between €20,000 and €32,000 and then straight-lines away, so it has run out by €40,000.",
-        "On top of IRPEF sit a regional and a municipal surcharge, worth one to four points depending on where you live — pick a region to see its own rates.",
+        "On top of IRPEF sit a regional and a municipal surcharge. The regional one is a scale of its own, not a single rate: Lombardy runs from 1.23% to 1.73% and Lazio from 1.73% to 3.33%, so where you live is worth a few hundred euro a year.",
         "There is no joint filing: a couple is two separate assessments, and support for children arrives as the Assegno Unico benefit rather than through the tax return.",
       ],
       self_employed: [
@@ -297,7 +331,15 @@ export const IT: CountryModule = {
       }
       if (region) {
         rows.push(
-          { label: `Regional surcharge (${region.name})`, value: pc(region.regionalRate, 2) },
+          {
+            label: `Regional surcharge (${region.name})`,
+            value: region.regionalBrackets.length === 1
+              ? pc(region.regionalBrackets[0].rate, 2)
+              : `${pc(region.regionalBrackets[0].rate, 2)} to ${pc(
+                  region.regionalBrackets[region.regionalBrackets.length - 1].rate,
+                  2,
+                )}`,
+          },
           { label: "Municipal surcharge", value: pc(region.municipalRate, 2) },
         );
       }

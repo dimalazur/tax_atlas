@@ -367,3 +367,19 @@ Going after the Gestione separata rate to countersign it turned up the second It
 The model charged 26.07% of everything. An Italian freelancer on €150,000 was shown €7,663 more in contributions than they owe. The contribution is capped now, and a fixture pins the case above the ceiling, where the contribution has gone flat and the income above it carries IRPEF and the surcharges alone.
 
 The employee side has its own version of this — an extra percentage point above the first pensionable band, and the same massimale for anyone first insured from 1996 — and neither is modeled. That is now what the rule's assumptions say, rather than the flatter claim of "no assessment ceiling" they made before. It was not modeled here because the employee circolare could not be reached to countersign it, and a parameter that cannot be sourced does not go in on the strength of a document about a different scheme.
+
+### The Italian regional surcharge is a scale, not a rate (2026-08-19)
+
+Third finding in the same country, and the one that was wrong for every Italian user rather than a band of them. `ITRegion.regionalRate` was one number per region. The addizionale regionale is not one number: every region publishes a four-band scale, and the Dipartimento delle Finanze publishes all of them.
+
+All three modeled regions were wrong, and not in the same direction, which is why no single sanity check would have caught it:
+
+- **Lombardy** carried 1.23%, the bottom band. Its scale runs 1.23 / 1.58 / 1.72 / 1.73, so a €60,000 employee was undercharged €176.
+- **Lazio** carried 3.33%, the top band. Its scale starts at 1.73% to €15,000, so the same employee was overcharged €240.
+- **Campania** carried 3.33% too, against a published 1.73 / 2.96 / 3.20 / 3.33 — overcharged €317.
+
+Lazio also charges 1.73% flat on the whole of an income at or under €28,000 rather than reading its own scale, which is worth €208 at the threshold and is modeled as `flatBelow` rather than folded into the bands, because it is a different rule and not a different rate. Regions store the four published bands even where three of them carry the same rate, for the reason Spain taught: a table that has been rewritten to be tidy cannot be compared against the one the authority prints.
+
+The "National average" default is now labelled as what it is. No region charges 1.73% flat, so it is a stand-in for a visitor who has not chosen, not a published figure, and it says so on the card and in the assumptions.
+
+Still not modeled, and stated: the comunale exemption thresholds, and regional detrazioni like the €60 Lazio gives between €28,001 and €30,000.

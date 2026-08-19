@@ -30,7 +30,7 @@ const generalRule = (code: string, employmentType: EmploymentType) =>
   );
 
 /** how a fixture's household differs from one earner with no children */
-type HouseholdShape = Partial<Pick<HouseholdInput, "maritalStatus" | "children">>;
+type HouseholdShape = Partial<Pick<HouseholdInput, "maritalStatus" | "children" | "region">>;
 
 const householdOf = (
   grossAnnual: number,
@@ -50,6 +50,7 @@ const inWords = (shape: HouseholdShape = {}) => {
   const parts = [];
   if (shape.maritalStatus === "married") parts.push("married single earner");
   if (shape.children) parts.push(`${shape.children} children`);
+  if (shape.region) parts.push(`region ${shape.region}`);
   return parts.length ? `${parts.join(", ")}, ` : "";
 };
 
@@ -320,6 +321,32 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 5514,
     tolerance: 0.6,
     source: "art. 11 TUIR three-band scale, no credits",
+  },
+
+  {
+    code: "IT",
+    gross: 60000,
+    household: { region: "LOM" },
+    // the addizionale regionale is a scale, not a rate: 1.23% to 15,000, then
+    // 1.58%, 1.72% and 1.73%, which on a taxable 54,486 is 845.91 rather than
+    // the 670.18 a flat bottom-band rate would charge
+    expectedNet: 37135,
+    expectedTax: 17351,
+    expectedContributions: 5514,
+    tolerance: 0.6,
+    source: "Dipartimento delle Finanze, addizionale regionale Lombardia 2025",
+  },
+  {
+    code: "IT",
+    gross: 30000,
+    household: { region: "LAZ" },
+    // Lazio charges 1.73% on the whole of a taxable income at or under 28,000
+    // rather than reading its own scale, which is worth €208 at the threshold
+    expectedNet: 23240,
+    expectedTax: 4003,
+    expectedContributions: 2757,
+    tolerance: 0.6,
+    source: "Dipartimento delle Finanze, addizionale regionale Lazio 2025 (disposizioni particolari)",
   },
 
   // --- married single-earner: each country's joint mechanism, or its absence
