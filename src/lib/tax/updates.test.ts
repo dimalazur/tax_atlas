@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rules, type RuleSeed } from "./data";
-import { MAX_AMOUNT_MOVE, reviewUpdate, type RuleProposal } from "./updates";
+import { MAX_AMOUNT_MOVE, paramPattern, reviewUpdate, type RuleProposal } from "./updates";
+import { paramKinds } from "./countries";
 import type { TaxRuleDoc } from "./types";
 
 // The gate every automated write comes through. Automation may move numbers
@@ -21,6 +22,22 @@ const current = rules
   .find((r) => r.countryCode === "DE" && r.taxYear === 2025 && r.employmentType === "employee")!;
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** every number in a parameter object, at the path the gate names it at */
+function numbersIn(value: unknown, path = "", out: [string, number][] = []): [string, number][] {
+  if (typeof value === "number") out.push([path, value]);
+  else if (Array.isArray(value)) value.forEach((e, i) => numbersIn(e, path ? `${path}.${i}` : `${i}`, out));
+  else if (value !== null && typeof value === "object")
+    for (const [k, v] of Object.entries(value)) numbersIn(v, path ? `${path}.${k}` : k, out);
+  return out;
+}
+
+const setAt = (params: Record<string, unknown>, path: string, value: number) => {
+  const keys = path.split(".");
+  let cursor = params as Record<string, unknown>;
+  for (const key of keys.slice(0, -1)) cursor = cursor[key] as Record<string, unknown>;
+  cursor[keys[keys.length - 1]] = value;
+};
 
 /** a proposal that changes nothing, which each test then edits into its case */
 function proposal(edit: (params: Record<string, unknown>) => void = () => {}): RuleProposal {
@@ -298,6 +315,79 @@ describe("every refusal", () => {
       expect(verdict.decision).toBe("refuse");
       expect(verdict.guardrail).toBeTruthy();
       expect(verdict.reason!.length).toBeGreaterThan(10);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe("what kind of number a parameter is", () => {
+  // The gate bounds a rate and an amount differently, so it has to know which
+  // one it is holding, and reading that off the value is wrong wherever a
+  // parameter is allowed to be zero. Germany's §32a constant term is euros in
+  // both quadratic zones and zero in the first of them.
+
+  it("does not call a euro constant a rate because it is zero in one band", () => {
+    const verdict = reviewUpdate(
+      current,
+      proposal((p) => {
+        zones(p)[1].c = 24.5;
+      }),
+    );
+    expect(verdict.decision).toBe("refuse");
+    expect(verdict.reason).not.toContain("is a rate");
+    expect(verdict.guardrail).toBe("movement");
+    expect(verdict.reason).toContain("zero");
+  });
+
+  it("holds a declared rate to one wherever in a list it sits", () => {
+    const verdict = reviewUpdate(
+      current,
+      proposal((p) => {
+        zones(p)[4].rate = 1.2;
+      }),
+    );
+    expect(verdict.decision).toBe("refuse");
+    expect(verdict.guardrail).toBe("bounds");
+    expect(verdict.reason).toContain("is a rate");
+  });
+
+  it("goes on reading kind off the value for a country that has not said", () => {
+    const undeclared = rules
+      .map(asDoc)
+      .find((r) => !paramKinds[r.countryCode] && r.taxYear === 2025)!;
+    const params = clone(undeclared.params);
+    const [path, value] = numbersIn(params).find(([, v]) => v > 0 && v < 1)!;
+    setAt(params, path, 1.8);
+    const verdict = reviewUpdate(undeclared, {
+      countryCode: undeclared.countryCode,
+      taxYear: undeclared.taxYear,
+      employmentType: undeclared.employmentType,
+      regime: undeclared.regime,
+      params,
+      sourceName: undeclared.sourceName,
+      sourceUrl: undeclared.sourceUrl,
+      fetchedAt: "2026-08-19T06:00:00.000Z",
+    });
+    expect(value).toBeLessThan(1);
+    expect(verdict.decision).toBe("refuse");
+    expect(verdict.guardrail).toBe("bounds");
+    expect(verdict.reason).toContain("is a rate");
+  });
+
+  it("accounts for every number a declaring country holds, in every year", () => {
+    // A declaration is all-or-nothing: a parameter the country forgot would
+    // fall back to the guess this file exists to replace, and silently.
+    for (const [code, declared] of Object.entries(paramKinds)) {
+      const held = new Set(
+        rules
+          .filter((r) => r.countryCode === code)
+          .flatMap((r) => numbersIn(r.params as Record<string, unknown>))
+          .map(([path]) => paramPattern(path)),
+      );
+      expect([...held].sort(), `${code} holds a number it has not said the kind of`).toEqual(
+        Object.keys(declared).sort(),
+      );
     }
   });
 });

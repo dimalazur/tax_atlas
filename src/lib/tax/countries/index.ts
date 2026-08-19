@@ -21,6 +21,7 @@ import type {
   Calculator,
   CountryContent,
   CountryModule,
+  ParamKinds,
   ParameterRow,
   RegimeContent,
 } from "./types";
@@ -51,6 +52,15 @@ export const countryModules: CountryModule[] = [
 ];
 
 export const countries: CountryDoc[] = countryModules.map((m) => m.country);
+
+/**
+ * What each country has said about the kind of its numbers, for the countries
+ * that have said. The update gate reads this; a country absent from it is
+ * bounded by the gate's own reading of magnitude.
+ */
+export const paramKinds: Record<string, ParamKinds> = Object.fromEntries(
+  countryModules.filter((m) => m.paramKinds).map((m) => [m.country.code, m.paramKinds!]),
+);
 
 export const rules: RuleSeed[] = countryModules.flatMap((m) => m.rules);
 
@@ -121,6 +131,7 @@ export type {
   Calculator,
   CountryContent,
   CountryModule,
+  ParamKinds,
   ParameterRow,
   Regime,
   RegimeContent,

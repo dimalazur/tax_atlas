@@ -1,3 +1,5 @@
+import { paramKinds } from "./countries";
+import type { ParamKind, ParamKinds } from "./countries/types";
 import { calculate } from "./engine";
 import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
 
@@ -49,11 +51,27 @@ export const PROBE_MULTIPLES = [0.5, 1, 2, 5];
 const DEFAULT_REFERENCE_GROSS = 60000;
 
 /**
- * A parameter currently between zero and one is a rate and moves in points;
- * anything else is an amount and moves in percent. A parameter sitting at zero
- * counts as a rate, so automation cannot turn an off switch into a large sum.
+ * The gate bounds a rate and an amount differently, so it has to know which one
+ * it is holding. A country that has declared the kind of its parameters is
+ * taken at its word; for one that has not, a value currently between zero and
+ * one is read as a rate and anything else as an amount.
+ *
+ * Reading kind off the current value is wrong wherever a parameter is allowed
+ * to be zero — §32a's constant term is euros in every zone of the German
+ * formula and zero in the first of them — which is what a declaration fixes.
  */
 const isRate = (value: number) => value >= 0 && value <= 1;
+
+/**
+ * The path a parameter is declared at: the path the gate names it at with list
+ * indices collapsed, because the third band of a table holds the same kind of
+ * number as the first.
+ */
+export const paramPattern = (path: string) =>
+  path.replace(/^\d+(?=\.|$)/, "[]").replace(/\.\d+(?=\.|$)/g, "[]");
+
+const kindOf = (change: ParamChange, declared: ParamKinds | undefined): ParamKind =>
+  declared?.[paramPattern(change.path)] ?? (isRate(change.from) ? "rate" : "amount");
 
 const refuse = (guardrail: Guardrail, reason: string, changes: ParamChange[] = []): UpdateVerdict => ({
   decision: "refuse",
@@ -129,9 +147,13 @@ function bracketLists(value: unknown, path: string, out: [string, unknown[]][] =
   return out;
 }
 
-function checkBounds(changes: ParamChange[], proposedParams: Record<string, unknown>): string | null {
+function checkBounds(
+  changes: ParamChange[],
+  proposedParams: Record<string, unknown>,
+  declared: ParamKinds | undefined,
+): string | null {
   for (const change of changes) {
-    if (isRate(change.from)) {
+    if (kindOf(change, declared) === "rate") {
       if (change.to < 0 || change.to > 1)
         return `${change.path} is a rate and cannot be ${change.to}`;
     } else if (change.to < 0) {
@@ -156,14 +178,19 @@ function checkBounds(changes: ParamChange[], proposedParams: Record<string, unkn
   return null;
 }
 
-function checkMovement(changes: ParamChange[]): string | null {
+function checkMovement(changes: ParamChange[], declared: ParamKinds | undefined): string | null {
   for (const change of changes) {
-    if (isRate(change.from)) {
+    if (kindOf(change, declared) === "rate") {
       const move = Math.abs(change.to - change.from);
       if (move > MAX_RATE_MOVE)
         return `${change.path} moves ${(move * 100).toFixed(1)} points in one step, past the ${(
           MAX_RATE_MOVE * 100
         ).toFixed(0)}-point limit`;
+    } else if (change.from === 0) {
+      // An amount has no size to move relative to while it is nothing, and a
+      // parameter switched on for the first time is a rule change rather than a
+      // drift, which is a person's to write.
+      return `${change.path} is an amount coming off zero, which no automated step may do`;
     } else {
       const move = Math.abs(change.to - change.from) / Math.abs(change.from);
       if (move > MAX_AMOUNT_MOVE)
@@ -252,10 +279,12 @@ export function reviewUpdate(
   const shapeFailure = diff(current.params, proposal.params, "", changes);
   if (shapeFailure) return refuse("shape", shapeFailure);
 
-  const boundsFailure = checkBounds(changes, proposal.params);
+  const declared = paramKinds[current.countryCode];
+
+  const boundsFailure = checkBounds(changes, proposal.params, declared);
   if (boundsFailure) return refuse("bounds", boundsFailure, changes);
 
-  const movementFailure = checkMovement(changes);
+  const movementFailure = checkMovement(changes, declared);
   if (movementFailure) return refuse("movement", movementFailure, changes);
 
   const proposed: TaxRuleDoc = { ...current, params: proposal.params };

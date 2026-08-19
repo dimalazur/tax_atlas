@@ -49,6 +49,24 @@ export interface RegimeContent {
   parameters: (params: unknown) => ParameterRow[];
 }
 
+/**
+ * What kind of number a parameter is, and therefore how the update gate bounds
+ * it: a `rate` is a share, held between zero and one and moved in points; an
+ * `amount` is everything else — money, a count, a formula coefficient — held
+ * non-negative and moved in percent of what it was.
+ */
+export type ParamKind = "rate" | "amount";
+
+/**
+ * A country's numeric parameters by kind, keyed by the path the update gate
+ * names them at, with list indices written `[]` because a parameter's kind
+ * cannot depend on where in a list it sits. Declaring this is optional and
+ * all-or-nothing: a country that declares must account for every number in
+ * every year of its parameters, and one that declares nothing leaves the gate
+ * to infer kind from magnitude.
+ */
+export type ParamKinds = Record<string, ParamKind>;
+
 export interface Regime {
   /** the regime identifier, as written on the rule */
   id: string;
@@ -68,4 +86,6 @@ export interface CountryModule {
   regimes?: Regime[];
   /** provenance-bearing seeds for every year and employment type this country has */
   rules: RuleSeed[];
+  /** what kind of number each parameter is, where this country has said */
+  paramKinds?: ParamKinds;
 }

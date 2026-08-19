@@ -2,7 +2,7 @@ import { progressiveTax, selectRegion } from "../brackets";
 import type { Bracket, RegionOption, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
-import type { CountryModule, ParameterRow } from "./types";
+import type { CountryModule, ParamKinds, ParameterRow } from "./types";
 
 // ---------------------------------------------------------------------------
 // Italy — IRPEF with the employment credit and regional/municipal surcharges
@@ -183,10 +183,32 @@ const rules2025: RuleSeed[] = [
   },
 ];
 
+/**
+ * The employment credit's `fixed` term is euros in every band and zero in the
+ * two above €28,000, where the credit is carried by `extra` alone — the same
+ * parameter, read as a rate wherever it is switched off unless the country says
+ * otherwise.
+ */
+const paramKinds: ParamKinds = {
+  "brackets[].upTo": "amount",
+  "brackets[].rate": "rate",
+  "employmentCredit[].upTo": "amount",
+  "employmentCredit[].fixed": "amount",
+  "employmentCredit[].extra": "amount",
+  "employmentCredit[].from": "amount",
+  "employmentCredit[].over": "amount",
+  employeeSocialRate: "rate",
+  employerRate: "rate",
+  "selfEmployed.socialRate": "rate",
+  "regions[].regionalRate": "rate",
+  "regions[].municipalRate": "rate",
+};
+
 export const IT: CountryModule = {
   country: { code: "IT", name: "Italy", currency: "EUR", flag: "🇮🇹", active: true },
   calculator: calcIT,
   rules: rules2025,
+  paramKinds,
   content: {
     regionLabel: "Region (surcharges)",
     mechanism: {

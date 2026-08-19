@@ -10,7 +10,7 @@ import type {
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { eur, pc } from "./format";
 import { priorYear } from "./history";
-import type { BracketRow, CountryModule } from "./types";
+import type { BracketRow, CountryModule, ParamKinds } from "./types";
 
 // ---------------------------------------------------------------------------
 // Germany — income tax via the official §32a EStG zone formula, stored as params
@@ -315,10 +315,41 @@ const rules2025: RuleSeed[] = [
   },
 ];
 
+/**
+ * §32a's zone formula is `(a·y + b)·y + c` on ten-thousandths of income above
+ * `x0`, so `a`, `b` and `c` are coefficients rather than money — but they are
+ * unbounded and non-negative, which is what `amount` means to the gate. `c` is
+ * the reason this country declares at all: it is zero in the first quadratic
+ * zone and €1,015.13 in the second, and a gate reading kind off the value calls
+ * the same parameter a rate in one band and an amount in the next.
+ */
+const paramKinds: ParamKinds = {
+  "zones[].upTo": "amount",
+  "zones[].a": "amount",
+  "zones[].b": "amount",
+  "zones[].c": "amount",
+  "zones[].x0": "amount",
+  "zones[].rate": "rate",
+  "zones[].minus": "amount",
+  employeeAllowance: "amount",
+  childAllowancePerChild: "amount",
+  "social.pensionRate": "rate",
+  "social.pensionCeiling": "amount",
+  "social.unemploymentRate": "rate",
+  "social.healthRate": "rate",
+  "social.healthCeiling": "amount",
+  "social.careRate": "rate",
+  employerSocialRate: "rate",
+  "selfEmployed.healthCareRate": "rate",
+  "selfEmployed.healthCeiling": "amount",
+  "regions[].churchTaxRate": "rate",
+};
+
 export const DE: CountryModule = {
   country: { code: "DE", name: "Germany", currency: "EUR", flag: "🇩🇪", active: true },
   calculator: calcDE,
   rules: [...rules2025, ...priorYear(rules2025, { "": params2024 })],
+  paramKinds,
   content: {
     regionLabel: "Church tax",
     mechanism: {

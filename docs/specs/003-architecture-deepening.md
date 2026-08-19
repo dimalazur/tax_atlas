@@ -160,11 +160,27 @@ All six increments shipped. The engine's public interface held — no existing t
 
 ### Not taken up
 
-**Story 27 — rate/amount parameter types.** No country module adopted the distinction, and `updates.ts` still infers kind from magnitude (`isRate`). The spec called this opportunistic and explicitly not required, so this is a deferral rather than a gap; it does mean the update gate's bounds checks remain heuristic for every country.
+**Story 27 — rate/amount parameter types.** No country module adopted the distinction at the time of the audit, and `updates.ts` inferred kind from magnitude (`isRate`) for all seventeen. *(Taken up for two countries on 2026-08-19; see the entry below.)*
+
+### Story 27, taken up where the data argued for it (2026-08-19)
+
+The story asked for parameter kinds "where a country module is being touched anyway", so what settled which countries was going looking for the guess being wrong. It is wrong in exactly two places in the shipped data, and both are the same shape: a parameter that is money in every band of a table and zero in one of them.
+
+Germany's §32a formula is `(a·y + b)·y + c`, and `c` is €0 in the first quadratic zone and €1,015.13 in the second. Italy's employment credit is carried by `fixed` up to €28,000 and by `extra` above it, so `fixed` is €1,955 in one band and €0 in two others. In both, the gate read the same parameter as an amount in one band and a rate in the next, purely because of where it sat — and a proposal moving Germany's `zones.1.c` off zero was refused with `zones.1.c is a rate and cannot be 24.5`, which is not true of it.
+
+`CountryModule.paramKinds` is a country's own statement of which of its numbers are rates and which are amounts, keyed by the path the gate names them at with list indices written `[]` — because which band a number sits in cannot decide what kind of number it is. Germany and Italy declare; the other fifteen do not, and the magnitude heuristic still answers for them, which is what the spec's fallback clause asked for.
+
+Three things worth recording:
+
+- **A declaration is all-or-nothing, and a test holds it to that.** A country that declares must account for every number in every year of its parameters, including its prior-year tables. A partial declaration would fall back to the guess for whatever it omitted, and silently — the failure mode the story exists to remove.
+- **The refusals were the thing that was wrong, more than the decisions.** No proposal against today's data changes verdict as a result of this: what changes is that the guardrail naming a refusal is now telling the truth about what the parameter is. For a gate whose whole output is a reason a maintainer reads, that is the point rather than a consolation.
+- **An amount coming off zero now has its own rule.** It used to be caught by being mislabelled a rate and failing the rate bound. Called an amount, it has no size to move relative to, so the movement guardrail refuses it outright and says why: switching a parameter on for the first time is a rule change, which is a person's to write. The old comment claimed this protection as a happy side effect of the heuristic; it is now stated.
+
+What the update gate's bounds checks still are for fifteen countries: heuristic. Nothing here makes a country declare, and the spec's ban on a codebase-wide retrofit stands — the next country to declare should be one whose data gives a reason, or one being opened up for another purpose anyway.
 
 ### What has moved since
 
-- **The safety net grew.** The spec counted 631 tests across 13 suites; there are now 759 across 22 files, including the two seams spec 001 was still missing.
+- **The safety net grew.** The spec counted 631 tests across 13 suites; there were 759 across 22 files at the audit, and 863 across 25 files now, including the two seams spec 001 was still missing.
 - **`convex-test` is now a dependency.** The spec put a backend harness out of scope, "revisit only if those transitions grow policy" — that judgement stands for `propose`/`approve`/`revert`, which remain untested and unchanged. The harness arrived for a different mutation (the freshness job, spec 002 story 43), so the cost of revisiting has dropped even though the reason has not.
 - **The re-verification pass this spec deferred has run.** Further Notes predicted "the verified count lands at 6 of 54 until a re-verification pass runs". It is now 12 of 54: the six employee rules against official calculators, the six self-employed rules against independent statute derivations. See spec 001's Delivery Record for why those two are not the same standard of evidence.
 
