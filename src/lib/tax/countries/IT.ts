@@ -24,11 +24,28 @@ export interface ITCreditPiece {
   over?: number;
 }
 
+/**
+ * The further credit the 2025 budget law added on top of the art. 13 one: flat
+ * while income stays under `taperFrom`, then straight-lined to nothing at
+ * `taperTo`. It is a second detrazione rather than a change to the first, which
+ * is why it is a parameter of its own rather than another piece above.
+ */
+export interface ITFurtherCredit {
+  amount: number;
+  /** the income the credit starts above */
+  from: number;
+  /** the highest income still worth the full amount */
+  taperFrom: number;
+  /** the income at which it has run out */
+  taperTo: number;
+}
+
 export interface ITParams {
   brackets: Bracket[];
   employeeSocialRate: number;
   employerRate: number;
   employmentCredit: ITCreditPiece[];
+  furtherCredit: ITFurtherCredit;
   selfEmployed: { socialRate: number };
   regions: ITRegion[];
 }
@@ -49,19 +66,29 @@ function itEmploymentCredit(pieces: ITCreditPiece[], income: number): number {
   return 0;
 }
 
+function itFurtherCredit(c: ITFurtherCredit, income: number): number {
+  if (income <= c.from || income > c.taperTo) return 0;
+  if (income <= c.taperFrom) return c.amount;
+  return (c.amount * (c.taperTo - income)) / (c.taperTo - c.taperFrom);
+}
+
 function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<ITRegion>) {
-  if (gross <= 0) return { social: 0, taxable: 0, irpef: 0, credit: 0, local: 0 };
+  if (gross <= 0) return { social: 0, taxable: 0, irpef: 0, credit: 0, further: 0, local: 0 };
   const surcharge = (region?.regionalRate ?? 0) + (region?.municipalRate ?? 0);
   const employee = employmentType === "employee";
   const social = gross * (employee ? p.employeeSocialRate : p.selfEmployed.socialRate);
   const taxable = Math.max(0, gross - social);
   const gross_ = progressiveTax(p.brackets, taxable);
+  // both are detrazioni dall'imposta lorda, so between them they can bring the
+  // tax to nothing and no further; each line reports what it actually took off
   const credit = employee ? Math.min(gross_, itEmploymentCredit(p.employmentCredit, taxable)) : 0;
+  const further = employee ? Math.min(gross_ - credit, itFurtherCredit(p.furtherCredit, taxable)) : 0;
   return {
     social,
     taxable,
-    irpef: Math.max(0, gross_ - credit),
+    irpef: Math.max(0, gross_ - credit - further),
     credit,
+    further,
     local: taxable * surcharge,
   };
 }
@@ -85,8 +112,12 @@ const calcIT = perPerson({
       steps: [
         { label: "Social contributions", amount: social, kind: "deduction" },
         { label: "Taxable income", amount: total((x) => x.taxable) },
-        { label: "IRPEF before credits", amount: irpef + total((x) => x.credit) },
+        {
+          label: "IRPEF before credits",
+          amount: irpef + total((x) => x.credit) + total((x) => x.further),
+        },
         { label: "Employment credit", amount: -total((x) => x.credit) || 0 },
+        { label: "Further 2025 credit", amount: -total((x) => x.further) || 0 },
         { label: "IRPEF", amount: irpef },
         { label: "Regional & municipal surcharge", amount: local },
       ],
@@ -142,6 +173,7 @@ const itParams: ITParams = {
     { upTo: 50000, fixed: 0, extra: 1910, from: 50000, over: 22000 },
     { upTo: null, fixed: 0 },
   ],
+  furtherCredit: { amount: 1000, from: 20000, taperFrom: 32000, taperTo: 40000 },
   selfEmployed: { socialRate: 0.2607 },
   regions: itRegions,
 };
@@ -159,7 +191,8 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "IRPEF is assessed individually; there is no joint filing, so a couple is two separate assessments.",
-      "Detrazione da lavoro dipendente modeled on its published formula; the trattamento integrativo and other bonuses are not.",
+      "Both detrazioni for employment income are modeled: the art. 13 credit and the further credit the 2025 budget law added between €20,000 and €40,000.",
+      "The somma paid through payroll to employees under €20,000 (7.1%, 5.3% or 4.8% of employment income) is not modeled, nor is the trattamento integrativo.",
       "Assegno Unico Universale for children is a benefit paid outside the tax system and is not counted.",
       "INPS employee contribution applied at the standard rate with no assessment ceiling.",
       "Regional and municipal surcharges default to a national average; picking a region applies that region's published rates.",
@@ -197,6 +230,10 @@ const paramKinds: ParamKinds = {
   "employmentCredit[].extra": "amount",
   "employmentCredit[].from": "amount",
   "employmentCredit[].over": "amount",
+  "furtherCredit.amount": "amount",
+  "furtherCredit.from": "amount",
+  "furtherCredit.taperFrom": "amount",
+  "furtherCredit.taperTo": "amount",
   employeeSocialRate: "rate",
   employerRate: "rate",
   "selfEmployed.socialRate": "rate",
@@ -215,6 +252,7 @@ export const IT: CountryModule = {
       employee: [
         "IRPEF runs on three brackets — 23%, 35% and 43% — applied to income after INPS contributions, which come off the gross first.",
         "The detrazione da lavoro dipendente is a tax credit that shrinks as income rises and reaches zero at €50,000, which is what makes low Italian salaries taxed far more lightly than the headline 23% suggests.",
+        "A second credit introduced for 2025 is worth a flat €1,000 between €20,000 and €32,000 and then straight-lines away, so it has run out by €40,000.",
         "On top of IRPEF sit a regional and a municipal surcharge, worth one to four points depending on where you live — pick a region to see its own rates.",
         "There is no joint filing: a couple is two separate assessments, and support for children arrives as the Assegno Unico benefit rather than through the tax return.",
       ],
@@ -237,6 +275,10 @@ export const IT: CountryModule = {
           { label: "INPS (employee)", value: pc(p.employeeSocialRate, 2) },
           { label: "Employment credit (maximum)", value: eur(p.employmentCredit[0].fixed) },
           { label: "Employment credit ends at", value: eur(50000) },
+          {
+            label: "Further 2025 credit",
+            value: `${eur(p.furtherCredit.amount)} to ${eur(p.furtherCredit.taperFrom)}, none past ${eur(p.furtherCredit.taperTo)}`,
+          },
           { label: "Employer contributions", value: `≈ ${pc(p.employerRate)}` },
         );
       } else {

@@ -3,8 +3,9 @@ import { calculate } from "./engine";
 import { rules, type RuleSeed } from "./data";
 import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
 
-// What the engine is allowed to compute, in money, for the six launch
-// countries. Three sets, in descending order of how independent their evidence
+// What the engine is allowed to compute, in money. The six launch countries
+// throughout, and any country since whose arithmetic has been worked out by
+// hand rather than only countersigned parameter by parameter. Three sets, in descending order of how independent their evidence
 // is: values read off a national calculator, then employee households worked
 // from the statute, then the self-employed regimes. Each set says where its
 // numbers came from, because that is what a reader needs to know before
@@ -283,6 +284,42 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 74498,
     tolerance: 0.6,
     source: "skala podatkowa 2025, 32% bracket + ZUS ceiling",
+  },
+
+  // --- Italy's two employment credits, which overlap between €20k and €40k.
+  // The first country outside the launch six to be pinned here, because the
+  // further credit the 2025 budget law added is a band of income where a wrong
+  // model is wrong by a round thousand euro.
+  {
+    code: "IT",
+    gross: 30000,
+    // taxable 27,243.00 after 9.19% INPS; the further credit is flat here
+    expectedNet: 23308,
+    expectedTax: 3935,
+    expectedContributions: 2757,
+    tolerance: 0.6,
+    source: "art. 11 + art. 13 TUIR, L. 207/2024 comma 6 (flat band)",
+  },
+  {
+    code: "IT",
+    gross: 36000,
+    // taxable 32,691.60, where both credits are tapering at once: art. 13 on
+    // (50,000 − R)/22,000 and the further credit on (40,000 − R)/8,000
+    expectedNet: 26248,
+    expectedTax: 6444,
+    expectedContributions: 3308,
+    tolerance: 0.6,
+    source: "art. 13 TUIR third band + L. 207/2024 comma 6 (taper)",
+  },
+  {
+    code: "IT",
+    gross: 60000,
+    // past €50,000 taxable, so neither credit is worth anything
+    expectedNet: 37120,
+    expectedTax: 17366,
+    expectedContributions: 5514,
+    tolerance: 0.6,
+    source: "art. 11 TUIR three-band scale, no credits",
   },
 
   // --- married single-earner: each country's joint mechanism, or its absence

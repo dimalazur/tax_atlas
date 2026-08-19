@@ -347,5 +347,15 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be.
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - **Prior years beyond the original six.** Transcribing eleven countries' 2024 tables is the same kind of work. Until someone does it, the fallback stands — and now says so on every card it applies to.
+
+### Italy was missing a credit, found by going to read the source (2026-08-19)
+
+Starting the countersignature on Italy turned up a gap before a single parameter was checked. The 2025 budget law added an *ulteriore detrazione* on top of the art. 13 one: a flat €1,000 for employees whose reddito complessivo is over €20,000 and not over €32,000, then `1,000 × (40,000 − R) / 8,000` until it has run out at €40,000. The calculator modeled the art. 13 credit and nothing else, so an Italian employee on €30,000 was shown a round thousand euro too little, and one on €36,000 about €914 too little.
+
+The rule's own assumption list said the detrazione was "modeled on its published formula" and named the *bonuses* as the unmodeled part. That was true when it was written and stopped being true when a second detrazione arrived — a reminder that an assumption ages like a parameter does, and that neither the freshness cron nor a net-level fixture can notice.
+
+It is modeled now, as `furtherCredit` on the Italian parameters rather than as another piece of the art. 13 table, because it is a second credit and not an amendment to the first. Both are detrazioni dall'imposta lorda, so between them they can take the tax to nothing and no further, and each reports on its own line what it actually took off. Three fixtures pin it — the flat band, the taper, and an income past both credits — which makes Italy the first country outside the launch six with hand-derived arithmetic in `fixtures.test.ts`.
+
+What stays unmodeled, and now says so: the *somma* paid through payroll to employees under €20,000, at 7.1%, 5.3% or 4.8% of employment income. It is a payroll payment rather than a credit assessed on the return, and putting it through a tax engine would misstate what it is.
