@@ -1,0 +1,310 @@
+import { describe, expect, it } from "vitest";
+import { rules } from "./data";
+import type { DEParams } from "./countries/DE";
+import type { ESParams } from "./countries/ES";
+import type { FRParams } from "./countries/FR";
+import type { NLParams } from "./countries/NL";
+import type { PLParams } from "./countries/PL";
+import type { PTParams } from "./countries/PT";
+
+// The countersignature the launch spec asked for. fixtures.test.ts pins what
+// the six self-employed regimes compute — one net per country, derived by hand
+// from the statute — which catches a step in the wrong order but not two errors
+// that cancel, and never says where a rate came from. This file pins the other
+// half: each published number on its own, against the document that publishes
+// it, named and linked so a reader can check the check.
+//
+// A row here is a claim about the world, not about the code. When a rate
+// changes, this file fails first and says which authority to go and read.
+
+/** one published figure, or a published table read out in the order it is printed */
+type Figure = number | (number | null)[];
+
+interface Countersigned {
+  /** the parameter as its own authority names it */
+  parameter: string;
+  /** what the shipped rule says */
+  seeded: Figure;
+  /** what the document says */
+  published: Figure;
+  /** the document and the article inside it, precise enough to look the number up */
+  source: string;
+  /** where that authority publishes; a deep link where one exists, its own site where not */
+  url: string;
+}
+
+interface CountryCheck {
+  code: string;
+  /** the params key holding what only the self-employed path reads */
+  section: string;
+  /** every key of that section a row below accounts for */
+  covers: string[];
+  rows: Countersigned[];
+}
+
+const selfEmployedRule = (code: string) => {
+  const rule = rules.find(
+    (r) =>
+      r.countryCode === code &&
+      r.employmentType === "self_employed" &&
+      r.taxYear === 2025 &&
+      !r.regime,
+  );
+  if (!rule) throw new Error(`no 2025 self-employed rule seeded for ${code}`);
+  return rule;
+};
+
+const de = selfEmployedRule("DE").params as DEParams;
+const fr = selfEmployedRule("FR").params as FRParams;
+const es = selfEmployedRule("ES").params as ESParams;
+const pt = selfEmployedRule("PT").params as PTParams;
+const nl = selfEmployedRule("NL").params as NLParams;
+const pl = selfEmployedRule("PL").params as PLParams;
+
+const checks: CountryCheck[] = [
+  {
+    code: "DE",
+    section: "selfEmployed",
+    covers: ["healthCareRate", "healthCeiling"],
+    rows: [
+      {
+        parameter: "Health + care insurance paid in full by the member",
+        seeded: de.selfEmployed.healthCareRate,
+        // 14.6 allgemeiner Beitragssatz + 2.5 average Zusatzbeitrag + 3.6 Pflege
+        published: 0.207,
+        source:
+          "§241 SGB V (14.6%), BMG announcement under §242a SGB V for 2025 (2.5%), PBAV 2025 (3.6%)",
+        url: "https://www.gesetze-im-internet.de/pbav_2025/",
+      },
+      {
+        parameter: "Beitragsbemessungsgrenze, Kranken- und Pflegeversicherung",
+        seeded: de.selfEmployed.healthCeiling,
+        published: 66150,
+        source: "Sozialversicherungsrechengrößen-Verordnung 2025, §2 Absatz 2",
+        url: "https://www.gesetze-im-internet.de/svbezgrv_2025/",
+      },
+    ],
+  },
+  {
+    code: "FR",
+    section: "micro",
+    covers: ["socialRate", "abatementRate", "abatementMin"],
+    rows: [
+      {
+        parameter: "Taux global de cotisations, activité libérale non réglementée (BNC)",
+        seeded: fr.micro.socialRate,
+        published: 0.246,
+        source: "Décret n° 2024-484 du 30 mai 2024, art. 1er — rate from 1 January 2025",
+        url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000049620955",
+      },
+      {
+        parameter: "Abattement forfaitaire micro-BNC",
+        seeded: fr.micro.abatementRate,
+        published: 0.34,
+        source: "Code général des impôts, art. 102 ter",
+        url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047622381",
+      },
+      {
+        parameter: "Plancher de l'abattement",
+        seeded: fr.micro.abatementMin,
+        published: 305,
+        source: "Code général des impôts, art. 102 ter",
+        url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047622381",
+      },
+    ],
+  },
+  {
+    code: "ES",
+    section: "autonomo",
+    covers: [
+      "monthlyBaseTiers",
+      "contributionRate",
+      "lgssExpenseRate",
+      "expenseRate",
+      "expenseCap",
+    ],
+    rows: [
+      {
+        // the bands and the bases are countersigned separately because the
+        // calculator reads them for different things — the band decides which
+        // row a person is on, the base decides what that row costs
+        parameter: "Tramos de rendimientos netos, €/mes (tabla reducida y general)",
+        seeded: es.autonomo.monthlyBaseTiers.map((t) => t.upToMonthlyNet),
+        published: [
+          670, 900, 1166.7, 1300, 1500, 1700, 1850, 2030, 2330, 2760, 3190, 3620, 4050, 6000, null,
+        ],
+        source: "Orden PJC/178/2025, art. 18.1",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-3780",
+      },
+      {
+        parameter: "Bases mínimas de cotización RETA por tramo (tabla reducida y general)",
+        seeded: es.autonomo.monthlyBaseTiers.map((t) => t.baseMin),
+        published: [
+          653.59, 718.95, 849.67, 950.98, 960.78, 960.78, 1143.79, 1209.15, 1274.51, 1356.21,
+          1437.91, 1519.61, 1601.31, 1732.03, 1928.1,
+        ],
+        source: "Orden PJC/178/2025, art. 18.1",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-3780",
+      },
+      {
+        parameter: "Tipo total de cotización RETA",
+        seeded: es.autonomo.contributionRate,
+        // 28.30 comunes + 1.30 profesionales + 0.90 cese + 0.10 formación + 0.80 MEI
+        published: 0.314,
+        source: "Orden PJC/178/2025, art. 18.2",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-3780",
+      },
+      {
+        parameter: "Deducción por gastos genéricos al fijar el tramo",
+        seeded: es.autonomo.lgssExpenseRate,
+        published: 0.07,
+        source: "Ley General de la Seguridad Social, art. 308.1",
+        url: "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11724",
+      },
+      {
+        parameter: "Gastos de difícil justificación (estimación directa simplificada)",
+        seeded: es.autonomo.expenseRate,
+        // 7% was the 2023 rate alone; art. 30 RIRPF puts it back at 5% after it
+        published: 0.05,
+        source: "Reglamento del IRPF, art. 30.2ª — as AEAT publishes it for 2025",
+        url: "https://sede.agenciatributaria.gob.es/Sede/irpf/empresarios-individuales-profesionales/regimenes-determinar-rendimiento-actividad/estimacion-directa-simplificada.html",
+      },
+      {
+        parameter: "Límite anual de esa deducción",
+        seeded: es.autonomo.expenseCap,
+        published: 2000,
+        source: "Reglamento del IRPF, art. 30.2ª",
+        url: "https://sede.agenciatributaria.gob.es/Sede/irpf/empresarios-individuales-profesionales/regimenes-determinar-rendimiento-actividad/estimacion-directa-simplificada.html",
+      },
+    ],
+  },
+  {
+    code: "PT",
+    section: "selfEmployed",
+    covers: ["taxableCoefficient", "socialEffectiveRate"],
+    rows: [
+      {
+        parameter: "Coeficiente do regime simplificado, prestações de serviços do art. 151.º",
+        seeded: pt.selfEmployed.taxableCoefficient,
+        published: 0.75,
+        source: "Código do IRS, art. 31.º n.º 1 b)",
+        url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/Pages/irs31.aspx",
+      },
+      {
+        parameter: "Contribuição efetiva sobre a faturação",
+        seeded: pt.selfEmployed.socialEffectiveRate,
+        // 21.4% charged on a relevant income of 70% of services turnover
+        published: 0.1498,
+        source: "Guia Prático — Regime dos Trabalhadores Independentes, Segurança Social",
+        url: "https://www.seg-social.pt/trabalhadores-independentes",
+      },
+    ],
+  },
+  {
+    code: "NL",
+    section: "selfEmployed",
+    covers: ["entrepreneurDeduction", "profitExemptionRate", "zvwRate", "zvwCeiling"],
+    rows: [
+      {
+        parameter: "Zelfstandigenaftrek 2025",
+        seeded: nl.selfEmployed.entrepreneurDeduction,
+        published: 2470,
+        source: "Belastingdienst — Zelfstandigenaftrek 2025",
+        url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/winst/inkomstenbelasting/verandering_inkomstenbelasting_vorige_jaren/veranderingen-inkomstenbelasting-2025/ondernemersaftrek-2025/zelfstandigenaftrek-2025",
+      },
+      {
+        parameter: "Mkb-winstvrijstelling",
+        seeded: nl.selfEmployed.profitExemptionRate,
+        published: 0.127,
+        source: "Belastingdienst — Mkb-winstvrijstelling",
+        url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/winst/inkomstenbelasting/inkomstenbelasting_voor_ondernemers/mkb_winstvrijstelling",
+      },
+      {
+        parameter: "Inkomensafhankelijke bijdrage Zvw 2025",
+        seeded: nl.selfEmployed.zvwRate,
+        published: 0.0526,
+        source: "Belastingdienst — Percentages inkomensafhankelijke bijdrage Zvw",
+        url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/werk_en_inkomen/zorgverzekeringswet/veranderingen-bijdrage-zvw/percentages-zvw",
+      },
+      {
+        parameter: "Maximum bijdrage-inkomen Zvw 2025",
+        seeded: nl.selfEmployed.zvwCeiling,
+        published: 75864,
+        source: "Belastingdienst — Percentages inkomensafhankelijke bijdrage Zvw",
+        url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/werk_en_inkomen/zorgverzekeringswet/veranderingen-bijdrage-zvw/percentages-zvw",
+      },
+    ],
+  },
+  {
+    code: "PL",
+    section: "linear",
+    covers: ["rate", "zusAnnual", "healthRate", "healthDeductibleLimit"],
+    rows: [
+      {
+        parameter: "Stawka podatku liniowego",
+        seeded: pl.linear.rate,
+        published: 0.19,
+        source: "Ustawa o podatku dochodowym od osób fizycznych, art. 30c",
+        url: "https://www.podatki.gov.pl/pit/",
+      },
+      {
+        parameter: "Roczne składki ZUS (duży ZUS z chorobowym i FP)",
+        seeded: pl.linear.zusAnnual,
+        // 1,773.96 a month on the 5,203.80 declared base, twelve months
+        published: 21287.52,
+        source: "ZUS — składki na ubezpieczenia społeczne w 2025 r.",
+        url: "https://www.zus.pl/",
+      },
+      {
+        parameter: "Stawka składki zdrowotnej na podatku liniowym",
+        seeded: pl.linear.healthRate,
+        published: 0.049,
+        source: "Ustawa o świadczeniach opieki zdrowotnej, art. 79a",
+        url: "https://www.zus.pl/",
+      },
+      {
+        parameter: "Limit odliczenia składki zdrowotnej w 2025 r.",
+        seeded: pl.linear.healthDeductibleLimit,
+        published: 12900,
+        source: "Obwieszczenie Ministra Finansów z 17 grudnia 2024 r. (M.P. 2024 poz. 1084)",
+        url: "https://www.podatki.gov.pl/pit/",
+      },
+    ],
+  },
+];
+
+describe("the six self-employed rules, countersigned against primary sources", () => {
+  for (const check of checks) {
+    describe(check.code, () => {
+      for (const row of check.rows) {
+        it(`${row.parameter} is what ${row.source} publishes`, () => {
+          expect(row.seeded, row.url).toEqual(row.published);
+        });
+      }
+
+      // A rate nobody countersigned is the failure this whole file exists to
+      // prevent, and the quiet way to get one is to add a parameter rather than
+      // change one. This holds the country's self-employed section to the rows
+      // above; the scale and the allowances it shares with the employee rule
+      // are that rule's evidence to carry, not this file's.
+      it("has a countersignature for every parameter in its self-employed section", () => {
+        const rule = selfEmployedRule(check.code);
+        const section = (rule.params as Record<string, object>)[check.section];
+        expect(Object.keys(section).sort()).toEqual([...check.covers].sort());
+      });
+    });
+  }
+
+  // The employee regimes were checked against national calculators; these have
+  // none to check against, which is why they are checked parameter by parameter
+  // instead. Read off the seed rather than listed here, so a seventh
+  // self-employed rule cannot reach `verified` without coming through this file
+  // — which is the whole point of writing the countersignature down.
+  it("covers every self-employed rule the product calls verified", () => {
+    const verified = rules
+      .filter((r) => r.employmentType === "self_employed" && r.status === "verified")
+      .map((r) => `${r.countryCode}${r.regime ? `:${r.regime}` : ""} ${r.taxYear}`)
+      .sort();
+    expect(verified).toEqual(checks.map((c) => `${c.code} 2025`).sort());
+  });
+});

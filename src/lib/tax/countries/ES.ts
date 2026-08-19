@@ -35,7 +35,17 @@ export interface ESParams {
   employerRate: number;
   employerCeilingAnnual: number;
   autonomo: {
-    monthlyQuotaTiers: { upToMonthlyNet: number | null; quota: number }[];
+    /**
+     * The tramo table as the Orden de cotización publishes it: the monthly
+     * contribution base each band of net income is charged on. The quota is
+     * derived from it rather than stored, so every number here is one a reader
+     * can find in the Orden.
+     */
+    monthlyBaseTiers: { upToMonthlyNet: number | null; baseMin: number }[];
+    /** every component charged on that base, added up */
+    contributionRate: number;
+    /** art. 308 LGSS: the flat share taken off before the tramo table is read */
+    lgssExpenseRate: number;
     /** gastos de difícil justificación, a share of the net before it */
     expenseRate: number;
     /** the euro ceiling that share is allowed to reach in a year */
@@ -119,23 +129,28 @@ const params2025: ESParams = {
   employerRate: 0.313,
   employerCeilingAnnual: 58914,
   autonomo: {
-    monthlyQuotaTiers: [
-      { upToMonthlyNet: 670, quota: 200 },
-      { upToMonthlyNet: 900, quota: 220 },
-      { upToMonthlyNet: 1166.7, quota: 260 },
-      { upToMonthlyNet: 1300, quota: 291 },
-      { upToMonthlyNet: 1700, quota: 294 },
-      { upToMonthlyNet: 1850, quota: 310 },
-      { upToMonthlyNet: 2030, quota: 315 },
-      { upToMonthlyNet: 2330, quota: 320 },
-      { upToMonthlyNet: 2760, quota: 330 },
-      { upToMonthlyNet: 3190, quota: 350 },
-      { upToMonthlyNet: 3620, quota: 370 },
-      { upToMonthlyNet: 4050, quota: 390 },
-      { upToMonthlyNet: 6000, quota: 420 },
-      { upToMonthlyNet: null, quota: 590 },
+    // Orden PJC/178/2025, art. 18.1 — tabla reducida then tabla general
+    monthlyBaseTiers: [
+      { upToMonthlyNet: 670, baseMin: 653.59 },
+      { upToMonthlyNet: 900, baseMin: 718.95 },
+      { upToMonthlyNet: 1166.7, baseMin: 849.67 },
+      { upToMonthlyNet: 1300, baseMin: 950.98 },
+      { upToMonthlyNet: 1500, baseMin: 960.78 },
+      { upToMonthlyNet: 1700, baseMin: 960.78 },
+      { upToMonthlyNet: 1850, baseMin: 1143.79 },
+      { upToMonthlyNet: 2030, baseMin: 1209.15 },
+      { upToMonthlyNet: 2330, baseMin: 1274.51 },
+      { upToMonthlyNet: 2760, baseMin: 1356.21 },
+      { upToMonthlyNet: 3190, baseMin: 1437.91 },
+      { upToMonthlyNet: 3620, baseMin: 1519.61 },
+      { upToMonthlyNet: 4050, baseMin: 1601.31 },
+      { upToMonthlyNet: 6000, baseMin: 1732.03 },
+      { upToMonthlyNet: null, baseMin: 1928.1 },
     ],
-    expenseRate: 0.07,
+    // 28.30 comunes + 1.30 profesionales + 0.90 cese + 0.10 formación + 0.80 MEI
+    contributionRate: 0.314,
+    lgssExpenseRate: 0.07,
+    expenseRate: 0.05,
     expenseCap: 2000,
   },
 };
@@ -146,23 +161,28 @@ const params2024: ESParams = {
   employerRate: 0.3098,
   employerCeilingAnnual: 56646,
   autonomo: {
-    monthlyQuotaTiers: [
-      { upToMonthlyNet: 670, quota: 230 },
-      { upToMonthlyNet: 900, quota: 250 },
-      { upToMonthlyNet: 1166.7, quota: 267 },
-      { upToMonthlyNet: 1300, quota: 291 },
-      { upToMonthlyNet: 1700, quota: 294 },
-      { upToMonthlyNet: 1850, quota: 320 },
-      { upToMonthlyNet: 2030, quota: 325 },
-      { upToMonthlyNet: 2330, quota: 330 },
-      { upToMonthlyNet: 2760, quota: 340 },
-      { upToMonthlyNet: 3190, quota: 360 },
-      { upToMonthlyNet: 3620, quota: 380 },
-      { upToMonthlyNet: 4050, quota: 400 },
-      { upToMonthlyNet: 6000, quota: 445 },
-      { upToMonthlyNet: null, quota: 530 },
+    // Orden PJC/51/2024, art. 16.1
+    monthlyBaseTiers: [
+      { upToMonthlyNet: 670, baseMin: 735.29 },
+      { upToMonthlyNet: 900, baseMin: 816.99 },
+      { upToMonthlyNet: 1166.7, baseMin: 872.55 },
+      { upToMonthlyNet: 1300, baseMin: 950.98 },
+      { upToMonthlyNet: 1500, baseMin: 960.78 },
+      { upToMonthlyNet: 1700, baseMin: 960.78 },
+      { upToMonthlyNet: 1850, baseMin: 1045.75 },
+      { upToMonthlyNet: 2030, baseMin: 1062.09 },
+      { upToMonthlyNet: 2330, baseMin: 1078.43 },
+      { upToMonthlyNet: 2760, baseMin: 1111.11 },
+      { upToMonthlyNet: 3190, baseMin: 1176.47 },
+      { upToMonthlyNet: 3620, baseMin: 1241.83 },
+      { upToMonthlyNet: 4050, baseMin: 1307.19 },
+      { upToMonthlyNet: 6000, baseMin: 1454.25 },
+      { upToMonthlyNet: null, baseMin: 1732.03 },
     ],
-    expenseRate: 0.07,
+    // the same components, with the MEI at the 0.70% it stood at in 2024
+    contributionRate: 0.313,
+    lgssExpenseRate: 0.07,
+    expenseRate: 0.05,
     expenseCap: 2000,
   },
 };
@@ -194,18 +214,18 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   let taxBase: number;
 
   if (input.employmentType === "self_employed") {
-    // Two different 7% reductions meet here and only one of them is capped.
-    // The tramo table is read on the LGSS sense of net income, which takes a
-    // flat 7% and adds the quota back — the quota being the only expense
-    // modeled, that addition cancels out and leaves plain gross to reduce.
-    const netMonthly = (grossTotal * (1 - p.autonomo.expenseRate)) / 12;
+    // Two flat reductions meet here and they are not the same one. The tramo
+    // table is read on the LGSS sense of net income, which takes 7% off and
+    // adds the quota back — the quota being the only expense modeled, that
+    // addition cancels out and leaves plain gross to reduce.
+    const netMonthly = (grossTotal * (1 - p.autonomo.lgssExpenseRate)) / 12;
     const tier =
-      p.autonomo.monthlyQuotaTiers.find(
+      p.autonomo.monthlyBaseTiers.find(
         (t) => t.upToMonthlyNet === null || netMonthly <= t.upToMonthlyNet,
-      ) ?? p.autonomo.monthlyQuotaTiers[p.autonomo.monthlyQuotaTiers.length - 1];
-    const quota = tier.quota * 12;
+      ) ?? p.autonomo.monthlyBaseTiers[p.autonomo.monthlyBaseTiers.length - 1];
+    const quota = tier.baseMin * p.autonomo.contributionRate * 12;
     contributions = [{ name: "Autónomo social security quota", amount: quota }];
-    // The income-tax base takes the same share as gastos de difícil
+    // The income-tax base takes its own, smaller share as gastos de difícil
     // justificación, which art. 30.2.4ª LIRPF caps at €2,000 a year.
     const netOfQuota = Math.max(0, grossTotal - quota);
     taxBase =
@@ -378,12 +398,12 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://portal.seg-social.gob.es/",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "RETA quota read from the income-based table; the tramo is fixed for the year rather than regularised against actual income.",
-      "Gastos de difícil justificación at 7% of the net after the quota, capped at €2,000 (art. 30.2.4ª LIRPF); no other business expenses are deducted.",
+      "RETA quota charged at the tramo's minimum base times 31.40% (common and professional contingencies, cese de actividad, formación profesional and the MEI); the tramo is fixed for the year rather than regularised against actual income.",
+      "Gastos de difícil justificación at 5% of the net after the quota, capped at €2,000 (art. 30.2.4ª LIRPF; the 7% rate applied to 2023 alone); no other business expenses are deducted.",
       "State scale plus the chosen community's autonomic scale; Basque Country and Navarre run their own foral systems and are not modeled.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-18",
+    verifiedAt: "2026-08-19",
   },
   {
     countryCode: "ES",
@@ -457,10 +477,19 @@ export const ES: CountryModule = {
           },
         );
       } else {
-        rows.push({
-          label: "Flat expense allowance",
-          value: `${pc(p.autonomo.expenseRate)}, cap ${eur(p.autonomo.expenseCap)}`,
-        });
+        const tiers = p.autonomo.monthlyBaseTiers;
+        rows.push(
+          {
+            label: "RETA quota",
+            value: `${pc(p.autonomo.contributionRate, 2)} of a monthly base from ${eur(
+              tiers[0].baseMin,
+            )} to ${eur(tiers[tiers.length - 1].baseMin)}`,
+          },
+          {
+            label: "Flat expense allowance",
+            value: `${pc(p.autonomo.expenseRate)}, cap ${eur(p.autonomo.expenseCap)}`,
+          },
+        );
       }
       return rows;
     },

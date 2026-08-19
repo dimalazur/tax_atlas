@@ -227,7 +227,7 @@ const rules2025: RuleSeed[] = [
       "The 25% left untaxed by the coefficient is granted in full; the requirement to justify expenses against part of it is not modeled.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-18",
+    verifiedAt: "2026-08-19",
   },
   {
     countryCode: "PT",

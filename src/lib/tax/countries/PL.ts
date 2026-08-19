@@ -302,7 +302,7 @@ const rules2025: RuleSeed[] = [
       "Health contribution at 4.9% of income, deductible up to the annual limit; the minimum charge at low income is not modeled.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-18",
+    verifiedAt: "2026-08-19",
   },
   {
     countryCode: "PL",

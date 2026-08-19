@@ -300,15 +300,18 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Freiberufler (liberal profession)",
     params: params2025,
-    ...SOURCE,
+    sourceName: "Bundesministerium für Gesundheit (Beitragssätze) / §32a EStG",
+    sourceUrl: "https://www.bundesgesundheitsministerium.de/beitraege",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "No mandatory pension/unemployment insurance; voluntary statutory health + care at full self-paid rate (~20.7%) modeled.",
+      "No mandatory pension/unemployment insurance; voluntary statutory health + care at full self-paid rate (20.7%) modeled.",
+      "Health insurance at the statutory average additional rate (2.5% for 2025) on top of the general 14.6%; a member's own fund may charge more or less.",
+      "Contributions charged on income up to the assessment ceiling; the minimum assessment base for voluntary members is not modeled.",
       "No trade tax (Gewerbesteuer) — assumes liberal profession, not trade business.",
       "Care insurance at the with-children rate; the childless surcharge (Kinderlosenzuschlag) is not modeled.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-18",
+    verifiedAt: "2026-08-19",
   },
 ];
 

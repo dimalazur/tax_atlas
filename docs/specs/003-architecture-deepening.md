@@ -172,7 +172,7 @@ All six increments shipped. The engine's public interface held — no existing t
 
 The audit above found story 6 met for two datasets out of three: cost of living and FX carried their own dates, but every rule took a single `VERIFIED_AT` constant, so the twelve rules checked on 2026-08-18 displayed 2026-08-17 and the data-health page's "oldest verification" reported the seed run — the exact thing the story was written against. A verification pass was unrecordable.
 
-It is now closed. `RuleSeed.verifiedAt` is optional and `buildSeedDocuments` reads `r.verifiedAt ?? data.defaultVerifiedAt`, so a rule states the day it was checked and an unchecked one falls back. The twelve verified rules state 2026-08-18; the constant is renamed `RULES_TRANSCRIBED_AT`, since what it dates is the transcription of a table, not anyone's check of it — the `*_VERIFIED_AT` suffix now means "checked on" everywhere it appears.
+It is now closed. `RuleSeed.verifiedAt` is optional and `buildSeedDocuments` reads `r.verifiedAt ?? data.defaultVerifiedAt`, so a rule states the day it was checked and an unchecked one falls back. The twelve verified rules stated 2026-08-18 when this was written; the six self-employed ones moved to 2026-08-19 with the countersignature recorded in spec 001, which is the mechanism working. The constant is renamed `RULES_TRANSCRIBED_AT`, since what it dates is the transcription of a table, not anyone's check of it — the `*_VERIFIED_AT` suffix now means "checked on" everywhere it appears.
 
 Two things surfaced in the doing:
 

@@ -92,6 +92,24 @@ The closing note above asked for each country to be checked against its official
 
 The two employment types did not get the same treatment, and the difference is worth stating rather than leaving for someone to discover. The employee regimes were checked against the official calculators this spec names. The self-employed regimes have no comparable national calculator, so each was verified by deriving the tax independently from the statute and comparing against the engine — which catches a wrong step order but not a wrong published rate. The derivation was calibrated first: at €60k single it reproduces the official employee nets within €6 for ES/PT/NL/PL, drifting €256 (DE) and €216 (FR) exactly where those rules declare their approximations. A maintainer countersigning the six self-employed rules against primary sources would be worth more than repeating the derivation.
 
+### The countersignature
+
+*Added 2026-08-19.* The paragraph above asked for it, so here it is: every parameter the six self-employed regimes read has been checked against the document that publishes it, and the check is written down in `countersign.test.ts` — the figure, the document and the article inside it, and a link to where the authority publishes it. Twenty parameters across the six countries. It is a different check from the fixtures, and the difference is the point: a fixture pins one net per country, so two errors that cancel pass it, and it never says where a rate came from. A countersignature pins each published number on its own.
+
+Spain was wrong, in two ways that a net-level fixture could not see.
+
+**The RETA quota table was part of the wrong year.** The top and bottom tramos matched 2025 and everything between them did not — the middle of the table had been carried over from an earlier one — and the MEI, which the self-employed pay in full, was missing from every quota in it. The table now stores what the Orden de cotización actually publishes: the *base mínima* per tramo, with the quota derived at 31.40% (28.30 comunes + 1.30 profesionales + 0.90 cese + 0.10 formación + 0.80 MEI). At €60,000 the year's quota moves from €5,040 to €6,526.29.
+
+**The two flat 7% reductions were one parameter.** They are not the same rule. Art. 308 LGSS deducts 7% when working out which tramo a person falls in, and that is still 7%. Art. 30 of the IRPF regulation deducts *gastos de difícil justificación* from the taxable base, and that is 5% — the 7% there was for 2023 alone. They now have their own names and their own rates, and the case at €76,000, where the two disagree about which tramo applies, is pinned as a fixture.
+
+Together those move Spain's self-employed net at €60,000 down €937, from €40,718 to €39,781. The 2024 table was rebuilt from the 2024 Orden in the same change and stays `draft`, as every reconstructed prior year does.
+
+The other five held. Germany 20.7% up to €66,150 — 14.6% (§241 SGB V) plus the 2.5% average Zusatzbeitrag plus 3.6% care (PBAV 2025) — with the ceiling from §2(2) of the 2025 Rechengrößen-Verordnung. France 24.6% from 1 January 2025, which is the rate the décret sets, on a 34% abatement with its €305 floor from art. 102 ter CGI. Portugal's 0.75 coefficient and 14.98% (21.4% of a relevant income that is 70% of turnover). The Netherlands' €2,470, 12.7%, and 5.26% up to €75,864. Poland's 19%, the 21,287.52 zł of ZUS a declared base of 5,203.80 zł produces, 4.9% health deductible up to the 12,900 zł the Minister announced for 2025.
+
+Two things the check turned up that were true but unsaid, now assumptions on the rules: Germany charges a member's own fund's supplement rather than the statutory average this uses, and applies a minimum assessment base at low income; France's 24.6% is the régime-général rate for unregulated liberal activities, and a CIPAV profession contributes at its own.
+
+What this still is not: a third-party run. No national calculator answers a freelancer's net the way the BMF or URSSAF ones answer an employee's, so these six remain a hand derivation plus a parameter-level check against the statute. That is stronger than it was and weaker than the employee side, and the six rules carry `verified` on that basis, re-dated 2026-08-19.
+
 ### The three testing seams
 
 All three are built.

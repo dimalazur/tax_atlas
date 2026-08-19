@@ -51,18 +51,28 @@ export interface RankedCard {
 }
 
 /**
+ * How long a page is allowed to be waiting for its first live query. The
+ * default five seconds is not this suite's budget: the workers arrive
+ * together, and the first subscription each one opens against a cold local
+ * backend can take longer than that while the same page answers in well under
+ * a second on its own. A test still fails if the data never arrives — it just
+ * stops failing on how busy the machine is.
+ */
+const LIVE_QUERY = { timeout: 30_000 };
+
+/**
  * The ruleset arrives over a live query, so there is a moment with no ranking
  * at all. Every test on the comparison starts here rather than racing it.
  */
 export async function ready(page: Page): Promise<void> {
-  await expect(page.getByText("Loading tax rules…")).toBeHidden();
-  await expect(cards(page).first()).toBeVisible();
+  await expect(page.getByText("Loading tax rules…")).toBeHidden(LIVE_QUERY);
+  await expect(cards(page).first()).toBeVisible(LIVE_QUERY);
 }
 
 /** the same, for the pair view, which states one difference instead of a ranking */
 export async function pairReady(page: Page): Promise<void> {
-  await expect(page.getByText("Loading tax rules…")).toBeHidden();
-  await expect(pairHeadline(page)).toBeVisible();
+  await expect(page.getByText("Loading tax rules…")).toBeHidden(LIVE_QUERY);
+  await expect(pairHeadline(page)).toBeVisible(LIVE_QUERY);
 }
 
 /** the pair view's one sentence: which country leaves more, by how much */
@@ -71,8 +81,8 @@ export const pairHeadline = (page: Page): Locator =>
 
 /** the same, for the methodology page, which lists rules instead of ranking them */
 export async function methodologyReady(page: Page): Promise<void> {
-  await expect(page.getByText("Loading…")).toBeHidden();
-  await expect(provenanceLines(page).first()).toBeVisible();
+  await expect(page.getByText("Loading…")).toBeHidden(LIVE_QUERY);
+  await expect(provenanceLines(page).first()).toBeVisible(LIVE_QUERY);
 }
 
 /** a printed euro figure as a number, thousands separators and all */

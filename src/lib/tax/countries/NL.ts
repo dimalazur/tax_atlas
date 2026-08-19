@@ -321,7 +321,7 @@ const rules2025: RuleSeed[] = [
       "Starter's deduction and the FOR are not modeled; the Zvw contribution is charged on taxable profit and is not itself deductible.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-18",
+    verifiedAt: "2026-08-19",
   },
   {
     countryCode: "NL",

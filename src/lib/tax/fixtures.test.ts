@@ -465,32 +465,34 @@ const selfEmployedFixtures: Fixture[] = [
   {
     code: "ES",
     gross: 60000,
-    // RETA tramo above 4,050/month = 420/month = 5,040. Rendimiento neto previo
-    // 54,960, less the 7% generic deduction capped at 2,000, leaves a base of
-    // 52,960; state + average autonomic scale, mínimo personal 5,550 relieved
-    // at scale rates, gives 14,242.20.
-    expectedNet: 40718,
+    // Tramo read on the LGSS net of 4,650/month: the 1,732.03 base charged at
+    // 31.4% is 6,526.29 for the year. The 5% allowance on the 53,473.71 left
+    // over is capped at 2,000, so the base is 51,473.71; state plus average
+    // autonomic scale, less the mínimo personal relieved at scale rates,
+    // gives 13,692.27.
+    expectedNet: 39781,
     tolerance: 0.6,
-    source: "art. 30.2.4ª LIRPF + RETA 2025 quota table",
+    source: "Orden PJC/178/2025 art. 18 + art. 30.2ª RIRPF",
   },
   {
     code: "ES",
     gross: 24000,
-    // Below the cap: 7% of the 20,220 left after a 315/month quota is 1,415.40,
-    // deducted in full. Pins the uncapped branch of the same deduction.
-    expectedNet: 17384,
+    // Below the cap: 5% of the 19,443.92 left after a 4,556.08 quota is
+    // 972.20, deducted in full. Pins the uncapped branch of that deduction.
+    expectedNet: 16688,
     tolerance: 0.6,
-    source: "art. 30.2.4ª LIRPF + RETA 2025 quota table",
+    source: "Orden PJC/178/2025 art. 18 + art. 30.2ª RIRPF",
   },
   {
     code: "ES",
     gross: 76000,
-    // The two 7% reductions disagree here, which is the point of the case. The
-    // tramo is read on the LGSS figure — 5,890/month, uncapped — and stays at
-    // 420/month; capping that reduction too would read 6,166 and charge 590.
-    expectedNet: 50081,
+    // The two flat reductions disagree here, which is the point of the case.
+    // The tramo is read on the LGSS figure — 5,890/month, uncapped — and stays
+    // on the 1,732.03 base; reading it on the tax figure would cross 6,000 and
+    // charge the 1,928.10 one.
+    expectedNet: 49264,
     tolerance: 0.6,
-    source: "art. 308 LGSS tramo definition + art. 30.2.4ª LIRPF",
+    source: "art. 308 LGSS tramo definition + Orden PJC/178/2025 art. 18",
   },
   {
     code: "PT",

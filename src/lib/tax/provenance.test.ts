@@ -120,7 +120,9 @@ describe("buildSeedDocuments over the real seed data", () => {
   // run for the employee regimes, a worked derivation from the statute for the
   // self-employed ones, which no national calculator answers comparably. See
   // fixtures.test.ts, where each expected figure carries the source it came
-  // from. Nothing outside the six launch countries has been through this.
+  // from, and countersign.test.ts, where each self-employed parameter is
+  // pinned to the document that publishes it. Nothing outside the six launch
+  // countries has been through this.
   it("marks a rule verified only where a fixture in fixtures.test.ts backs it", () => {
     const verified = docs.rules
       .filter((r) => r.status === "verified")

@@ -167,10 +167,11 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Micro-BNC regime: 34% flat expense abatement, turnover cap not enforced in calculator.",
+      "Contributions at the rate for unregulated liberal activities affiliated to the régime général (24.6% from 1 January 2025); regulated professions affiliated to the CIPAV contribute at their own rate, which is not modeled.",
       "Versement libératoire not modeled; the 0.2% contribution à la formation professionnelle is not charged.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-18",
+    verifiedAt: "2026-08-19",
   },
 ];
 
