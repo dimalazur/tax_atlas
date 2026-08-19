@@ -482,6 +482,17 @@ checkAgainstSources(
 
 const selfEmployedFixtures: Fixture[] = [
   {
+    code: "IT",
+    gross: 150000,
+    // Gestione separata stops at the 2025 massimale of 120,607, so the
+    // contribution is flat at 31,442.24 from there up and the income above it
+    // carries IRPEF and the surcharges alone.
+    expectedNet: 72116,
+    expectedContributions: 31442,
+    tolerance: 0.6,
+    source: "INPS circolare 27/2025 §6.1 (massimale) + art. 11 TUIR",
+  },
+  {
     code: "DE",
     gross: 60000,
     // KV 17.1% + PV 3.6% on the full 60,000 (below the 66,150 ceiling) = 12,420.

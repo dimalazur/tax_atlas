@@ -46,7 +46,11 @@ export interface ITParams {
   employerRate: number;
   employmentCredit: ITCreditPiece[];
   furtherCredit: ITFurtherCredit;
-  selfEmployed: { socialRate: number };
+  selfEmployed: {
+    socialRate: number;
+    /** the massimale: income above it carries no Gestione separata contribution */
+    contributionCeiling: number;
+  };
   regions: ITRegion[];
 }
 
@@ -76,7 +80,9 @@ function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<
   if (gross <= 0) return { social: 0, taxable: 0, irpef: 0, credit: 0, further: 0, local: 0 };
   const surcharge = (region?.regionalRate ?? 0) + (region?.municipalRate ?? 0);
   const employee = employmentType === "employee";
-  const social = gross * (employee ? p.employeeSocialRate : p.selfEmployed.socialRate);
+  const social = employee
+    ? gross * p.employeeSocialRate
+    : Math.min(gross, p.selfEmployed.contributionCeiling) * p.selfEmployed.socialRate;
   const taxable = Math.max(0, gross - social);
   const gross_ = progressiveTax(p.brackets, taxable);
   // both are detrazioni dall'imposta lorda, so between them they can bring the
@@ -174,7 +180,7 @@ const itParams: ITParams = {
     { upTo: null, fixed: 0 },
   ],
   furtherCredit: { amount: 1000, from: 20000, taperFrom: 32000, taperTo: 40000 },
-  selfEmployed: { socialRate: 0.2607 },
+  selfEmployed: { socialRate: 0.2607, contributionCeiling: 120607 },
   regions: itRegions,
 };
 
@@ -194,7 +200,7 @@ const rules2025: RuleSeed[] = [
       "Both detrazioni for employment income are modeled: the art. 13 credit and the further credit the 2025 budget law added between €20,000 and €40,000.",
       "The somma paid through payroll to employees under €20,000 (7.1%, 5.3% or 4.8% of employment income) is not modeled, nor is the trattamento integrativo.",
       "Assegno Unico Universale for children is a benefit paid outside the tax system and is not counted.",
-      "INPS employee contribution applied at the standard rate with no assessment ceiling.",
+      "INPS employee contribution applied at the standard rate; the extra percentage point charged above the first pensionable band, and the massimale for those first insured from 1996, are not modeled.",
       "Regional and municipal surcharges default to a national average; picking a region applies that region's published rates.",
     ],
   },
@@ -209,7 +215,7 @@ const rules2025: RuleSeed[] = [
     status: "draft",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Gestione separata contribution at the standard rate for professionals without their own pension fund.",
+      "Gestione separata contribution at the standard rate for professionals without their own pension fund, charged up to the year's massimale.",
       "Regime forfettario (the 5%/15% flat regime) is not modeled — this is the ordinary regime.",
       "Business expenses beyond contributions are not deducted.",
     ],
@@ -237,6 +243,7 @@ const paramKinds: ParamKinds = {
   employeeSocialRate: "rate",
   employerRate: "rate",
   "selfEmployed.socialRate": "rate",
+  "selfEmployed.contributionCeiling": "amount",
   "regions[].regionalRate": "rate",
   "regions[].municipalRate": "rate",
 };
@@ -258,6 +265,7 @@ export const IT: CountryModule = {
       ],
       self_employed: [
         "The ordinary regime taxes professional income on the same IRPEF scale after the Gestione Separata contribution, without the employment credit.",
+        "That contribution stops at the year's massimale, so income above roughly €120,600 carries income tax alone.",
         "The regime forfettario — a 5% or 15% substitute tax for small revenues — is not modeled here, and is usually far better for those who qualify.",
       ],
     },
@@ -282,7 +290,10 @@ export const IT: CountryModule = {
           { label: "Employer contributions", value: `≈ ${pc(p.employerRate)}` },
         );
       } else {
-        rows.push({ label: "Gestione separata", value: pc(p.selfEmployed.socialRate, 2) });
+        rows.push({
+          label: "Gestione separata",
+          value: `${pc(p.selfEmployed.socialRate, 2)} up to ${eur(p.selfEmployed.contributionCeiling)}`,
+        });
       }
       if (region) {
         rows.push(

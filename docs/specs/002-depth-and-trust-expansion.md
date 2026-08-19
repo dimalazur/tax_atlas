@@ -359,3 +359,11 @@ The rule's own assumption list said the detrazione was "modeled on its published
 It is modeled now, as `furtherCredit` on the Italian parameters rather than as another piece of the art. 13 table, because it is a second credit and not an amendment to the first. Both are detrazioni dall'imposta lorda, so between them they can take the tax to nothing and no further, and each reports on its own line what it actually took off. Three fixtures pin it — the flat band, the taper, and an income past both credits — which makes Italy the first country outside the launch six with hand-derived arithmetic in `fixtures.test.ts`.
 
 What stays unmodeled, and now says so: the *somma* paid through payroll to employees under €20,000, at 7.1%, 5.3% or 4.8% of employment income. It is a payroll payment rather than a credit assessed on the return, and putting it through a tax engine would misstate what it is.
+
+### And a ceiling on the Italian freelancer's contribution (2026-08-19)
+
+Going after the Gestione separata rate to countersign it turned up the second Italian gap in the same reading. INPS circolare 27 of 30 January 2025 gives the rate — 26.07% for a professional not covered by another mandatory scheme, being 25.00 IVS plus 0.72 plus 0.35 ISCRO, which is what was seeded — and then, four sections later, the massimale: for 2025, €120,607.00, above which no contribution is due at all.
+
+The model charged 26.07% of everything. An Italian freelancer on €150,000 was shown €7,663 more in contributions than they owe. The contribution is capped now, and a fixture pins the case above the ceiling, where the contribution has gone flat and the income above it carries IRPEF and the surcharges alone.
+
+The employee side has its own version of this — an extra percentage point above the first pensionable band, and the same massimale for anyone first insured from 1996 — and neither is modeled. That is now what the rule's assumptions say, rather than the flatter claim of "no assessment ceiling" they made before. It was not modeled here because the employee circolare could not be reached to countersign it, and a parameter that cannot be sourced does not go in on the strength of a document about a different scheme.
