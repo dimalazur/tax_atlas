@@ -22,8 +22,13 @@ test("the methodology page gives every rule a source and a standing", async ({ p
   const seeded = (await seededRuleset()).rules.length;
   expect(seeded).toBeGreaterThanOrEqual(LAUNCH_COUNTRIES.length * 2);
 
-  await page.goto("/methodology");
+  // reached the way a visitor reaches it, from the comparison's own header: a
+  // page nothing links to is a page nobody opens
+  await page.goto("/?income=60000");
+  await ready(page);
+  await page.getByRole("link", { name: "Methodology & sources" }).click();
   await methodologyReady(page);
+  expect(new URL(page.url()).pathname).toBe("/methodology");
 
   await expect(provenanceLines(page)).toHaveCount(seeded);
   await expect(statusBadges(page)).toHaveCount(seeded);

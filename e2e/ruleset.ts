@@ -20,8 +20,14 @@ function convexUrl(): string {
   return found[1].trim();
 }
 
+/** the fields of a seeded rule these tests hold the pages to */
+export interface SeededRule {
+  status: "verified" | "draft" | "stale" | "unreviewed";
+  verifiedAt: string;
+}
+
 interface Ruleset {
-  rules: unknown[];
+  rules: SeededRule[];
   countries: unknown[];
 }
 

@@ -517,6 +517,7 @@ export function AdjustmentControls({
       <label className="flex items-center gap-2">
         <span>Subtract rent for</span>
         <select
+          aria-label="Subtract rent for"
           className="rounded-md border bg-background px-2 py-1 text-sm"
           value={housingStr}
           onChange={(e) => setHousingStr(e.target.value)}

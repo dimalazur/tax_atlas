@@ -218,6 +218,39 @@ describe("the figures a card shows", () => {
   });
 });
 
+// Only some countries have had a prior year transcribed, so a ranking for 2024
+// is answered by a mixture: six countries' 2024 rules and eleven countries'
+// 2025 ones. Falling back is right — history is never fabricated to fill a gap
+// — but a mixture that does not say so reads as one year, and a screenshot of
+// it would claim numbers nobody has.
+describe("a year a country has no rules for", () => {
+  const asked = 2024;
+
+  it("says which year answered, whenever it is not the year asked for", () => {
+    const ranked = ask({ taxYear: String(asked) }).ranked;
+    const fellBack = ranked.filter((r) => r.missingYear !== null);
+    expect(fellBack.length).toBeGreaterThan(0);
+
+    for (const r of ranked) {
+      if (r.rule.taxYear === asked) expect(r.missingYear, r.country.code).toBeNull();
+      else expect(r.missingYear, r.country.code).toBe(asked);
+    }
+    // and what answered instead is a year that exists, not the one that doesn't
+    for (const r of fellBack) expect(r.rule.taxYear, r.country.code).not.toBe(asked);
+  });
+
+  it("says nothing where the year asked for is the year that answered", () => {
+    for (const r of ask({ taxYear: "2025" }).ranked) {
+      expect(r.rule.taxYear, r.country.code).toBe(2025);
+      expect(r.missingYear, r.country.code).toBeNull();
+    }
+  });
+
+  it("says nothing when no year was asked for, since the latest is not a fallback", () => {
+    for (const r of ask().ranked) expect(r.missingYear, r.country.code).toBeNull();
+  });
+});
+
 // The same countries and the same household seen from three sides. What moves
 // between the views is which figure the order is taken on — and, in the
 // gross-for-net view, where the gross itself comes from.

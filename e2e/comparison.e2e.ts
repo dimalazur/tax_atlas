@@ -1,5 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { LAUNCH_COUNTRIES, byCountry, cards, provenanceLines, ranking, ready } from "./support";
+import {
+  LAUNCH_COUNTRIES,
+  adjustedCards,
+  byCountry,
+  cards,
+  priceSwitch,
+  provenanceLines,
+  ranking,
+  ready,
+  taxYears,
+} from "./support";
 
 /**
  * The comparison as a user drives it: type an income, change the household,
@@ -17,7 +27,10 @@ import { LAUNCH_COUNTRIES, byCountry, cards, provenanceLines, ranking, ready } f
  * check that each one still carries the accessible name its label gives it.
  */
 
-const income = (page: Page) => page.getByRole("textbox", { name: "Gross annual income" });
+// exact, or the spouse's field — "Spouse gross annual income (EUR)" — answers to
+// the same name once the household is married
+const income = (page: Page) =>
+  page.getByRole("textbox", { name: "Gross annual income", exact: true });
 
 /** absent, not merely hidden, until the household is married */
 const spouseIncome = (page: Page) =>
@@ -100,6 +113,76 @@ test("marrying reveals the spouse field, and the spouse's income changes every r
   for (const row of await ranking(page)) {
     expect(row.yearlyNetEUR, row.country).not.toBe(single[row.country].yearlyNetEUR);
   }
+});
+
+test("a shared URL brings the whole comparison back, form and all", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+
+  // a household that touches several parts of the URL scheme at once, because
+  // the failure worth catching is one input being restored and another not
+  await income(page).fill("85000");
+  await page.getByRole("radio", { name: "Married" }).click();
+  await spouseIncome(page).fill("24000");
+  await page.getByRole("combobox", { name: "Children" }).click();
+  await page.getByRole("option", { name: "2", exact: true }).click();
+  await priceSwitch(page).check();
+
+  // the address bar is the whole of what gets shared: every input above is in
+  // it, and nothing left at its default is — which the snapshot seam pins in
+  // detail, so what matters here is that the form's own writing reaches it
+  await expect
+    .poll(() => [...new URL(page.url()).searchParams].map(([k, v]) => `${k}=${v}`).sort())
+    .toEqual(["children=2", "col=1", "income=85000", "marital=married", "spouse=24000"]);
+  const shared = page.url();
+  const asBuilt = await adjustedCards(page);
+
+  // opened cold in another tab, which is how a shared link is actually met —
+  // nothing of this page's state is in play, only the URL
+  const recipient = await page.context().newPage();
+  await recipient.goto(shared);
+  await ready(recipient);
+
+  expect(await adjustedCards(recipient)).toEqual(asBuilt);
+  // and the form came back with it, so the recipient can carry on editing
+  // rather than re-entering a household they were sent
+  await expect(income(recipient)).toHaveValue("85000");
+  await expect(spouseIncome(recipient)).toHaveValue("24000");
+  await expect(recipient.getByRole("radio", { name: "Married" })).toBeChecked();
+  await expect(recipient.getByRole("combobox", { name: "Children" })).toHaveText("2");
+  await expect(priceSwitch(recipient)).toBeChecked();
+  // reading it back and writing it out again changes nothing, so the link the
+  // recipient would share on is the same link
+  expect(recipient.url()).toBe(shared);
+});
+
+test("a comparison of a past year says which countries could not answer for it", async ({
+  page,
+}) => {
+  await page.goto("/?income=60000&year=2024");
+  await ready(page);
+
+  // only some countries' prior years have been transcribed, so this ranking is
+  // a mixture — which is honest only because each card says which year it is
+  const years = await taxYears(page);
+  const answered = years.filter((y) => y.year === 2024);
+  const fellBack = years.filter((y) => y.missing !== null);
+  expect(answered.length).toBeGreaterThan(0);
+  expect(fellBack.length).toBeGreaterThan(0);
+  expect(answered.length + fellBack.length).toBe(years.length);
+
+  for (const y of fellBack) {
+    // the gap is named, and what answered instead is not the year it names
+    expect(y.missing, y.country).toBe(2024);
+    expect(y.year, y.country).not.toBe(2024);
+  }
+  for (const y of answered) expect(y.missing, y.country).toBeNull();
+
+  // and where nothing was asked for, nothing is missing: the latest year is the
+  // answer rather than a substitute for one
+  await page.goto("/?income=60000");
+  await ready(page);
+  for (const y of await taxYears(page)) expect(y.missing, y.country).toBeNull();
 });
 
 test("expanding a card shows the itemised breakdown and the rule's source", async ({ page }) => {

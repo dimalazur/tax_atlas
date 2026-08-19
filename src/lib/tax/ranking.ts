@@ -72,6 +72,15 @@ export interface RankedCountry {
   rentLabel?: string;
   /** the figure the ranking sorts on, after whichever adjustments are switched on */
   comparedEUR: number;
+  /**
+   * The tax year the visitor asked for, where this country has no rules for it
+   * and the year that exists answered instead; null when the rule is for the
+   * year asked, or when no year was asked. Falling back is the right thing to
+   * do — a prior year nobody has transcribed is never fabricated — but a
+   * ranking that mixes years without saying so reads as one year, and a
+   * screenshot of it would claim numbers the dataset does not have.
+   */
+  missingYear: number | null;
   /** the figure this view is about, named — the one the card leads with */
   headline: Headline;
   /**
@@ -211,6 +220,7 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
           netEUR - (rentEUR ?? 0),
           snapshot.adjustPrices ? priceLevel : undefined,
         ),
+        missingYear: taxYear !== undefined && rule.taxYear !== taxYear ? taxYear : null,
         otherWay:
           snapshot.view === "gross"
             ? otherWayTo(

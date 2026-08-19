@@ -75,6 +75,12 @@ export async function methodologyReady(page: Page): Promise<void> {
   await expect(provenanceLines(page).first()).toBeVisible();
 }
 
+/** a printed euro figure as a number, thousands separators and all */
+const euros = (printed: string) => Number(printed.replace(/,/g, ""));
+
+/** the country a card is for; third line, after its rank and its flag */
+const countryOn = (text: string) => text.split("\n")[2];
+
 /** the whole ranking as structured rows, in the order it is displayed; net view only */
 export async function ranking(page: Page): Promise<RankedCard[]> {
   const texts = await cards(page).allInnerTexts();
@@ -87,7 +93,7 @@ export async function ranking(page: Page): Promise<RankedCard[]> {
       rank: Number(rank),
       country,
       regime,
-      yearlyNetEUR: Number(net[1].replace(/,/g, "")),
+      yearlyNetEUR: euros(net[1]),
     };
   });
 }
@@ -101,7 +107,7 @@ export async function headlines(page: Page): Promise<{ amount: number; caption: 
   return (await cards(page).allInnerTexts()).map((text) => {
     const m = /€([\d,]+)\n(.+ \/ year)/.exec(text);
     if (!m) throw new Error(`no headline figure on a card: ${text}`);
-    return { amount: Number(m[1].replace(/,/g, "")), caption: m[2] };
+    return { amount: euros(m[1]), caption: m[2] };
   });
 }
 
@@ -110,13 +116,77 @@ export async function kept(page: Page): Promise<number[]> {
   return (await cards(page).allInnerTexts()).map((text) => {
     const m = /keeps €([\d,]+)/.exec(text);
     if (!m) throw new Error(`no kept figure on a card: ${text}`);
-    return Number(m[1].replace(/,/g, ""));
+    return euros(m[1]);
+  });
+}
+
+/**
+ * What each card says about the year behind its numbers: the year that produced
+ * them, and the year that was asked for where this country had no rules for it.
+ */
+export async function taxYears(
+  page: Page,
+): Promise<{ country: string; year: number; missing: number | null }[]> {
+  return (await cards(page).allInnerTexts()).map((text) => {
+    const m = /(\d{4}) rules(?: — no (\d{4}) table yet)?/.exec(text);
+    if (!m) throw new Error(`no tax year on the ${countryOn(text)} card: ${text}`);
+    return { country: countryOn(text), year: Number(m[1]), missing: m[2] ? Number(m[2]) : null };
+  });
+}
+
+/** the switch that restates every net in EU-average prices, on both pages that offer it */
+export const priceSwitch = (page: Page): Locator =>
+  page.getByRole("checkbox", { name: "Adjust for local prices (purchasing power)" });
+
+/** the dwelling whose rent is taken off each net; "no housing" leaves nets alone */
+export const dwellingSelect = (page: Page): Locator =>
+  page.getByRole("combobox", { name: "Subtract rent for" });
+
+/**
+ * A card as it reads while the price or rent adjustment is on: the figure it
+ * leads with, the untouched net printed beside it, and the two inputs the
+ * adjustment used. Everything is read off the card, so the assertions can hold
+ * the page to its own arithmetic rather than to a second copy of the model.
+ */
+export interface AdjustedCard {
+  country: string;
+  /** the figure the card leads with, which is the one the ranking sorts on */
+  headlineEUR: number;
+  /** what that figure is called: "net, EU-average prices", "after rent / year" */
+  caption: string;
+  /** the unadjusted net, kept beside it so either number can be quoted */
+  nominalEUR: number;
+  /** EU27 = 100; printed only while the price adjustment is on */
+  priceLevel?: number;
+  /** the year of rent taken off; printed only while a dwelling is chosen */
+  rentEUR?: number;
+}
+
+/** every card read that way, in the order the page ranks them */
+export async function adjustedCards(page: Page): Promise<AdjustedCard[]> {
+  return (await cards(page).allInnerTexts()).map((text) => {
+    const country = countryOn(text);
+    const headline = /€([\d,]+)\n((?:net|after rent)[^\n]*)/.exec(text);
+    const nominal = /€([\d,]+) nominal/.exec(text);
+    if (!headline || !nominal) {
+      throw new Error(`no adjusted headline on the ${country} card: ${text}`);
+    }
+    const price = /prices ([\d.]+)/.exec(text);
+    const rent = /rent €([\d,]+)/.exec(text);
+    return {
+      country,
+      headlineEUR: euros(headline[1]),
+      caption: headline[2],
+      nominalEUR: euros(nominal[1]),
+      priceLevel: price ? Number(price[1]) : undefined,
+      rentEUR: rent ? euros(rent[1]) : undefined,
+    };
   });
 }
 
 /** the countries in the order the page ranks them, whichever view is in force */
 export const rankedCountries = async (page: Page): Promise<string[]> =>
-  (await cards(page).allInnerTexts()).map((text) => text.split("\n")[2]);
+  (await cards(page).allInnerTexts()).map(countryOn);
 
 /** the ranking keyed by country, for comparing one state of the form against another */
 export const byCountry = (rows: RankedCard[]): Record<string, RankedCard> =>

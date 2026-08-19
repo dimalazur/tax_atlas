@@ -278,7 +278,9 @@ Built and in the product: the data health page (with the automated-update review
 
 Not built: **increment 4** (this entry) and **increment 6**, the employer-cost/reverse view — no view-mode switch and no gross-for-net solver exists, though the engine already computes employer cost and displays it as a line. *(Both have since shipped; see the entries below.)*
 
-Partial: the verification pass. Twelve of fifty-four rules are `verified` — the six launch countries, employees and self-employed. Eleven countries and all four special regimes are still `draft`, as are every prior-year reconstruction. That is what increment 7's "breadth first, then depth, never both on credit" asks for, so the badges are honest; the debt is real and stands.
+Partial: the UI seam, and the verification pass. The Playwright suite covered about half of what Testing Decisions asks of it — the shared-URL reload named in story 44 itself, the regime toggle, the cost-of-living toggle and the data health counts were all unbuilt. *(Since closed; see the entry below.)*
+
+The verification pass. Twelve of fifty-four rules are `verified` — the six launch countries, employees and self-employed. Eleven countries and all four special regimes are still `draft`, as are every prior-year reconstruction. That is what increment 7's "breadth first, then depth, never both on credit" asks for, so the badges are honest; the debt is real and stands.
 
 ### Increment 4 — two-country compare view (2026-08-19)
 
@@ -318,3 +320,32 @@ Two things the review caught and this increment fixed rather than shipped:
 - A link out of the reverse views briefly rewrote the household's income and currency into euro, which left a non-euro household's spouse income reinterpreted. It now only states the view, and rewrites nothing.
 
 One honesty note carried rather than engineered away: the engine costs a *household*, so with two earners the employer-cost figure is what both employers spend together. The view says so when there is a second income, rather than presenting it as the cost of one hire.
+
+### Test hardening — the half of the UI seam that was never built (2026-08-19)
+
+Testing Decisions names six things the Playwright suite should hold: income entry, household change, shared-URL reload, the regime toggle, the cost-of-living toggle, and the data health counts. Two were built at launch — the first two. The other four are built now, in `e2e/adjustments.e2e.ts` and `e2e/health.e2e.ts` plus one test each in `comparison.e2e.ts` and `provenance.e2e.ts`.
+
+What each new test is for, since a test that cannot fail is worse than none:
+
+- **A shared URL** is set up through the form, then opened cold in a second tab, and both the cards and the form controls are compared against the tab that built it. The query string is asserted as a set rather than a string — that defaults are omitted and that order does not matter is the snapshot seam's business, and repeating it here would only break on a reordering.
+- **A regime** is chosen on the card it belongs to, and the assertions are that exactly one card is badged, that every other country's number and label are untouched, that the *order* moved with the number, and that choosing the general regime again returns the comparison to what it was — a toggle that cannot be untoggled is a decision the visitor cannot take back.
+- **The price and rent adjustments** are held to the figures they print: each card's nominal net must still be the number the unadjusted ranking showed, the index printed on the card must be the one that moved it (below 100 buys more, above 100 less), and the rent subtraction must be the one the card displays. Reading both figures off the same card would prove nothing, so the nominal is anchored to the ranking taken before the switch was touched.
+- **The data health counts** are checked against the database rather than against the page. Two of the four are honestly weak: the seed holds no stale and no unreviewed rule, because a rule goes stale by ageing and unreviewed by an automated write, and seeding does neither. What stops a miscounted status hiding behind a zero is that the four printed figures must still add up to every rule there is.
+- **The methodology page** is now reached by clicking the header link rather than by navigating to it: every test in the suite went straight to `/methodology`, so a broken link would have been invisible.
+
+Every one of these was checked by mutation before being trusted — the regime choice cut off from the ranking, the price adjustment dropped, the headline detached from the rent, the restore made lossy, the health table truncated and its sort reversed. Each mutation failed the test that claims to catch it, and each was restored and diffed back to its original.
+
+The card also stopped computing its own headline figure and now prints `RankedCountry.headline` — the same copy of that decision existed in two places, which is precisely what the increment-6 note said must not happen.
+
+### Every card now says which year it is (2026-08-19)
+
+Building the tests turned up a live defect behind the third of these gaps. Only the six launch countries have a 2024 table, so a comparison for 2024 is answered by six countries' 2024 rules and eleven countries' 2025 ones. The fallback is right — story 87 asks for exactly that, and a prior year nobody has transcribed is never fabricated — but it was silent: the year appeared only in the provenance line inside an expanded card, so the ranking read as one year and a screenshot of it claimed numbers the dataset does not have. That is story 48 unkept.
+
+`RankedCountry.missingYear` is the year the visitor asked for where the country had no rules for it, and null where the rule is for the year asked or no year was asked; every card states the year that produced its numbers and, where that is a fallback, says so. It sits on the card's own detail line rather than in a fourth badge: at 375px a badge cannot wrap its text and overran the headline figure.
+
+### What is still open, and why it is not code
+
+Two items in this section of the audit stay open, and neither is work this session could honestly do:
+
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be.
+- **Prior years beyond the original six.** Transcribing eleven countries' 2024 tables is the same kind of work. Until someone does it, the fallback stands — and now says so on every card it applies to.

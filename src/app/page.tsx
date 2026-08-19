@@ -218,27 +218,6 @@ export default function Home() {
   );
 }
 
-/**
- * The card's headline is whichever figure the view in force is about, and the
- * bar underneath it is the same proportion in both directions: how much of what
- * the payer spends the worker keeps.
- */
-function headlineOf(r: RankedCountry, view: ComparisonView, adjustPrices: boolean) {
-  if (view === "cost") {
-    return {
-      amount: r.payerCostEUR,
-      caption: r.employerCostEUR === null ? "invoice total / year" : "employer cost / year",
-    };
-  }
-  if (view === "gross") return { amount: r.grossEUR, caption: "gross needed / year" };
-  return {
-    amount: r.comparedEUR,
-    caption: `${r.rentEUR !== undefined ? "after rent" : "net"}${
-      adjustPrices ? ", EU-average prices" : " / year"
-    }`,
-  };
-}
-
 function CountryCard({
   rank,
   r,
@@ -257,7 +236,6 @@ function CountryCard({
   const [open, setOpen] = useState(false);
   const kept = Math.max(0, Math.min(1, r.keptShare));
   const isLocalCurrency = r.country.currency !== "EUR";
-  const headline = headlineOf(r, view, adjustPrices);
 
   // A country page answers only the take-home question, so a link out of the
   // other two views says so rather than arriving somewhere that would read the
@@ -298,13 +276,23 @@ function CountryCard({
                       {" · "}effective rate {pct(r.effectiveRate)}
                     </>
                   )}
+                  {/* which year produced this number, on the card itself rather
+                      than behind a click: with only some countries' prior years
+                      transcribed, a past-year comparison is a mixture, and a
+                      mixture that does not say so reads as one year */}
+                  {" · "}
+                  {r.rule.taxYear} rules
+                  {r.missingYear !== null && ` — no ${r.missingYear} table yet`}
                 </div>
               </div>
               <div className="text-right">
+                {/* the figure the ranking sorted on, under the name it sorted it
+                    by: a card that named its own headline could label one
+                    number and print another */}
                 <div className="text-lg font-semibold tabular-nums">
-                  {fmt(headline.amount, "EUR")}
+                  {fmt(r.headline.amount, "EUR")}
                 </div>
-                <div className="text-xs text-muted-foreground">{headline.caption}</div>
+                <div className="text-xs text-muted-foreground">{r.headline.caption}</div>
                 {view === "net" && (adjustPrices || r.rentEUR !== undefined) && (
                   <div className="text-xs text-muted-foreground">
                     {fmt(r.netEUR, "EUR")} nominal
