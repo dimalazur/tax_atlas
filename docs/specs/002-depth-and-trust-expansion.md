@@ -391,3 +391,14 @@ The Dipartimento delle Finanze publishes every comune's addizionale as a spreads
 The same table publishes each comune's *soglia di esenzione*, which the model did not have at all: €14,000 in Rome, €23,000 in Milan, €12,000 in Naples. It is a cliff and not an allowance — at or under the threshold the addizionale comunale is not due, and a euro over it the whole income is charged — so it is modeled as one. A Milanese on €25,000 gross has a taxable €22,702.50 and now pays no comunale, which is €182 a year.
 
 Both are fixture-pinned, and the mutation for the cliff was to make it an allowance, because that is the plausible way to get this wrong.
+
+### Italy stays draft, and that is the pass working (2026-08-19)
+
+Four defects found and fixed, and the badge does not move. Two of Italy's parameters could not be traced to a document that publishes them:
+
+- **`employeeSocialRate`, 9.19%.** The INPS table that could be reached gives the FPLD worker's share as 8.84%; the 9.19% commonly quoted is that plus components whose applicability depends on the employer, and no 2025 INPS circular stating it as *the* employee rate was reachable. The seeded figure may well be right. It is not countersigned.
+- **`employerRate`, "≈30%".** This one may never be countersignable, because it is not a published figure at all — an Italian employer's total depends on sector, headcount and CIGS liability, and the model carries a round number standing in for a range. What a countersignature can do here is say so, which is a different claim from the one the parameter currently makes.
+
+So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
+
+This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
