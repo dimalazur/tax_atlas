@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { HOUSING_CHOICES } from "@/lib/tax/cost";
 import { selectRegion } from "@/lib/tax/engine";
 import { parseSnapshot, snapshotToQuery } from "@/lib/tax/snapshot";
 import type { HouseholdSnapshot } from "@/lib/tax/snapshot";
@@ -348,6 +349,66 @@ export function EligibilityQuestions({ state }: { state: HouseholdState }) {
       </div>
     </>
   );
+}
+
+/**
+ * What a net figure is compared on: nominal euro, purchasing power, or what is
+ * left once the rent is paid. Both the ranking and the pair view sort on the
+ * figure these produce, so they are set in one place and read the same way on
+ * either page.
+ */
+export function AdjustmentControls({
+  state,
+  /** how the page uses the figure: the ranking sorts on it, the pair view differences it */
+  lead = "Ranked by",
+}: {
+  state: HouseholdState;
+  lead?: string;
+}) {
+  const { adjustPrices, setAdjustPrices, housingStr, setHousingStr } = state;
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          className="size-4 accent-emerald-600"
+          checked={adjustPrices}
+          onChange={(e) => setAdjustPrices(e.target.checked)}
+        />
+        <span>Adjust for local prices (purchasing power)</span>
+      </label>
+      <label className="flex items-center gap-2">
+        <span>Subtract rent for</span>
+        <select
+          className="rounded-md border bg-background px-2 py-1 text-sm"
+          value={housingStr}
+          onChange={(e) => setHousingStr(e.target.value)}
+        >
+          <option value="">no housing</option>
+          {HOUSING_CHOICES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(adjustPrices || housingStr) && (
+        <span className="w-full text-xs text-muted-foreground">
+          {lead} {comparedFigure(state)}.
+          {adjustPrices && housingStr && (
+            <> The price index already includes housing, so the two adjustments overlap.</>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** what the figure being compared actually is, in the one wording both pages use */
+export function comparedFigure({ adjustPrices, housingStr }: HouseholdState): string {
+  const base = housingStr ? "net income after rent" : "net income";
+  return adjustPrices ? `${base} restated in EU-average prices` : base;
 }
 
 export function HouseholdForm({

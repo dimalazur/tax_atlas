@@ -55,6 +55,16 @@ export async function ready(page: Page): Promise<void> {
   await expect(cards(page).first()).toBeVisible();
 }
 
+/** the same, for the pair view, which states one difference instead of a ranking */
+export async function pairReady(page: Page): Promise<void> {
+  await expect(page.getByText("Loading tax rules…")).toBeHidden();
+  await expect(pairHeadline(page)).toBeVisible();
+}
+
+/** the pair view's one sentence: which country leaves more, by how much */
+export const pairHeadline = (page: Page): Locator =>
+  page.getByText(/leaves you €[\d,]+ more a year/);
+
 /** the same, for the methodology page, which lists rules instead of ranking them */
 export async function methodologyReady(page: Page): Promise<void> {
   await expect(page.getByText("Loading…")).toBeHidden();

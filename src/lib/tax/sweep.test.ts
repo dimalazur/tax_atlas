@@ -8,9 +8,11 @@ import {
   SWEEP_STEP,
   buildSweepSeries,
   sweepGrossValues,
+  sweepHouseholdFor,
   type SweepCountry,
   type SweepHousehold,
 } from "./sweep";
+import { DEFAULT_SNAPSHOT, type HouseholdSnapshot } from "./snapshot";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
@@ -175,5 +177,34 @@ describe("the household held fixed", () => {
     const general = sweep(["DE"], solo)[0];
     const bogus = sweep(["DE"], { ...solo, regimes: { DE: "no_such_regime" } })[0];
     expect(bogus.points).toEqual(general.points);
+  });
+});
+
+// One definition of what a sweep holds fixed, shared by the comparison chart
+// and the pair view — so the curves the pair page draws and the crossings it
+// annotates them with can only ever be the same lines.
+describe("the household a sweep holds fixed", () => {
+  const from = (over: Partial<HouseholdSnapshot> = {}) =>
+    sweepHouseholdFor({ ...DEFAULT_SNAPSHOT, ...over }, exchangeRates);
+
+  it("counts a spouse's income only once there is a marriage to count", () => {
+    expect(from({ spouseIncome: "30000" }).spouseGrossEUR).toBe(0);
+    expect(from({ spouseIncome: "30000", maritalStatus: "married" }).spouseGrossEUR).toBe(30000);
+  });
+
+  it("restates a spouse's income in euro, whatever currency it was typed in", () => {
+    const zloty = from({ spouseIncome: "30000", maritalStatus: "married", currency: "PLN" });
+    expect(zloty.spouseGrossEUR).toBeCloseTo(30000 / rateFor(exchangeRates, "PLN"), 6);
+  });
+
+  it("leaves an unstated tax year unstated, so each country falls back to its own latest", () => {
+    expect(from().taxYear).toBeUndefined();
+    expect(from({ taxYear: "2024" }).taxYear).toBe(2024);
+  });
+
+  it("carries the per-country region and regime choices through", () => {
+    const chosen = from({ regions: { DE: "CH9" }, regimes: { ES: "beckham" } });
+    expect(chosen.regions).toEqual({ DE: "CH9" });
+    expect(chosen.regimes).toEqual({ ES: "beckham" });
   });
 });

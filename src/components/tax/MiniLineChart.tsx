@@ -30,6 +30,8 @@ interface Props {
   /** fixed y-axis max; defaults to the data max */
   yMax?: number;
   currentX?: number;
+  /** vertical annotations on the plot — where two lines cross, say */
+  markers?: { x: number; label: string }[];
   ariaLabel: string;
   /** plot height in viewBox units */
   height?: number;
@@ -49,6 +51,7 @@ export function MiniLineChart({
   formatY,
   yMax,
   currentX,
+  markers,
   ariaLabel,
   height: H = CHART_HEIGHT,
   xTicks,
@@ -180,17 +183,27 @@ export function MiniLineChart({
           strokeWidth={1}
         />
 
-        {currentAt !== null && (
-          <line
-            x1={x(currentAt)}
-            x2={x(currentAt)}
-            y1={PAD.top}
-            y2={H - PAD.bottom}
-            stroke="var(--viz-axis)"
-            strokeWidth={1}
-            strokeDasharray="3 3"
-          />
-        )}
+        {currentAt !== null && <Rule at={x(currentAt)} height={H} dash="3 3" />}
+
+        {(markers ?? [])
+          .filter((m) => m.x >= xMin && m.x <= xMax)
+          .map((m) => {
+            const atRight = x(m.x) > W * 0.7;
+            return (
+              <g key={m.x}>
+                <Rule at={x(m.x)} height={H} dash="1 3" />
+                <text
+                  x={x(m.x) + (atRight ? -5 : 5)}
+                  y={PAD.top + 9}
+                  textAnchor={atRight ? "end" : "start"}
+                  className="fill-muted-foreground"
+                  fontSize={10}
+                >
+                  {m.label}
+                </text>
+              </g>
+            );
+          })}
 
         {series.map((s) => (
           <path
@@ -206,16 +219,7 @@ export function MiniLineChart({
           />
         ))}
 
-        {hover && (
-          <line
-            x1={x(hover.x)}
-            x2={x(hover.x)}
-            y1={PAD.top}
-            y2={H - PAD.bottom}
-            stroke="var(--viz-axis)"
-            strokeWidth={1}
-          />
-        )}
+        {hover && <Rule at={x(hover.x)} height={H} />}
         {readout?.values.map(({ s, y: vy }) => (
           <circle
             key={s.key}
@@ -269,5 +273,20 @@ export function MiniLineChart({
         ))}
       </div>
     </div>
+  );
+}
+
+/** a vertical line down the plot: the hovered point, the visitor's income, a crossing */
+function Rule({ at, height, dash }: { at: number; height: number; dash?: string }) {
+  return (
+    <line
+      x1={at}
+      x2={at}
+      y1={PAD.top}
+      y2={height - PAD.bottom}
+      stroke="var(--viz-axis)"
+      strokeWidth={1}
+      strokeDasharray={dash}
+    />
   );
 }

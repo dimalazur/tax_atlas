@@ -267,3 +267,33 @@ Client-side display math (currency conversion, per-rule age) stays untested at u
 - The four regimes chosen are the highest-impact ones for the site's core audience (mobile professionals and IT contractors comparing exactly these countries). Others (Italy's impatriati, if Italy ships in increment 7) should be added under the same regime-as-rule model.
 - Pair-view URLs and country-page URLs are deliberately human-readable — they double as the SEO surface.
 - No external issue tracker exists for this repo; this document in-repo is the tracker entry, mirroring Spec 001.
+
+## Delivery Record
+
+*Started 2026-08-19, from an audit of the code against each increment. Increments 1–3 and 5–16 had already shipped by the time this record was opened; what follows is what the audit found and what has been done since.*
+
+### Where the increments stood at the audit
+
+Built and in the product: the data health page (with the automated-update review queue), the country pages, the four special regimes, cost-of-living and housing, all seventeen countries, both test seams, historical years, regional variation, eligibility checking, saved comparisons, the automated write path with its gate and the ECB feed, and Iceland.
+
+Not built: **increment 4** (this entry) and **increment 6**, the employer-cost/reverse view — no view-mode switch and no gross-for-net solver exists, though the engine already computes employer cost and displays it as a line.
+
+Partial: the verification pass. Twelve of fifty-four rules are `verified` — the six launch countries, employees and self-employed. Eleven countries and all four special regimes are still `draft`, as are every prior-year reconstruction. That is what increment 7's "breadth first, then depth, never both on credit" asks for, so the badges are honest; the debt is real and stands.
+
+### Increment 4 — two-country compare view (2026-08-19)
+
+`/compare/de-vs-fr` — an ordered pair slug, prerendered for all 272 pairs, because the URL is the SEO surface and "France vs Germany" is searched for as often as its reverse. The page reuses the shared household form and URL scheme, so arriving from the comparison page keeps the whole household and leaving for either country page keeps it too.
+
+Everything numeric is `pairModel.ts`, beside `countryModel.ts` and tested the same way. It calls the ranking with a two-country ruleset, so each side is computed by exactly the code that computed its card — a pair view that disagreed with the ranking it came from would be worse than no pair view.
+
+Two decisions are worth recording:
+
+- **Contribution lines pair up only where their names do.** A German pension line and a French CSG are not the same thing, and setting them opposite each other would invent an equivalence the data does not have. Lines match by name; an unmatched line prints — on the other side, and a `Total contributions` subtotal carries the comparison that *is* meaningful. Each side's own arithmetic still reconciles: gross less tax less contributions is net, which a test asserts for all 272 pairs.
+- **A crossing is where the lead changes hands, not where the curves touch.** `crossings` interpolates between the two samples bracketing each sign change of the gap; a touch that leaves the leader where it was is not reported. The test asserts the claim the page makes — that the country ahead just before a crossing is behind just after — by reading the drawn lines at ±€1 either side.
+- **The curves carry the adjustments the headline does.** Drawn on nominal net while the sentence above them compares purchasing power, the chart contradicted itself: with the price adjustment on, 52 of the 272 pairs printed "X leads across the whole range" above a plot where the other country's line was higher, because "where the ranking flips" was the flip of a ranking the page was not reporting. The model now restates each curve exactly as the ranking restates each card — rent off, then divided by the price level — and a test pins the leader against the drawn lines for every pair.
+
+Two things generalized rather than being copied. `sweepHouseholdFor` builds what a sweep holds fixed, so the comparison chart and the pair view cannot draw different lines from the same inputs. `AdjustmentControls` is the price and rent switches themselves, which the pair view needs because it now compares on the figure they choose — previously it sent the visitor back to the comparison page to set the terms of its own headline. `MiniLineChart` gained an optional `markers` prop, which is what draws the crossing on the plot.
+
+The table's own shape was wrong on first draft, in a way the vitest reconciliation did not catch because it summed the model rather than reading the column: each contribution printed `− €X` *and* the total below them printed `− €X`, so a reader adding up the column subtracted contributions twice. The subtotal now comes first and its lines are itemised beneath it, unsigned — and the Playwright test adds up the rendered column rather than the model, which is where that class of defect lives.
+
+Story 44's shared-URL-reload assertion, listed under Testing Decisions and previously covered only at the snapshot seam, is now covered end-to-end for this page: `e2e/pair.e2e.ts` reloads a shared comparison and asserts it comes back identical.

@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { availableTaxYears } from "@/lib/tax/engine";
-import { HOUSING_CHOICES, parseHousing } from "@/lib/tax/cost";
 import { countryContent } from "@/lib/tax/countries";
+import { pairSlug } from "@/lib/tax/pairModel";
 import { rankCountries, type RankedCountry } from "@/lib/tax/ranking";
 import { toEUR } from "@/lib/tax/currency";
 import { toRuleDocs } from "@/lib/tax/provenance";
@@ -20,11 +20,12 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SweepChart } from "@/components/tax/SweepChart";
 import { SERIES_SLOTS } from "@/components/tax/chartTheme";
-import type { SweepHousehold } from "@/lib/tax/sweep";
+import { sweepHouseholdFor, type SweepHousehold } from "@/lib/tax/sweep";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { SaveComparison } from "@/components/tax/SaveComparison";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
 import {
+  AdjustmentControls,
   HouseholdForm,
   RegimeSelect,
   RegionSelect,
@@ -47,28 +48,11 @@ export default function Home() {
   const ruleset = useQuery(api.calculator.getRuleset);
 
   const household = useHouseholdState();
-  const {
-    incomeStr,
-    inputCurrency,
-    employmentType,
-    maritalStatus,
-    spouseIncomeStr,
-    children,
-    taxYearStr,
-    regions,
-    regimes,
-    adjustPrices,
-    setAdjustPrices,
-    housingStr,
-    setHousingStr,
-    search,
-  } = household;
+  const { incomeStr, inputCurrency, adjustPrices, search } = household;
 
   const allRules = useMemo(() => toRuleDocs(ruleset?.rules ?? []), [ruleset]);
   const years = availableTaxYears(allRules);
   const currencies = ruleset ? [...new Set(ruleset.countries.map((c) => c.currency))] : ["EUR"];
-  const taxYear = taxYearStr ? Number(taxYearStr) : years[0];
-  const housing = parseHousing(housingStr);
 
   const ranking = useMemo(
     () =>
@@ -93,19 +77,8 @@ export default function Home() {
   );
 
   const sweepHousehold: SweepHousehold = useMemo(
-    () => ({
-      employmentType,
-      maritalStatus,
-      spouseGrossEUR:
-        maritalStatus === "married" && ruleset
-          ? toEUR(Number(spouseIncomeStr) || 0, inputCurrency, ruleset.exchangeRates)
-          : 0,
-      children: Number(children),
-      taxYear,
-      regions,
-      regimes,
-    }),
-    [ruleset, employmentType, maritalStatus, spouseIncomeStr, inputCurrency, children, taxYear, regions, regimes],
+    () => sweepHouseholdFor(household.snapshot, ruleset?.exchangeRates ?? []),
+    [household.snapshot, ruleset],
   );
 
   return (
@@ -140,46 +113,7 @@ export default function Home() {
 
       <SaveComparison search={household.search} />
 
-      {results !== null && results.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-4 accent-emerald-600"
-              checked={adjustPrices}
-              onChange={(e) => setAdjustPrices(e.target.checked)}
-            />
-            <span>Adjust for local prices (purchasing power)</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <span>Subtract rent for</span>
-            <select
-              className="rounded-md border bg-background px-2 py-1 text-sm"
-              value={housingStr}
-              onChange={(e) => setHousingStr(e.target.value)}
-            >
-              <option value="">no housing</option>
-              {HOUSING_CHOICES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {(adjustPrices || housing) && (
-            <span className="w-full text-xs text-muted-foreground">
-              Ranked by {housing ? "net income after rent" : "net income"}
-              {adjustPrices && " restated in EU-average prices"}.
-              {adjustPrices && housing && (
-                <>
-                  {" "}
-                  The price index already includes housing, so the two adjustments overlap.
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      )}
+      {results !== null && results.length > 0 && <AdjustmentControls state={household} />}
 
       {results === null && (
         <p className="text-sm text-muted-foreground">Loading tax rules…</p>
@@ -187,6 +121,17 @@ export default function Home() {
       {results !== null && results.length === 0 && (
         <p className="text-sm text-muted-foreground">
           Enter a gross income above to compare countries.
+        </p>
+      )}
+
+      {results && results.length > 1 && (
+        <p className="mb-4 text-sm">
+          <Link
+            href={`/compare/${pairSlug(results[0].country.code, results[1].country.code)}${search}`}
+            className="font-medium underline underline-offset-4"
+          >
+            Put {results[0].country.name} and {results[1].country.name} side by side →
+          </Link>
         </p>
       )}
 

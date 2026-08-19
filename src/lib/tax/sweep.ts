@@ -1,5 +1,6 @@
-import { rateFor } from "./currency";
+import { rateFor, toEUR } from "./currency";
 import { calculate, selectRule } from "./engine";
+import type { HouseholdSnapshot } from "./snapshot";
 import type {
   EmploymentType,
   ExchangeRateDoc,
@@ -17,6 +18,20 @@ export function sweepGrossValues(): number[] {
   const xs: number[] = [];
   for (let g = SWEEP_GROSS_MIN; g <= SWEEP_GROSS_MAX; g += SWEEP_STEP) xs.push(g);
   return xs;
+}
+
+/**
+ * One line a chart draws, computed in the pure layer. The component's own props
+ * are this plus how to paint it.
+ */
+export interface ModelSeries {
+  key: string;
+  label: string;
+  colorSlot: number;
+  dashed?: boolean;
+  /** drawn before the label in the legend, decoratively — a flag, say */
+  badge?: string;
+  points: { x: number; y: number }[];
 }
 
 /** the little a sweep needs to know about a country */
@@ -39,6 +54,30 @@ export interface SweepHousehold {
   regions?: Record<string, string>;
   /** country code → chosen special regime */
   regimes?: Record<string, string>;
+}
+
+/**
+ * The part of a household a sweep holds fixed, taken from the inputs the URL
+ * carries. An unstated tax year stays unstated rather than being resolved here:
+ * each country then falls back to the latest year it has, which is what an
+ * empty year means everywhere else.
+ */
+export function sweepHouseholdFor(
+  snapshot: HouseholdSnapshot,
+  rates: ExchangeRateDoc[],
+): SweepHousehold {
+  return {
+    employmentType: snapshot.employmentType,
+    maritalStatus: snapshot.maritalStatus,
+    spouseGrossEUR:
+      snapshot.maritalStatus === "married"
+        ? toEUR(Number(snapshot.spouseIncome) || 0, snapshot.currency, rates)
+        : 0,
+    children: Number(snapshot.children),
+    taxYear: snapshot.taxYear ? Number(snapshot.taxYear) : undefined,
+    regions: snapshot.regions,
+    regimes: snapshot.regimes,
+  };
 }
 
 export interface SweepSeries {

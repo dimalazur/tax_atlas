@@ -3,7 +3,7 @@ import { calculate, marginalRate, selectRule } from "./engine";
 import { effectiveRate, householdInputFor, MARGINAL_STEP_EUR } from "./householdInput";
 import { priorYearOf, type PriorYear } from "./priorYear";
 import type { HouseholdSnapshot } from "./snapshot";
-import { sweepGrossValues } from "./sweep";
+import { sweepGrossValues, type ModelSeries } from "./sweep";
 import type {
   CountryDoc,
   CountryResult,
@@ -12,15 +12,6 @@ import type {
   HouseholdInput,
   TaxRuleDoc,
 } from "./types";
-
-/** one line of a country-page chart; the chart's own props are this plus how to paint it */
-export interface ModelSeries {
-  key: string;
-  label: string;
-  colorSlot: number;
-  dashed?: boolean;
-  points: { x: number; y: number }[];
-}
 
 export interface CountryPageModel {
   /** units of the country's currency per euro, for restating a local figure */
