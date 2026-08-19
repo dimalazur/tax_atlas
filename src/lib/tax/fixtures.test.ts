@@ -349,6 +349,30 @@ const derivedEmployeeFixtures: Fixture[] = [
     source: "Dipartimento delle Finanze, addizionale regionale Lazio 2025 (disposizioni particolari)",
   },
 
+  {
+    code: "IT",
+    gross: 60000,
+    household: { region: "CAM" },
+    // Naples charges 1%, not the 0.8% that had been transcribed for it
+    expectedNet: 36374,
+    expectedTax: 18112,
+    expectedContributions: 5514,
+    tolerance: 0.6,
+    source: "Dipartimento delle Finanze, addizionale comunale 2025 (Napoli)",
+  },
+  {
+    code: "IT",
+    gross: 25000,
+    household: { region: "LOM" },
+    // taxable 22,702.50, under Milan's €23,000 soglia di esenzione, so the
+    // comunale is not charged at all — a cliff, not a threshold
+    expectedNet: 20570,
+    expectedTax: 2133,
+    expectedContributions: 2298,
+    tolerance: 0.6,
+    source: "Dipartimento delle Finanze, addizionale comunale 2025 (Milano, esenzione)",
+  },
+
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",

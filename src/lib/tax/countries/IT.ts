@@ -19,6 +19,12 @@ export interface ITRegion extends RegionOption {
   flatBelow?: { upTo: number; rate: number };
   /** addizionale comunale of the region's main city */
   municipalRate: number;
+  /**
+   * The comune's soglia di esenzione: at or under it the addizionale comunale
+   * is not due at all. A cliff rather than an allowance, which is how the
+   * comuni publish it.
+   */
+  municipalExemptBelow?: number;
 }
 
 /** one piece of the detrazione da lavoro dipendente: fixed + extra × (from − income) / over */
@@ -82,6 +88,12 @@ function itRegionalSurcharge(region: ITRegion | undefined, income: number): numb
   return progressiveTax(region.regionalBrackets, income);
 }
 
+function itMunicipalSurcharge(region: ITRegion | undefined, income: number): number {
+  if (!region) return 0;
+  if (region.municipalExemptBelow !== undefined && income <= region.municipalExemptBelow) return 0;
+  return income * region.municipalRate;
+}
+
 function itFurtherCredit(c: ITFurtherCredit, income: number): number {
   if (income <= c.from || income > c.taperTo) return 0;
   if (income <= c.taperFrom) return c.amount;
@@ -106,7 +118,7 @@ function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<
     irpef: Math.max(0, gross_ - credit - further),
     credit,
     further,
-    local: itRegionalSurcharge(region, taxable) + taxable * (region?.municipalRate ?? 0),
+    local: itRegionalSurcharge(region, taxable) + itMunicipalSurcharge(region, taxable),
   };
 }
 
@@ -143,7 +155,7 @@ const calcIT = perPerson({
 });
 
 const surchargeNote = (where: string) =>
-  `Addizionale regionale scale and comunale rate for ${where} as the Dipartimento delle Finanze publishes them for 2025; municipal rates vary by comune, and comunale exemption thresholds and regional detrazioni are not modeled.`;
+  `Addizionale regionale scale and comunale rate for ${where} as the Dipartimento delle Finanze publishes them for 2025; municipal rates vary by comune, and regional detrazioni are not modeled.`;
 
 const itRegions: ITRegion[] = [
   {
@@ -168,6 +180,7 @@ const itRegions: ITRegion[] = [
     ],
     flatBelow: { upTo: 28000, rate: 0.0173 },
     municipalRate: 0.009,
+    municipalExemptBelow: 14000,
     note: surchargeNote("Lazio and the comune of Rome"),
   },
   {
@@ -180,6 +193,7 @@ const itRegions: ITRegion[] = [
       { upTo: null, rate: 0.0173 },
     ],
     municipalRate: 0.008,
+    municipalExemptBelow: 23000,
     note: surchargeNote("Lombardy and the comune of Milan"),
   },
   {
@@ -191,7 +205,8 @@ const itRegions: ITRegion[] = [
       { upTo: 50000, rate: 0.032 },
       { upTo: null, rate: 0.0333 },
     ],
-    municipalRate: 0.008,
+    municipalRate: 0.01,
+    municipalExemptBelow: 12000,
     note: surchargeNote("Campania and the comune of Naples"),
   },
 ];
@@ -280,6 +295,7 @@ const paramKinds: ParamKinds = {
   "regions[].flatBelow.upTo": "amount",
   "regions[].flatBelow.rate": "rate",
   "regions[].municipalRate": "rate",
+  "regions[].municipalExemptBelow": "amount",
 };
 
 export const IT: CountryModule = {
@@ -340,7 +356,12 @@ export const IT: CountryModule = {
                   2,
                 )}`,
           },
-          { label: "Municipal surcharge", value: pc(region.municipalRate, 2) },
+          {
+            label: "Municipal surcharge",
+            value: region.municipalExemptBelow
+              ? `${pc(region.municipalRate, 2)}, none at or under ${eur(region.municipalExemptBelow)}`
+              : pc(region.municipalRate, 2),
+          },
         );
       }
       return rows;

@@ -383,3 +383,11 @@ Lazio also charges 1.73% flat on the whole of an income at or under €28,000 ra
 The "National average" default is now labelled as what it is. No region charges 1.73% flat, so it is a stand-in for a visitor who has not chosen, not a published figure, and it says so on the card and in the assumptions.
 
 Still not modeled, and stated: the comunale exemption thresholds, and regional detrazioni like the €60 Lazio gives between €28,001 and €30,000.
+
+### Naples charges 1%, and three comuni let low incomes off entirely (2026-08-19)
+
+The Dipartimento delle Finanze publishes every comune's addizionale as a spreadsheet, which settled the last of Italy's regional parameters and turned up the fourth defect. Naples was seeded at 0.8% and charges 1%; Rome's 0.9% and Milan's 0.8% were right.
+
+The same table publishes each comune's *soglia di esenzione*, which the model did not have at all: €14,000 in Rome, €23,000 in Milan, €12,000 in Naples. It is a cliff and not an allowance — at or under the threshold the addizionale comunale is not due, and a euro over it the whole income is charged — so it is modeled as one. A Milanese on €25,000 gross has a taxable €22,702.50 and now pays no comunale, which is €182 a year.
+
+Both are fixture-pinned, and the mutation for the cliff was to make it an allowance, because that is the plausible way to get this wrong.
