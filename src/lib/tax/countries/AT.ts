@@ -358,7 +358,7 @@ export const AT: CountryModule = {
         { label: "Familienbonus Plus (per child)", value: eur(p.familyBonusPerChild) },
         {
           label: "Employer cost on top",
-          value: `${pc(p.employer.socialRate, 2)} to the ceiling, ${pc(atUncappedEmployerRate(p.employer), 2)} above it`,
+          value: `${pc(p.employer.socialRate, 2)} up to the ceiling, plus ${pc(atUncappedEmployerRate(p.employer), 2)} on the whole of the pay`,
         },
       ];
     },
