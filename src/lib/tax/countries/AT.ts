@@ -8,6 +8,18 @@ import type { CountryModule } from "./types";
 // Austria — progressive scale with the 13th/14th salary taxed at 6%
 // ---------------------------------------------------------------------------
 
+/**
+ * The Zuschlag zum Verkehrsabsetzbetrag: a flat supplement to the traffic
+ * credit for a low income, withdrawn evenly over a band rather than at a cliff.
+ */
+export interface ATTrafficSupplement {
+  amount: number;
+  /** paid in full up to this income */
+  upTo: number;
+  /** and gone at this one */
+  goneAt: number;
+}
+
 export interface ATParams {
   brackets: Bracket[];
   socialRate: number;
@@ -20,6 +32,7 @@ export interface ATParams {
   specialPaymentRate: number;
   specialPaymentFree: number;
   trafficCredit: number;
+  trafficSupplement: ATTrafficSupplement;
   familyBonusPerChild: number;
   employerRate: number;
   selfEmployed: {
@@ -28,6 +41,12 @@ export interface ATParams {
     profitAllowanceRate: number;
     profitAllowanceCap: number;
   };
+}
+
+function atTrafficSupplement(s: ATTrafficSupplement, income: number): number {
+  if (income <= s.upTo) return s.amount;
+  if (income >= s.goneAt) return 0;
+  return (s.amount * (s.goneAt - income)) / (s.goneAt - s.upTo);
 }
 
 function assessAT(p: ATParams, { gross, employmentType, children }: PersonContext) {
@@ -56,7 +75,9 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
   const before = progressiveTax(p.brackets, taxable);
   const credits = Math.min(
     before,
-    p.trafficCredit + children * p.familyBonusPerChild,
+    p.trafficCredit +
+      atTrafficSupplement(p.trafficSupplement, taxable) +
+      children * p.familyBonusPerChild,
   );
   const specialTax =
     Math.max(0, special - socialSpecial - p.specialPaymentFree) * p.specialPaymentRate;
@@ -107,7 +128,9 @@ const atParams: ATParams = {
   specialPaymentRate: 0.06,
   specialPaymentFree: 620,
   trafficCredit: 487,
-  familyBonusPerChild: 2000,
+  trafficSupplement: { amount: 790, upTo: 19424, goneAt: 29743 },
+  // 12 × the €166.68 a month §33(3a) Z 1 lit. a publishes for a child under 18
+  familyBonusPerChild: 2000.16,
   employerRate: 0.293,
   selfEmployed: {
     socialRate: 0.2683,
@@ -130,7 +153,7 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Annual gross is assumed to be paid in 14 instalments: two of them are the 13th and 14th salaries, taxed at 6% above the free amount.",
-      "Verkehrsabsetzbetrag and Familienbonus Plus applied; Alleinverdiener/Alleinerzieherabsetzbetrag and the SV-Rückerstattung are not.",
+      "Verkehrsabsetzbetrag with its low-income Zuschlag, and Familienbonus Plus, are applied; the increased Verkehrsabsetzbetrag for Pendler, the Alleinverdiener/Alleinerzieherabsetzbetrag and the SV-Rückerstattung are not.",
       "Social insurance capped at the monthly maximum base, applied separately to regular and special payments.",
       "The full 18.07% employee share is charged; the reduced unemployment-insurance rates for monthly pay at or under €2,451 are not applied.",
       "Assessment is individual; Austria has no joint taxation.",
@@ -164,6 +187,7 @@ export const AT: CountryModule = {
         "Seven brackets take the marginal rate from 0% to 55%, applied to income after social insurance — but only to the twelve ordinary monthly salaries.",
         "The 13th and 14th salaries (Urlaubs- and Weihnachtsgeld) are taxed at just 6% within the Jahressechstel, which is why an Austrian net is noticeably higher than the scale alone implies.",
         "The Verkehrsabsetzbetrag and the Familienbonus Plus are credits deducted from the tax itself, so each child is worth up to €2,000 off the bill.",
+        "Below €29,743 of assessed income the traffic credit carries a Zuschlag of up to €790, which is withdrawn evenly from €19,424 upwards rather than stopping at a cliff.",
         "Assessment is individual — Austria has no joint taxation for couples.",
       ],
       self_employed: [
@@ -190,6 +214,10 @@ export const AT: CountryModule = {
         { label: "Contribution ceiling (ordinary pay)", value: eur(p.socialCeilingRegular) },
         { label: "13th/14th salary rate", value: `${pc(p.specialPaymentRate)} above ${eur(p.specialPaymentFree)}` },
         { label: "Verkehrsabsetzbetrag", value: eur(p.trafficCredit) },
+        {
+          label: "Zuschlag zum Verkehrsabsetzbetrag",
+          value: `${eur(p.trafficSupplement.amount)} up to ${eur(p.trafficSupplement.upTo)}, gone at ${eur(p.trafficSupplement.goneAt)}`,
+        },
         { label: "Familienbonus Plus (per child)", value: eur(p.familyBonusPerChild) },
         { label: "Employer cost on top", value: `≈ ${pc(p.employerRate)}` },
       ];

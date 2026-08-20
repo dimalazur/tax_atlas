@@ -385,6 +385,30 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "§33(1) EStG scale + ÖGK 2025 Dienstnehmeranteil",
   },
+  {
+    code: "AT",
+    gross: 30000,
+    // assessed income 21,067.72, so the €790 Zuschlag has been withdrawn to
+    // €664.15 — two points on the same line are what pin a linear taper, and
+    // the second is the fixture below
+    expectedNet: 24005,
+    expectedTax: 574,
+    expectedContributions: 5421,
+    tolerance: 0.6,
+    source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (taper)",
+  },
+  {
+    code: "AT",
+    gross: 40000,
+    // assessed income 28,090.29 — still inside the withdrawal band, because
+    // what §33(5) measures is income after contributions and without the
+    // 13th and 14th salaries, which reaches further up the gross than it looks
+    expectedNet: 29538,
+    expectedTax: 3234,
+    expectedContributions: 7228,
+    tolerance: 0.6,
+    source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (late taper)",
+  },
 
   // --- married single-earner: each country's joint mechanism, or its absence
   {
