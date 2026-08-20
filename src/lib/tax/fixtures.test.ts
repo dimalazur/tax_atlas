@@ -62,6 +62,8 @@ interface Fixture {
   /** both asserted where the fixture was derived and every component is known */
   expectedTax?: number;
   expectedContributions?: number;
+  /** what an employer pays all in, where the fixture was derived that far */
+  expectedEmployerCost?: number;
   tolerance: number;
   source: string;
 }
@@ -141,6 +143,12 @@ const checkAgainstSources = (
           expect(
             Math.abs(total - f.expectedContributions),
             "contributions",
+          ).toBeLessThanOrEqual(f.tolerance);
+        }
+        if (f.expectedEmployerCost !== undefined) {
+          expect(
+            Math.abs((r.employerCostAnnual ?? 0) - f.expectedEmployerCost),
+            "employer cost",
           ).toBeLessThanOrEqual(f.tolerance);
         }
       });
@@ -382,6 +390,8 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedNet: 40866,
     expectedTax: 8292,
     expectedContributions: 10842,
+    // both bases still under the ceiling, so the employer pays the whole 29.57%
+    expectedEmployerCost: 77742,
     tolerance: 0.6,
     source: "§33(1) EStG scale + ÖGK 2025 Dienstnehmeranteil",
   },
@@ -417,6 +427,9 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedNet: 119719,
     expectedTax: 63964,
     expectedContributions: 16317,
+    // and here the employer's social share has stopped at the ceiling while the
+    // four levies beside it have not, which a single combined rate cannot say
+    expectedEmployerCost: 236125,
     tolerance: 0.6,
     source: "§67(1) EStG, third band of the sonstige-Bezüge scale",
   },

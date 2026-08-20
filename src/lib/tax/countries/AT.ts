@@ -20,6 +20,25 @@ export interface ATTrafficSupplement {
   goneAt: number;
 }
 
+/**
+ * What an Austrian employer pays on top of a salary. Only the social share
+ * stops at the contribution ceiling; the four levies beside it are charged on
+ * the whole of the pay, which is why a single combined rate overstates the cost
+ * of a senior hire and understates nothing.
+ */
+export interface ATEmployerCost {
+  /** Dienstgeberanteil, on the same capped bases as the employee's share */
+  socialRate: number;
+  /** Mitarbeitervorsorge (BMSVG) */
+  provisionRate: number;
+  /** Dienstgeberbeitrag zum Familienlastenausgleichsfonds */
+  familyFundRate: number;
+  /** Zuschlag zum Dienstgeberbeitrag, set by each Landeskammer */
+  chamberRate: number;
+  /** Kommunalsteuer */
+  municipalRate: number;
+}
+
 export interface ATParams {
   brackets: Bracket[];
   socialRate: number;
@@ -48,7 +67,7 @@ export interface ATParams {
   trafficCredit: number;
   trafficSupplement: ATTrafficSupplement;
   familyBonusPerChild: number;
-  employerRate: number;
+  employer: ATEmployerCost;
   selfEmployed: {
     socialRate: number;
     ceilingAnnual: number;
@@ -63,8 +82,14 @@ function atTrafficSupplement(s: ATTrafficSupplement, income: number): number {
   return (s.amount * (s.goneAt - income)) / (s.goneAt - s.upTo);
 }
 
+/** the levies charged on the whole of the pay, with no ceiling between them */
+const atUncappedEmployerRate = (e: ATEmployerCost) =>
+  e.provisionRate + e.familyFundRate + e.chamberRate + e.municipalRate;
+
 function assessAT(p: ATParams, { gross, employmentType, children }: PersonContext) {
-  if (gross <= 0) return { social: 0, taxable: 0, tax: 0, specialTax: 0, credits: 0 };
+  if (gross <= 0) {
+    return { social: 0, taxable: 0, tax: 0, specialTax: 0, credits: 0, employerCost: 0 };
+  }
 
   if (employmentType === "self_employed") {
     const social = Math.min(gross, p.selfEmployed.ceilingAnnual) * p.selfEmployed.socialRate;
@@ -76,7 +101,14 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
     const bonus = children * p.familyBonusPerChild;
     const before = progressiveTax(p.brackets, taxable);
     const credits = Math.min(before, bonus);
-    return { social, taxable, tax: Math.max(0, before - credits), specialTax: 0, credits };
+    return {
+      social,
+      taxable,
+      tax: Math.max(0, before - credits),
+      specialTax: 0,
+      credits,
+      employerCost: 0,
+    };
   }
 
   const special = gross * p.specialPaymentShare;
@@ -110,7 +142,18 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
       children * p.familyBonusPerChild,
   );
   const specialTax = progressiveTax(p.specialPaymentBrackets, specialFixed);
-  return { social, taxable, tax: Math.max(0, before - credits), specialTax, credits };
+  const employerCost =
+    Math.min(regular, p.socialCeilingRegular) * p.employer.socialRate +
+    Math.min(special, p.socialCeilingSpecial) * p.employer.socialRate +
+    gross * atUncappedEmployerRate(p.employer);
+  return {
+    social,
+    taxable,
+    tax: Math.max(0, before - credits),
+    specialTax,
+    credits,
+    employerCost,
+  };
 }
 
 // assessed individually; the family bonus is claimed once per child
@@ -129,7 +172,7 @@ const calcAT = perPerson({
           amount: social,
         },
       ],
-      employerCost: grossTotal * (1 + p.employerRate),
+      employerCost: grossTotal + total((x) => x.employerCost),
       steps: [
         { label: "Social contributions", amount: social, kind: "deduction" },
         { label: "Taxable ordinary income", amount: total((x) => x.taxable) },
@@ -167,7 +210,14 @@ const atParams: ATParams = {
   trafficSupplement: { amount: 790, upTo: 19424, goneAt: 29743 },
   // 12 × the €166.68 a month §33(3a) Z 1 lit. a publishes for a child under 18
   familyBonusPerChild: 2000.16,
-  employerRate: 0.293,
+  employer: {
+    socialRate: 0.2098,
+    provisionRate: 0.0153,
+    familyFundRate: 0.037,
+    // Vienna's; each Landeskammer sets its own, from 0.33% to 0.40%
+    chamberRate: 0.0036,
+    municipalRate: 0.03,
+  },
   selfEmployed: {
     socialRate: 0.2683,
     ceilingAnnual: 90300,
@@ -195,6 +245,7 @@ const rules2025: RuleSeed[] = [
       "Social insurance capped at the monthly maximum base, applied separately to regular and special payments.",
       "The full 18.07% employee share is charged; the reduced unemployment-insurance rates for monthly pay at or under €2,451 are not applied.",
       "Assessment is individual; Austria has no joint taxation.",
+      "Employer cost is the Dienstgeberanteil up to the contribution ceiling plus Mitarbeitervorsorge, Dienstgeberbeitrag, Zuschlag and Kommunalsteuer on the whole of the pay; the Zuschlag is Vienna's rate, and the other Landeskammern charge between 0.33% and 0.40%.",
     ],
   },
   {
@@ -269,7 +320,10 @@ export const AT: CountryModule = {
           value: `${eur(p.trafficSupplement.amount)} up to ${eur(p.trafficSupplement.upTo)}, gone at ${eur(p.trafficSupplement.goneAt)}`,
         },
         { label: "Familienbonus Plus (per child)", value: eur(p.familyBonusPerChild) },
-        { label: "Employer cost on top", value: `≈ ${pc(p.employerRate)}` },
+        {
+          label: "Employer cost on top",
+          value: `${pc(p.employer.socialRate, 2)} to the ceiling, ${pc(atUncappedEmployerRate(p.employer), 2)} above it`,
+        },
       ];
     },
   },
