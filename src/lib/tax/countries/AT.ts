@@ -29,6 +29,8 @@ export interface ATTrafficSupplement {
 export interface ATEmployerCost {
   /** Dienstgeberanteil, on the same capped bases as the employee's share */
   socialRate: number;
+  /** and on the special payments, which carry no Wohnbauförderungsbeitrag */
+  socialRateSpecial: number;
   /** Mitarbeitervorsorge (BMSVG) */
   provisionRate: number;
   /** Dienstgeberbeitrag zum Familienlastenausgleichsfonds */
@@ -42,6 +44,12 @@ export interface ATEmployerCost {
 export interface ATParams {
   brackets: Bracket[];
   socialRate: number;
+  /**
+   * The employee's share on the 13th and 14th salaries, which is a point lower:
+   * neither the Wohnbauförderungsbeitrag nor the Arbeiterkammerumlage is
+   * charged on a special payment.
+   */
+  socialRateSpecial: number;
   /** annual ceiling on regular pay (12 × the monthly maximum base) */
   socialCeilingRegular: number;
   /** annual ceiling on the two special payments */
@@ -113,10 +121,8 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
 
   const special = gross * p.specialPaymentShare;
   const regular = gross - special;
-  const social =
-    Math.min(regular, p.socialCeilingRegular) * p.socialRate +
-    Math.min(special, p.socialCeilingSpecial) * p.socialRate;
-  const socialSpecial = Math.min(special, p.socialCeilingSpecial) * p.socialRate;
+  const socialSpecial = Math.min(special, p.socialCeilingSpecial) * p.socialRateSpecial;
+  const social = Math.min(regular, p.socialCeilingRegular) * p.socialRate + socialSpecial;
 
   // The special payments are taxed at the fixed rates only up to §67(2)'s
   // ceiling; what is over it is taxed as ordinary income, so it joins the base
@@ -144,7 +150,7 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
   const specialTax = progressiveTax(p.specialPaymentBrackets, specialFixed);
   const employerCost =
     Math.min(regular, p.socialCeilingRegular) * p.employer.socialRate +
-    Math.min(special, p.socialCeilingSpecial) * p.employer.socialRate +
+    Math.min(special, p.socialCeilingSpecial) * p.employer.socialRateSpecial +
     gross * atUncappedEmployerRate(p.employer);
   return {
     social,
@@ -194,6 +200,7 @@ const atParams: ATParams = {
     { upTo: null, rate: 0.55 },
   ],
   socialRate: 0.1807,
+  socialRateSpecial: 0.1707,
   socialCeilingRegular: 77400,
   socialCeilingSpecial: 12900,
   specialPaymentShare: 2 / 14,
@@ -212,6 +219,7 @@ const atParams: ATParams = {
   familyBonusPerChild: 2000.16,
   employer: {
     socialRate: 0.2098,
+    socialRateSpecial: 0.2048,
     provisionRate: 0.0153,
     familyFundRate: 0.037,
     // Vienna's; each Landeskammer sets its own, from 0.33% to 0.40%
@@ -243,7 +251,7 @@ const rules2025: RuleSeed[] = [
       "Verkehrsabsetzbetrag with its low-income Zuschlag, and Familienbonus Plus, are applied; the increased Verkehrsabsetzbetrag for Pendler, the Alleinverdiener/Alleinerzieherabsetzbetrag and the SV-Rückerstattung are not.",
       "The €132 Werbungskostenpauschbetrag is deducted; expenses above it, and the Sonderausgaben, are not.",
       "Social insurance capped at the monthly maximum base, applied separately to regular and special payments.",
-      "The full 18.07% employee share is charged; the reduced unemployment-insurance rates for monthly pay at or under €2,451 are not applied.",
+      "The full employee share is charged — 18.07% on ordinary pay and 17.07% on the special payments, which carry no Wohnbauförderungsbeitrag or Arbeiterkammerumlage; the reduced unemployment-insurance rates for monthly pay at or under €2,451 are not applied.",
       "Assessment is individual; Austria has no joint taxation.",
       "Employer cost is the Dienstgeberanteil up to the contribution ceiling plus Mitarbeitervorsorge, Dienstgeberbeitrag, Zuschlag and Kommunalsteuer on the whole of the pay; the Zuschlag is Vienna's rate, and the other Landeskammern charge between 0.33% and 0.40%.",
     ],
@@ -301,7 +309,10 @@ export const AT: CountryModule = {
         ];
       }
       return [
-        { label: "Social insurance (employee)", value: pc(p.socialRate, 2) },
+        {
+          label: "Social insurance (employee)",
+          value: `${pc(p.socialRate, 2)}, ${pc(p.socialRateSpecial, 2)} on the 13th/14th salary`,
+        },
         { label: "Contribution ceiling (ordinary pay)", value: eur(p.socialCeilingRegular) },
         {
           label: "13th/14th salary free below",

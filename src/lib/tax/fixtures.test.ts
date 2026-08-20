@@ -387,11 +387,11 @@ const derivedEmployeeFixtures: Fixture[] = [
     // 2/14 of gross is the 13th and 14th salary, contributed for separately and
     // taxed separately; the 18.07% is what the employee share came to in 2025
     // once the unemployment half of it fell to 2.95%
-    expectedNet: 40866,
-    expectedTax: 8292,
-    expectedContributions: 10842,
+    expectedNet: 40947,
+    expectedTax: 8297,
+    expectedContributions: 10756,
     // both bases still under the ceiling, so the employer pays the whole 29.57%
-    expectedEmployerCost: 77742,
+    expectedEmployerCost: 77699,
     tolerance: 0.6,
     source: "§33(1) EStG scale + ÖGK 2025 Dienstnehmeranteil",
   },
@@ -401,9 +401,9 @@ const derivedEmployeeFixtures: Fixture[] = [
     // assessed income 21,067.72, so the €790 Zuschlag has been withdrawn to
     // €664.15 — two points on the same line are what pin a linear taper, and
     // the second is the fixture below
-    expectedNet: 24041,
-    expectedTax: 538,
-    expectedContributions: 5421,
+    expectedNet: 24082,
+    expectedTax: 540,
+    expectedContributions: 5378,
     tolerance: 0.6,
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (taper)",
   },
@@ -413,9 +413,9 @@ const derivedEmployeeFixtures: Fixture[] = [
     // assessed income 28,090.29 — still inside the withdrawal band, because
     // what §33(5) measures is income after contributions and without the
     // 13th and 14th salaries, which reaches further up the gross than it looks
-    expectedNet: 29588,
-    expectedTax: 3184,
-    expectedContributions: 7228,
+    expectedNet: 29641,
+    expectedTax: 3188,
+    expectedContributions: 7171,
     tolerance: 0.6,
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (late taper)",
   },
@@ -424,12 +424,12 @@ const derivedEmployeeFixtures: Fixture[] = [
     gross: 200000,
     // the 13th and 14th salaries come to 26,240.40 after their own
     // contributions, so 1,240.40 of them is past the 6% band and meets 27%
-    expectedNet: 119719,
-    expectedTax: 63964,
-    expectedContributions: 16317,
+    expectedNet: 119813,
+    expectedTax: 63999,
+    expectedContributions: 16188,
     // and here the employer's social share has stopped at the ceiling while the
     // four levies beside it have not, which a single combined rate cannot say
-    expectedEmployerCost: 236125,
+    expectedEmployerCost: 236060,
     tolerance: 0.6,
     source: "§67(1) EStG, third band of the sonstige-Bezüge scale",
   },
@@ -437,9 +437,9 @@ const derivedEmployeeFixtures: Fixture[] = [
     code: "AT",
     gross: 400000,
     // and here into the fourth band at 35.75%
-    expectedNet: 225869,
-    expectedTax: 157814,
-    expectedContributions: 16317,
+    expectedNet: 225952,
+    expectedTax: 157860,
+    expectedContributions: 16188,
     tolerance: 0.6,
     source: "§67(1) EStG, fourth band of the sonstige-Bezüge scale",
   },
@@ -448,9 +448,9 @@ const derivedEmployeeFixtures: Fixture[] = [
     gross: 700000,
     // past §67(2)'s ceiling: 14,335.97 of the special payments falls out of the
     // fixed rates altogether and is taxed at the ordinary tariff instead
-    expectedNet: 379933,
-    expectedTax: 303750,
-    expectedContributions: 16317,
+    expectedNet: 379998,
+    expectedTax: 303814,
+    expectedContributions: 16188,
     tolerance: 0.6,
     source: "§67(2) EStG, special payments over €83,333",
   },
@@ -459,9 +459,9 @@ const derivedEmployeeFixtures: Fixture[] = [
     gross: 17990,
     // Jahressechstel exactly €2,570, so the 13th and 14th salaries are not
     // taxed at all and this household owes nothing
-    expectedNet: 14739,
+    expectedNet: 14765,
     expectedTax: 0,
-    expectedContributions: 3251,
+    expectedContributions: 3225,
     tolerance: 0.6,
     source: "§67(1) EStG, Freigrenze on the Jahressechstel",
   },
@@ -471,9 +471,9 @@ const derivedEmployeeFixtures: Fixture[] = [
     // €10 further on, the Freigrenze is passed and the whole of the special
     // payments is charged — €89.21 of tax for €10 of gross, which is what a
     // Freigrenze is and an allowance is not
-    expectedNet: 14658,
-    expectedTax: 89,
-    expectedContributions: 3253,
+    expectedNet: 14682,
+    expectedTax: 91,
+    expectedContributions: 3227,
     tolerance: 0.6,
     source: "§67(1) EStG, a euro over the Freigrenze",
   },
