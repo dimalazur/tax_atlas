@@ -5,7 +5,7 @@ import { bracketRows, eur, pc } from "./format";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
-// Austria — progressive scale with the 13th/14th salary taxed at 6%
+// Austria — progressive scale, with the 13th/14th salary on a scale of its own
 // ---------------------------------------------------------------------------
 
 /**
@@ -43,6 +43,7 @@ export interface ATEmployerCost {
 
 export interface ATParams {
   brackets: Bracket[];
+  /** the employee's share on ordinary pay, before the unemployment part */
   socialRate: number;
   /**
    * The employee's share on the 13th and 14th salaries, which is a point lower:
@@ -133,21 +134,18 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
   const social =
     Math.min(regular, p.socialCeilingRegular) * (p.socialRate + unemployment) + socialSpecial;
 
-  // The special payments are taxed at the fixed rates only up to §67(2)'s
-  // ceiling; what is over it is taxed as ordinary income, so it joins the base
-  // the tariff and the credits are worked out on.
-  const sixth = regular / 6;
+  // A small enough Jahressechstel is the end of it: the special payments are
+  // not taxed at all, at the fixed rates or anywhere else. Otherwise they meet
+  // those rates up to §67(2)'s ceiling, and what is over the ceiling is taxed
+  // as ordinary income, so it joins the base the tariff and the credits are
+  // worked out on.
+  const exempt = regular / 6 <= p.specialPaymentExemptUpTo;
   const specialAfterSocial = Math.max(0, special - socialSpecial);
-  const specialFixed =
-    sixth <= p.specialPaymentExemptUpTo
-      ? 0
-      : Math.min(specialAfterSocial, p.specialPaymentCeiling);
+  const specialFixed = exempt ? 0 : Math.min(specialAfterSocial, p.specialPaymentCeiling);
+  const specialOverTheCeiling = exempt ? 0 : specialAfterSocial - specialFixed;
   const taxable = Math.max(
     0,
-    regular -
-      (social - socialSpecial) -
-      p.employeeAllowance +
-      (sixth <= p.specialPaymentExemptUpTo ? 0 : specialAfterSocial - specialFixed),
+    regular - (social - socialSpecial) - p.employeeAllowance + specialOverTheCeiling,
   );
   const before = progressiveTax(p.brackets, taxable);
   const credits = Math.min(
@@ -321,6 +319,7 @@ export const AT: CountryModule = {
     }),
     parameters: (params, et) => {
       const p = params as ATParams;
+      const fullUnemployment = p.unemploymentBands[p.unemploymentBands.length - 1].rate;
       if (et === "self_employed") {
         return [
           { label: "GSVG contributions", value: `${pc(p.selfEmployed.socialRate, 2)} up to ${eur(p.selfEmployed.ceilingAnnual)}` },
@@ -331,7 +330,7 @@ export const AT: CountryModule = {
       return [
         {
           label: "Social insurance (employee)",
-          value: `${pc(p.socialRate + p.unemploymentBands[p.unemploymentBands.length - 1].rate, 2)}, ${pc(p.socialRateSpecial + p.unemploymentBands[p.unemploymentBands.length - 1].rate, 2)} on the 13th/14th salary`,
+          value: `${pc(p.socialRate + fullUnemployment, 2)}, ${pc(p.socialRateSpecial + fullUnemployment, 2)} on the 13th/14th salary`,
         },
         {
           label: "Unemployment share by monthly pay",
