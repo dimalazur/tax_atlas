@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rules } from "./data";
+import type { ATParams } from "./countries/AT";
 import type { DEParams } from "./countries/DE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
@@ -8,7 +9,7 @@ import type { PLParams } from "./countries/PL";
 import type { PTParams } from "./countries/PT";
 
 // The countersignature the launch spec asked for. fixtures.test.ts pins what
-// the six self-employed regimes compute — one net per country, derived by hand
+// the self-employed regimes compute — one net per country, derived by hand
 // from the statute — which catches a step in the wrong order but not two errors
 // that cancel, and never says where a rate came from. This file pins the other
 // half: each published number on its own, against the document that publishes
@@ -54,6 +55,7 @@ const selfEmployedRule = (code: string) => {
   return rule;
 };
 
+const at = selfEmployedRule("AT").params as ATParams;
 const de = selfEmployedRule("DE").params as DEParams;
 const fr = selfEmployedRule("FR").params as FRParams;
 const es = selfEmployedRule("ES").params as ESParams;
@@ -62,6 +64,47 @@ const nl = selfEmployedRule("NL").params as NLParams;
 const pl = selfEmployedRule("PL").params as PLParams;
 
 const checks: CountryCheck[] = [
+  {
+    code: "AT",
+    section: "selfEmployed",
+    covers: ["socialRate", "ceilingAnnual", "profitAllowanceRate", "profitAllowanceCap"],
+    rows: [
+      {
+        parameter: "GSVG-Beitragssatz, Anteil des Pflichtversicherten",
+        seeded: at.selfEmployed.socialRate,
+        // 6.8 health + 18.5 pension + 1.53 provision. The 7.65% and 22.8% the
+        // statute names first are the whole contribution; the Bund carries the
+        // rest of each, which is why the freelancer's own rate is neither.
+        published: 0.2683,
+        source:
+          "§27 Abs. 1a Z 1 GSVG (6.8%), §27 Abs. 2 Z 1 GSVG (18.5%), §52 Abs. 1 BMSVG (1.53%)",
+        url: "https://ris.bka.gv.at/eli/bgbl/1978/560/P27/NOR40218736",
+      },
+      {
+        parameter: "Höchstbeitragsgrundlage, auf das Jahr gerechnet",
+        seeded: at.selfEmployed.ceilingAnnual,
+        // 35 × €215.00 is the €7,525 a month everyone quotes, twelve times over
+        published: 90300,
+        source:
+          "§48 GSVG — 35× the daily Höchstbeitragsgrundlage published under §108 Abs. 3 ASVG, €215.00 for 2025",
+        url: "https://ris.bka.gv.at/eli/bgbl/1978/560/P48/NOR12098523",
+      },
+      {
+        parameter: "Grundfreibetrag, Satz",
+        seeded: at.selfEmployed.profitAllowanceRate,
+        published: 0.15,
+        source: "§10 Abs. 1 Z 2 EStG 1988 — 15% of the first €33,000 of profit",
+        url: "https://ris.bka.gv.at/eli/bgbl/1988/400/P10/NOR40257623",
+      },
+      {
+        parameter: "Grundfreibetrag, Höchstbetrag ohne Investitionserfordernis",
+        seeded: at.selfEmployed.profitAllowanceCap,
+        published: 4950,
+        source: "§10 Abs. 1 Z 3 EStG 1988",
+        url: "https://ris.bka.gv.at/eli/bgbl/1988/400/P10/NOR40257623",
+      },
+    ],
+  },
   {
     code: "DE",
     section: "selfEmployed",
@@ -273,7 +316,7 @@ const checks: CountryCheck[] = [
   },
 ];
 
-describe("the six self-employed rules, countersigned against primary sources", () => {
+describe("the self-employed rules, countersigned against primary sources", () => {
   for (const check of checks) {
     describe(check.code, () => {
       for (const row of check.rows) {

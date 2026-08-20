@@ -121,14 +121,18 @@ describe("buildSeedDocuments over the real seed data", () => {
   // self-employed ones, which no national calculator answers comparably. See
   // fixtures.test.ts, where each expected figure carries the source it came
   // from, and countersign.test.ts, where each self-employed parameter is
-  // pinned to the document that publishes it. Nothing outside the six launch
-  // countries has been through this.
+  // pinned to the document that publishes it. Austria joined the six on
+  // 2026-08-20, its employee rule read straight off the BMF's own calculator
+  // for tax year 2025 — which is a stronger check than the launch six's
+  // self-employed side gets, and the same one their employee side got.
   it("marks a rule verified only where a fixture in fixtures.test.ts backs it", () => {
     const verified = docs.rules
       .filter((r) => r.status === "verified")
       .map((r) => `${r.countryCode} ${r.taxYear} ${r.employmentType}`)
       .sort();
     expect(verified).toEqual([
+      "AT 2025 employee",
+      "AT 2025 self_employed",
       "DE 2025 employee",
       "DE 2025 self_employed",
       "ES 2025 employee",
