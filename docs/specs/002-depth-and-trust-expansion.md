@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20 and is now verified — nine countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - **Prior years beyond the original six.** Transcribing eleven countries' 2024 tables is the same kind of work. Until someone does it, the fallback stands — and now says so on every card it applies to.
 
 ### Italy was missing a credit, found by going to read the source (2026-08-19)
@@ -402,3 +402,28 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Austria, and what a calculator finds that a statute does not (2026-08-20)
+
+Italy's audit was read out of documents, because no Italian calculator answers a whole household. Austria has one: the BMF publishes a Brutto-Netto-Rechner with a **year selector**, so it will still answer for 2025 in the middle of 2026 — which is worth saying on its own, because most national calculators roll forward and leave the year you need behind. That made Austria the first country since the launch six where story 86's actual standard was reachable.
+
+Seven defects, in two halves. Four came out of the statute:
+
+- **The unemployment share fell.** 18.12% was right until the end of 2024; from 1 January 2025 the employee half of the Arbeitslosenversicherung went from 3.00% to 2.95%, making the share 18.07%.
+- **A missing credit, again.** §33(5) Z 3 gives every employee a **Zuschlag zum Verkehrsabsetzbetrag** of €790, withdrawn evenly from €19,424 of assessed income to nothing at €29,743. It was not modeled at all. Because what §33(5) measures is income after contributions and without the 13th and 14th salaries, it reaches to about €42,700 of gross — so most Austrian employees on the site were shown too much tax, by up to €790.
+- **The 6% is a band, not a rate.** §67(1) taxes the 13th and 14th salaries on its own four-band scale: free to €620, then 6%, then 27% above €25,000, then 35.75%, and §67(2) sends everything past €83,333 back to the ordinary tariff. The model charged 6% flat. Above about €191,000 of gross that undercharged, and the top of the scale had no existence in the code at all.
+- **And a Freigrenze under it.** Where the Jahressechstel is €2,570 or less, §67(1) does not tax the special payments at all. A cliff, so €17,990 of gross pays nothing and €18,000 pays €95.30 — the BMF's calculator agrees on both, which is a pleasing way to have a €10 pay rise cost €81.
+- **The €132 nobody claims** — §16(3)'s Werbungskostenpauschbetrag, deducted from every employee's income without any proof of expense, was missing.
+
+Three more only showed up once there was a calculator to disagree with:
+
+- **The special payments carry a lighter contribution.** 17.07%, not 18.07%: neither the Wohnbauförderungsbeitrag nor the Arbeiterkammerumlage is charged on a Sonderzahlung. The employer's side has its own version of the same thing, 20.48% against 20.98%. Nothing in the tax statutes says this; the payroll figure said it, and WKO's rate table confirmed it in four words.
+- **The unemployment share is graded.** §2a AMPFG waives it entirely below €2,074 a month and phases it back over two bands to €2,451. At €30,000 of gross that is €628 a year — the single largest error found in Austria, and one no reading of the tax law would have turned up, because it is not in the tax law.
+- **An employer's cost stops climbing.** A flat 29.3% was charged on the whole of any salary. Only the Dienstgeberanteil stops at the ceiling; the Mitarbeitervorsorge, the Dienstgeberbeitrag, its Zuschlag and the Kommunalsteuer do not. The five now sit as five published rates rather than one round number, and the cost of a €200,000 hire falls €22,475 — a tenth of what the page had been claiming.
+
+**Austria is `verified`, and on better evidence than the launch six.** Its employee rule now reproduces the BMF's own 2025 figures at €17,990, €18,000, €60,000, €200,000, €400,000 and €700,000 — net, tax and contributions each within nine cents, and the employer's total within fifteen. Six fixtures, and they moved out of the derived set into the official-calculator one, because that is now what they are.
+
+Two things worth keeping:
+
+- **The two incomes that don't match are the ones that prove it.** At €30,000 and €40,000 the model shows less tax than the BMF does — by €635.83 and €136.62, which is the Zuschlag zum Verkehrsabsetzbetrag to the cent. An employer cannot apply it month by month, so the payroll table doesn't; the Arbeitnehmerveranlagung refunds it, and a page answering "what do I take home in a year" should say the year's answer. A difference that reconciles exactly is evidence, and it is written into the fixture comments rather than smoothed away.
+- **A calculator and a statute find different things.** The statute found the credit, the scale and the Freigrenze; the calculator found the contribution split, the graded unemployment rate and the ceiling on employer cost. Neither half would have been found by the other, and three of the seven defects sit in social insurance, where the tax law simply does not look. Whatever the next country is, it wants both.
