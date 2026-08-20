@@ -379,8 +379,8 @@ const derivedEmployeeFixtures: Fixture[] = [
     // 2/14 of gross is the 13th and 14th salary, contributed for separately and
     // taxed separately; the 18.07% is what the employee share came to in 2025
     // once the unemployment half of it fell to 2.95%
-    expectedNet: 40814,
-    expectedTax: 8344,
+    expectedNet: 40866,
+    expectedTax: 8292,
     expectedContributions: 10842,
     tolerance: 0.6,
     source: "§33(1) EStG scale + ÖGK 2025 Dienstnehmeranteil",
@@ -391,8 +391,8 @@ const derivedEmployeeFixtures: Fixture[] = [
     // assessed income 21,067.72, so the €790 Zuschlag has been withdrawn to
     // €664.15 — two points on the same line are what pin a linear taper, and
     // the second is the fixture below
-    expectedNet: 24005,
-    expectedTax: 574,
+    expectedNet: 24041,
+    expectedTax: 538,
     expectedContributions: 5421,
     tolerance: 0.6,
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (taper)",
@@ -403,8 +403,8 @@ const derivedEmployeeFixtures: Fixture[] = [
     // assessed income 28,090.29 — still inside the withdrawal band, because
     // what §33(5) measures is income after contributions and without the
     // 13th and 14th salaries, which reaches further up the gross than it looks
-    expectedNet: 29538,
-    expectedTax: 3234,
+    expectedNet: 29588,
+    expectedTax: 3184,
     expectedContributions: 7228,
     tolerance: 0.6,
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (late taper)",
@@ -414,8 +414,8 @@ const derivedEmployeeFixtures: Fixture[] = [
     gross: 200000,
     // the 13th and 14th salaries come to 26,240.40 after their own
     // contributions, so 1,240.40 of them is past the 6% band and meets 27%
-    expectedNet: 119653,
-    expectedTax: 64030,
+    expectedNet: 119719,
+    expectedTax: 63964,
     expectedContributions: 16317,
     tolerance: 0.6,
     source: "§67(1) EStG, third band of the sonstige-Bezüge scale",
@@ -424,8 +424,8 @@ const derivedEmployeeFixtures: Fixture[] = [
     code: "AT",
     gross: 400000,
     // and here into the fourth band at 35.75%
-    expectedNet: 225803,
-    expectedTax: 157880,
+    expectedNet: 225869,
+    expectedTax: 157814,
     expectedContributions: 16317,
     tolerance: 0.6,
     source: "§67(1) EStG, fourth band of the sonstige-Bezüge scale",
@@ -435,8 +435,8 @@ const derivedEmployeeFixtures: Fixture[] = [
     gross: 700000,
     // past §67(2)'s ceiling: 14,335.97 of the special payments falls out of the
     // fixed rates altogether and is taxed at the ordinary tariff instead
-    expectedNet: 379867,
-    expectedTax: 303816,
+    expectedNet: 379933,
+    expectedTax: 303750,
     expectedContributions: 16317,
     tolerance: 0.6,
     source: "§67(2) EStG, special payments over €83,333",

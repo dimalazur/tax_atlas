@@ -43,6 +43,8 @@ export interface ATParams {
    * euro over it and the whole of them is back on the scale.
    */
   specialPaymentExemptUpTo: number;
+  /** §16(3) Werbungskostenpauschbetrag, granted without any proof of expense */
+  employeeAllowance: number;
   trafficCredit: number;
   trafficSupplement: ATTrafficSupplement;
   familyBonusPerChild: number;
@@ -96,7 +98,8 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
   const taxable = Math.max(
     0,
     regular -
-      (social - socialSpecial) +
+      (social - socialSpecial) -
+      p.employeeAllowance +
       (sixth <= p.specialPaymentExemptUpTo ? 0 : specialAfterSocial - specialFixed),
   );
   const before = progressiveTax(p.brackets, taxable);
@@ -159,6 +162,7 @@ const atParams: ATParams = {
   ],
   specialPaymentCeiling: 83333,
   specialPaymentExemptUpTo: 2570,
+  employeeAllowance: 132,
   trafficCredit: 487,
   trafficSupplement: { amount: 790, upTo: 19424, goneAt: 29743 },
   // 12 × the €166.68 a month §33(3a) Z 1 lit. a publishes for a child under 18
@@ -187,6 +191,7 @@ const rules2025: RuleSeed[] = [
       "Annual gross is assumed to be paid in 14 instalments: two of them are the 13th and 14th salaries, taxed on §67(1)'s own scale — free to €620, then 6%, 27% and 35.75%.",
       "Paid that way the special payments exactly fill the Jahressechstel, so none of them falls out of the fixed rates for exceeding it.",
       "Verkehrsabsetzbetrag with its low-income Zuschlag, and Familienbonus Plus, are applied; the increased Verkehrsabsetzbetrag for Pendler, the Alleinverdiener/Alleinerzieherabsetzbetrag and the SV-Rückerstattung are not.",
+      "The €132 Werbungskostenpauschbetrag is deducted; expenses above it, and the Sonderausgaben, are not.",
       "Social insurance capped at the monthly maximum base, applied separately to regular and special payments.",
       "The full 18.07% employee share is charged; the reduced unemployment-insurance rates for monthly pay at or under €2,451 are not applied.",
       "Assessment is individual; Austria has no joint taxation.",
@@ -256,6 +261,7 @@ export const AT: CountryModule = {
             .map((b) => `${pc(b.rate, 2)} to ${b.upTo === null ? "—" : eur(b.upTo)}`)
             .join(", "),
         },
+        { label: "Werbungskostenpauschbetrag", value: eur(p.employeeAllowance) },
         { label: "Verkehrsabsetzbetrag", value: eur(p.trafficCredit) },
         {
           label: "Zuschlag zum Verkehrsabsetzbetrag",
