@@ -441,6 +441,29 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "§67(2) EStG, special payments over €83,333",
   },
+  {
+    code: "AT",
+    gross: 17990,
+    // Jahressechstel exactly €2,570, so the 13th and 14th salaries are not
+    // taxed at all and this household owes nothing
+    expectedNet: 14739,
+    expectedTax: 0,
+    expectedContributions: 3251,
+    tolerance: 0.6,
+    source: "§67(1) EStG, Freigrenze on the Jahressechstel",
+  },
+  {
+    code: "AT",
+    gross: 18000,
+    // €10 further on, the Freigrenze is passed and the whole of the special
+    // payments is charged — €89.21 of tax for €10 of gross, which is what a
+    // Freigrenze is and an allowance is not
+    expectedNet: 14658,
+    expectedTax: 89,
+    expectedContributions: 3253,
+    tolerance: 0.6,
+    source: "§67(1) EStG, a euro over the Freigrenze",
+  },
 
   // --- married single-earner: each country's joint mechanism, or its absence
   {

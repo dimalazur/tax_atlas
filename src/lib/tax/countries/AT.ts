@@ -37,6 +37,12 @@ export interface ATParams {
   specialPaymentBrackets: Bracket[];
   /** above this the fixed rates stop and §67(2) sends the rest to the tariff */
   specialPaymentCeiling: number;
+  /**
+   * §67(1)'s Freigrenze: where the Jahressechstel is no more than this, the
+   * special payments are not taxed at all. A cliff and not an allowance — a
+   * euro over it and the whole of them is back on the scale.
+   */
+  specialPaymentExemptUpTo: number;
   trafficCredit: number;
   trafficSupplement: ATTrafficSupplement;
   familyBonusPerChild: number;
@@ -81,11 +87,17 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
   // The special payments are taxed at the fixed rates only up to §67(2)'s
   // ceiling; what is over it is taxed as ordinary income, so it joins the base
   // the tariff and the credits are worked out on.
+  const sixth = regular / 6;
   const specialAfterSocial = Math.max(0, special - socialSpecial);
-  const specialFixed = Math.min(specialAfterSocial, p.specialPaymentCeiling);
+  const specialFixed =
+    sixth <= p.specialPaymentExemptUpTo
+      ? 0
+      : Math.min(specialAfterSocial, p.specialPaymentCeiling);
   const taxable = Math.max(
     0,
-    regular - (social - socialSpecial) + (specialAfterSocial - specialFixed),
+    regular -
+      (social - socialSpecial) +
+      (sixth <= p.specialPaymentExemptUpTo ? 0 : specialAfterSocial - specialFixed),
   );
   const before = progressiveTax(p.brackets, taxable);
   const credits = Math.min(
@@ -146,6 +158,7 @@ const atParams: ATParams = {
     { upTo: 83333, rate: 0.3575 },
   ],
   specialPaymentCeiling: 83333,
+  specialPaymentExemptUpTo: 2570,
   trafficCredit: 487,
   trafficSupplement: { amount: 790, upTo: 19424, goneAt: 29743 },
   // 12 × the €166.68 a month §33(3a) Z 1 lit. a publishes for a child under 18
@@ -172,6 +185,7 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Annual gross is assumed to be paid in 14 instalments: two of them are the 13th and 14th salaries, taxed on §67(1)'s own scale — free to €620, then 6%, 27% and 35.75%.",
+      "Paid that way the special payments exactly fill the Jahressechstel, so none of them falls out of the fixed rates for exceeding it.",
       "Verkehrsabsetzbetrag with its low-income Zuschlag, and Familienbonus Plus, are applied; the increased Verkehrsabsetzbetrag for Pendler, the Alleinverdiener/Alleinerzieherabsetzbetrag and the SV-Rückerstattung are not.",
       "Social insurance capped at the monthly maximum base, applied separately to regular and special payments.",
       "The full 18.07% employee share is charged; the reduced unemployment-insurance rates for monthly pay at or under €2,451 are not applied.",
@@ -206,6 +220,7 @@ export const AT: CountryModule = {
         "Seven brackets take the marginal rate from 0% to 55%, applied to income after social insurance — but only to the twelve ordinary monthly salaries.",
         "The 13th and 14th salaries (Urlaubs- and Weihnachtsgeld) are taxed at just 6% within the Jahressechstel, which is why an Austrian net is noticeably higher than the scale alone implies — though that 6% is only the second band of §67(1), and a large enough 13th salary meets 27% and then 35.75%.",
         "The Verkehrsabsetzbetrag and the Familienbonus Plus are credits deducted from the tax itself, so each child is worth up to €2,000 off the bill.",
+        "Where the Jahressechstel is €2,570 or less the 13th and 14th salaries are not taxed at all — a Freigrenze, so a euro over it puts the whole of them back on the scale.",
         "Below €29,743 of assessed income the traffic credit carries a Zuschlag of up to €790, which is withdrawn evenly from €19,424 upwards rather than stopping at a cliff.",
         "Assessment is individual — Austria has no joint taxation for couples.",
       ],
@@ -231,6 +246,10 @@ export const AT: CountryModule = {
       return [
         { label: "Social insurance (employee)", value: pc(p.socialRate, 2) },
         { label: "Contribution ceiling (ordinary pay)", value: eur(p.socialCeilingRegular) },
+        {
+          label: "13th/14th salary free below",
+          value: `${eur(p.specialPaymentExemptUpTo)} of Jahressechstel`,
+        },
         {
           label: "13th/14th salary scale",
           value: p.specialPaymentBrackets
