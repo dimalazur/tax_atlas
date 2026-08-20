@@ -409,6 +409,38 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (late taper)",
   },
+  {
+    code: "AT",
+    gross: 200000,
+    // the 13th and 14th salaries come to 26,240.40 after their own
+    // contributions, so 1,240.40 of them is past the 6% band and meets 27%
+    expectedNet: 119653,
+    expectedTax: 64030,
+    expectedContributions: 16317,
+    tolerance: 0.6,
+    source: "§67(1) EStG, third band of the sonstige-Bezüge scale",
+  },
+  {
+    code: "AT",
+    gross: 400000,
+    // and here into the fourth band at 35.75%
+    expectedNet: 225803,
+    expectedTax: 157880,
+    expectedContributions: 16317,
+    tolerance: 0.6,
+    source: "§67(1) EStG, fourth band of the sonstige-Bezüge scale",
+  },
+  {
+    code: "AT",
+    gross: 700000,
+    // past §67(2)'s ceiling: 14,335.97 of the special payments falls out of the
+    // fixed rates altogether and is taxed at the ordinary tariff instead
+    expectedNet: 379867,
+    expectedTax: 303816,
+    expectedContributions: 16317,
+    tolerance: 0.6,
+    source: "§67(2) EStG, special payments over €83,333",
+  },
 
   // --- married single-earner: each country's joint mechanism, or its absence
   {
