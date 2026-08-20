@@ -625,6 +625,40 @@ checkAgainstSources(
 
 const selfEmployedFixtures: Fixture[] = [
   {
+    code: "AT",
+    gross: 60000,
+    // GSVG 26.83% on the whole 60,000 (the ceiling is 90,300) = 16,098. The
+    // Grundfreibetrag is 15% of the 43,902 profit left, capped at 4,950, so
+    // 38,952 meets the scale.
+    expectedNet: 36728,
+    expectedTax: 7174,
+    expectedContributions: 16098,
+    tolerance: 0.6,
+    source: "§10(1) Z 3 EStG (capped) + SVS 2025 GSVG rates",
+  },
+  {
+    code: "AT",
+    gross: 30000,
+    // Under the cap: 15% of a 21,951 profit is 3,292.65 and is taken in full,
+    // which pins the other branch of the Grundfreibetrag.
+    expectedNet: 20881,
+    expectedTax: 1070,
+    expectedContributions: 8049,
+    tolerance: 0.6,
+    source: "§10(1) Z 2 EStG (15% of the first 33,000) + SVS 2025 GSVG rates",
+  },
+  {
+    code: "AT",
+    gross: 120000,
+    // above the €90,300 annual maximum base, so the contribution has gone flat
+    // at 24,227.49 and the income over it meets the scale alone
+    expectedNet: 66118,
+    expectedTax: 29655,
+    expectedContributions: 24227,
+    tolerance: 0.6,
+    source: "SVS 2025 Höchstbeitragsgrundlage, €7,525 a month",
+  },
+  {
     code: "IT",
     gross: 150000,
     // Gestione separata stops at the 2025 massimale of 120,607, so the

@@ -208,7 +208,8 @@ const rules2025: RuleSeed[] = [
     status: "draft",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "GSVG contributions at the standard combined rate up to the annual maximum base.",
+      "GSVG contributions at the standard combined rate — 18.5% pension, 6.8% health, 1.53% Selbständigenvorsorge — up to the annual maximum base.",
+      "The fixed monthly accident-insurance contribution and the minimum contribution base are not modeled; no 2025 SVS table stating either could be reached.",
       "Basic Gewinnfreibetrag applied at 15% up to its cap; the investment-linked part is not modeled.",
       "No 13th/14th salary treatment — the 6% rate applies to employment income only.",
     ],
