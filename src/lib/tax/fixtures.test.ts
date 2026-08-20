@@ -373,6 +373,19 @@ const derivedEmployeeFixtures: Fixture[] = [
     source: "Dipartimento delle Finanze, addizionale comunale 2025 (Milano, esenzione)",
   },
 
+  {
+    code: "AT",
+    gross: 60000,
+    // 2/14 of gross is the 13th and 14th salary, contributed for separately and
+    // taxed separately; the 18.07% is what the employee share came to in 2025
+    // once the unemployment half of it fell to 2.95%
+    expectedNet: 40814,
+    expectedTax: 8344,
+    expectedContributions: 10842,
+    tolerance: 0.6,
+    source: "§33(1) EStG scale + ÖGK 2025 Dienstnehmeranteil",
+  },
+
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
