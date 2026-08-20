@@ -5,7 +5,8 @@ import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
 
 // What the engine is allowed to compute, in money. The six launch countries
 // throughout, and any country since whose arithmetic has been worked out by
-// hand rather than only countersigned parameter by parameter. Three sets, in descending order of how independent their evidence
+// hand rather than only countersigned parameter by parameter — Austria among
+// them, and against its own ministry's calculator rather than by hand. Three sets, in descending order of how independent their evidence
 // is: values read off a national calculator, then employee households worked
 // from the statute, then the self-employed regimes. Each set says where its
 // numbers came from, because that is what a reader needs to know before
@@ -108,6 +109,79 @@ const employeeFixtures: Fixture[] = [
     expectedNet: 43713,
     tolerance: 300,
     source: "Belastingdienst 2025 parameters",
+  },
+  // Austria's whole curve rather than one point on it: the calculator takes a
+  // tax year, so each of these is the BMF's own answer for 2025. They bracket
+  // the Freigrenze on the 13th salary, both contribution ceilings, and three of
+  // the four bands §67(1) taxes a special payment on.
+  {
+    code: "AT",
+    gross: 17990,
+    // Jahressechstel exactly €2,570, so the 13th and 14th salaries are not
+    // taxed at all and this household owes nothing
+    expectedNet: 15296,
+    expectedTax: 0,
+    expectedContributions: 2694,
+    tolerance: 0.6,
+    source: "BMF Brutto-Netto-Rechner 2025, Angestellter Wien",
+  },
+  {
+    code: "AT",
+    gross: 18000,
+    // €10 further on, the Freigrenze is passed and the whole of the special
+    // payments is charged — €95.30 of tax for €10 of gross, which is what a
+    // Freigrenze is and an allowance is not
+    expectedNet: 15209,
+    expectedTax: 95,
+    expectedContributions: 2696,
+    tolerance: 0.6,
+    source: "BMF Brutto-Netto-Rechner 2025, Angestellter Wien",
+  },
+  {
+    code: "AT",
+    gross: 60000,
+    // both bases under the ceiling, so the employer pays the whole 29.57%
+    expectedNet: 40947,
+    expectedTax: 8297,
+    expectedContributions: 10756,
+    expectedEmployerCost: 77699,
+    tolerance: 0.6,
+    source: "BMF Brutto-Netto-Rechner 2025, Angestellter Wien (Dienstnehmer und Dienstgeber)",
+  },
+  {
+    code: "AT",
+    gross: 200000,
+    // the 13th and 14th salaries come to 26,240.40 after their own
+    // contributions, so 1,240.40 of them is past the 6% band and meets 27%;
+    // on the other side the employer's social share has stopped at the ceiling
+    // while the four levies beside it have not
+    expectedNet: 119813,
+    expectedTax: 63999,
+    expectedContributions: 16188,
+    expectedEmployerCost: 236060,
+    tolerance: 0.6,
+    source: "BMF Brutto-Netto-Rechner 2025, Angestellter Wien (Dienstnehmer und Dienstgeber)",
+  },
+  {
+    code: "AT",
+    gross: 400000,
+    // and here into the fourth band at 35.75%
+    expectedNet: 225952,
+    expectedTax: 157860,
+    expectedContributions: 16188,
+    tolerance: 0.6,
+    source: "BMF Brutto-Netto-Rechner 2025, Angestellter Wien",
+  },
+  {
+    code: "AT",
+    gross: 700000,
+    // past §67(2)'s ceiling: 14,335.97 of the special payments falls out of the
+    // fixed rates altogether and is taxed at the ordinary tariff instead
+    expectedNet: 379998,
+    expectedTax: 303814,
+    expectedContributions: 16188,
+    tolerance: 0.6,
+    source: "BMF Brutto-Netto-Rechner 2025, Angestellter Wien",
   },
   {
     code: "PL",
@@ -383,99 +457,31 @@ const derivedEmployeeFixtures: Fixture[] = [
 
   {
     code: "AT",
-    gross: 60000,
-    // 2/14 of gross is the 13th and 14th salary, contributed for separately and
-    // taxed separately; the 18.07% is what the employee share came to in 2025
-    // once the unemployment half of it fell to 2.95%
-    expectedNet: 40947,
-    expectedTax: 8297,
-    expectedContributions: 10756,
-    // both bases still under the ceiling, so the employer pays the whole 29.57%
-    expectedEmployerCost: 77699,
-    tolerance: 0.6,
-    source: "§33(1) EStG scale + ÖGK 2025 Dienstnehmeranteil",
-  },
-  {
-    code: "AT",
     gross: 30000,
-    // assessed income 21,067.72, so the €790 Zuschlag has been withdrawn to
-    // €664.15 — two points on the same line are what pin a linear taper, and
-    // the second is the fixture below
-    expectedNet: 24082,
-    expectedTax: 540,
-    expectedContributions: 5378,
+    // assessed income 21,437.15, so the €790 Zuschlag has been withdrawn to
+    // €635.83 — two points on the same line are what pin a linear taper, and
+    // the second is the fixture below. The BMF calculator shows €1,319.86 of
+    // tax here, higher by exactly that Zuschlag: an employer cannot apply it
+    // month by month, so it comes back at the assessment, which is the year
+    // this page is answering about.
+    expectedNet: 24523,
+    expectedTax: 684,
+    expectedContributions: 4793,
     tolerance: 0.6,
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (taper)",
   },
   {
     code: "AT",
     gross: 40000,
-    // assessed income 28,090.29 — still inside the withdrawal band, because
+    // assessed income 27,958.28 — still inside the withdrawal band, because
     // what §33(5) measures is income after contributions and without the
-    // 13th and 14th salaries, which reaches further up the gross than it looks
+    // 13th and 14th salaries, which reaches further up the gross than it looks.
+    // Against the BMF's €3,324.30 this is short by €136.62, the Zuschlag again.
     expectedNet: 29641,
     expectedTax: 3188,
     expectedContributions: 7171,
     tolerance: 0.6,
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (late taper)",
-  },
-  {
-    code: "AT",
-    gross: 200000,
-    // the 13th and 14th salaries come to 26,240.40 after their own
-    // contributions, so 1,240.40 of them is past the 6% band and meets 27%
-    expectedNet: 119813,
-    expectedTax: 63999,
-    expectedContributions: 16188,
-    // and here the employer's social share has stopped at the ceiling while the
-    // four levies beside it have not, which a single combined rate cannot say
-    expectedEmployerCost: 236060,
-    tolerance: 0.6,
-    source: "§67(1) EStG, third band of the sonstige-Bezüge scale",
-  },
-  {
-    code: "AT",
-    gross: 400000,
-    // and here into the fourth band at 35.75%
-    expectedNet: 225952,
-    expectedTax: 157860,
-    expectedContributions: 16188,
-    tolerance: 0.6,
-    source: "§67(1) EStG, fourth band of the sonstige-Bezüge scale",
-  },
-  {
-    code: "AT",
-    gross: 700000,
-    // past §67(2)'s ceiling: 14,335.97 of the special payments falls out of the
-    // fixed rates altogether and is taxed at the ordinary tariff instead
-    expectedNet: 379998,
-    expectedTax: 303814,
-    expectedContributions: 16188,
-    tolerance: 0.6,
-    source: "§67(2) EStG, special payments over €83,333",
-  },
-  {
-    code: "AT",
-    gross: 17990,
-    // Jahressechstel exactly €2,570, so the 13th and 14th salaries are not
-    // taxed at all and this household owes nothing
-    expectedNet: 14765,
-    expectedTax: 0,
-    expectedContributions: 3225,
-    tolerance: 0.6,
-    source: "§67(1) EStG, Freigrenze on the Jahressechstel",
-  },
-  {
-    code: "AT",
-    gross: 18000,
-    // €10 further on, the Freigrenze is passed and the whole of the special
-    // payments is charged — €89.21 of tax for €10 of gross, which is what a
-    // Freigrenze is and an allowance is not
-    expectedNet: 14682,
-    expectedTax: 91,
-    expectedContributions: 3227,
-    tolerance: 0.6,
-    source: "§67(1) EStG, a euro over the Freigrenze",
   },
 
   // --- married single-earner: each country's joint mechanism, or its absence

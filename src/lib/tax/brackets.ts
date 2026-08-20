@@ -13,7 +13,8 @@ export function progressiveTax(brackets: Bracket[], income: number): number {
   return Math.max(0, tax);
 }
 
-function rateAt(brackets: Bracket[], income: number): number {
+/** the one rate a band table charges at an income, rather than a sum over bands */
+export function rateAt(brackets: Bracket[], income: number): number {
   let lower = 0;
   for (const b of brackets) {
     const upper = b.upTo ?? Infinity;

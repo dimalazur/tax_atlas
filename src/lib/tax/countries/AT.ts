@@ -1,4 +1,4 @@
-import { progressiveTax } from "../brackets";
+import { progressiveTax, rateAt } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
@@ -50,6 +50,12 @@ export interface ATParams {
    * charged on a special payment.
    */
   socialRateSpecial: number;
+  /**
+   * The unemployment share the employee pays on top of both, which §2a AMPFG
+   * grades by monthly pay. A step and not a taper: the band a month falls in
+   * sets one rate for the whole of it.
+   */
+  unemploymentBands: Bracket[];
   /** annual ceiling on regular pay (12 × the monthly maximum base) */
   socialCeilingRegular: number;
   /** annual ceiling on the two special payments */
@@ -121,8 +127,11 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
 
   const special = gross * p.specialPaymentShare;
   const regular = gross - special;
-  const socialSpecial = Math.min(special, p.socialCeilingSpecial) * p.socialRateSpecial;
-  const social = Math.min(regular, p.socialCeilingRegular) * p.socialRate + socialSpecial;
+  const unemployment = rateAt(p.unemploymentBands, regular / 12);
+  const socialSpecial =
+    Math.min(special, p.socialCeilingSpecial) * (p.socialRateSpecial + unemployment);
+  const social =
+    Math.min(regular, p.socialCeilingRegular) * (p.socialRate + unemployment) + socialSpecial;
 
   // The special payments are taxed at the fixed rates only up to §67(2)'s
   // ceiling; what is over it is taxed as ordinary income, so it joins the base
@@ -199,8 +208,16 @@ const atParams: ATParams = {
     { upTo: 1000000, rate: 0.5 },
     { upTo: null, rate: 0.55 },
   ],
-  socialRate: 0.1807,
-  socialRateSpecial: 0.1707,
+  // health 3.87, pension 10.25, Arbeiterkammer 0.50, Wohnbau 0.50 — the
+  // unemployment share on top of these is the graded one
+  socialRate: 0.1512,
+  socialRateSpecial: 0.1412,
+  unemploymentBands: [
+    { upTo: 2074, rate: 0 },
+    { upTo: 2262, rate: 0.01 },
+    { upTo: 2451, rate: 0.02 },
+    { upTo: null, rate: 0.0295 },
+  ],
   socialCeilingRegular: 77400,
   socialCeilingSpecial: 12900,
   specialPaymentShare: 2 / 14,
@@ -251,7 +268,7 @@ const rules2025: RuleSeed[] = [
       "Verkehrsabsetzbetrag with its low-income Zuschlag, and Familienbonus Plus, are applied; the increased Verkehrsabsetzbetrag for Pendler, the Alleinverdiener/Alleinerzieherabsetzbetrag and the SV-Rückerstattung are not.",
       "The €132 Werbungskostenpauschbetrag is deducted; expenses above it, and the Sonderausgaben, are not.",
       "Social insurance capped at the monthly maximum base, applied separately to regular and special payments.",
-      "The full employee share is charged — 18.07% on ordinary pay and 17.07% on the special payments, which carry no Wohnbauförderungsbeitrag or Arbeiterkammerumlage; the reduced unemployment-insurance rates for monthly pay at or under €2,451 are not applied.",
+      "The employee share is 18.07% on ordinary pay and 17.07% on the special payments, which carry no Wohnbauförderungsbeitrag or Arbeiterkammerumlage — less the unemployment reduction §2a AMPFG grants below €2,451 a month, which the band of the ordinary monthly pay decides for both.",
       "Assessment is individual; Austria has no joint taxation.",
       "Employer cost is the Dienstgeberanteil up to the contribution ceiling plus Mitarbeitervorsorge, Dienstgeberbeitrag, Zuschlag and Kommunalsteuer on the whole of the pay; the Zuschlag is Vienna's rate, and the other Landeskammern charge between 0.33% and 0.40%.",
     ],
@@ -282,6 +299,7 @@ export const AT: CountryModule = {
   content: {
     mechanism: {
       employee: [
+        "The employee's own contributions run to 18.07% of ordinary pay, but the unemployment share inside that is waived below €2,074 a month and phased back in over two bands above it, so a modest salary keeps up to 2.95% more of itself than the headline rate suggests.",
         "Seven brackets take the marginal rate from 0% to 55%, applied to income after social insurance — but only to the twelve ordinary monthly salaries.",
         "The 13th and 14th salaries (Urlaubs- and Weihnachtsgeld) are taxed at just 6% within the Jahressechstel, which is why an Austrian net is noticeably higher than the scale alone implies — though that 6% is only the second band of §67(1), and a large enough 13th salary meets 27% and then 35.75%.",
         "The Verkehrsabsetzbetrag and the Familienbonus Plus are credits deducted from the tax itself, so each child is worth up to €2,000 off the bill.",
@@ -311,7 +329,13 @@ export const AT: CountryModule = {
       return [
         {
           label: "Social insurance (employee)",
-          value: `${pc(p.socialRate, 2)}, ${pc(p.socialRateSpecial, 2)} on the 13th/14th salary`,
+          value: `${pc(p.socialRate + p.unemploymentBands[p.unemploymentBands.length - 1].rate, 2)}, ${pc(p.socialRateSpecial + p.unemploymentBands[p.unemploymentBands.length - 1].rate, 2)} on the 13th/14th salary`,
+        },
+        {
+          label: "Unemployment share by monthly pay",
+          value: p.unemploymentBands
+            .map((b) => `${pc(b.rate, 2)}${b.upTo === null ? "" : ` to ${eur(b.upTo)}`}`)
+            .join(", "),
         },
         { label: "Contribution ceiling (ordinary pay)", value: eur(p.socialCeilingRegular) },
         {
