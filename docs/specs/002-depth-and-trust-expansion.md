@@ -348,7 +348,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
 - **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20 and Czechia on 2026-08-27 are now verified — eight countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
-- **Prior years beyond the original six.** Transcribing eleven countries' 2024 tables is the same kind of work. Until someone does it, the fallback stands — and now says so on every card it applies to.
+- ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
 
@@ -366,6 +366,32 @@ So the comparison now happens in one place, before anything is computed:
 What this does not do is validate a parameter object against a type; there is no runtime type to validate against, and the compiler already covers the definition site (story 10). It compares two copies of the same thing and reports where they parted. That is enough, because a stale seed is the only way they can part.
 
 Verified by putting both faults into the build against the live database: a renamed parameter group (the Czech `selfEmployed` case, exactly) turned a white screen into a card naming `soleTrader is missing`, and the home page listed Czechia among the countries it could not place instead of dropping it; an added parameter and a changed number, neither of which throws, appeared on data-health as unreadable and drifted rows respectively.
+
+### Eleven countries got the year before (2026-08-27)
+
+Six countries had a 2024 table and eleven did not, so a ranking for 2024 was answered by a mixture: six countries' 2024 rules and eleven countries' 2025 ones, each card saying which. Saying so was the right fallback — history is never inferred to fill a gap — but a mixture is not a comparison, and the one thing a year selector is for is comparing a year.
+
+All eleven were transcribed from that country's own published tables: Austria, Belgium, Bulgaria, Czechia, Denmark, Estonia, Ireland, Iceland, Italy, Romania and Sweden, employee and self-employed alike. Seventeen countries now answer for 2024 and the fallback no longer fires for it.
+
+The seam was the test, not the data. `years.test.ts` had a hard-coded list of six country codes; making it read `countries` instead turned one edit into thirty-three failures, one per missing thing, and the reference gross now converts through the seeded exchange rates rather than a hand-written multiplier for Poland. Two of its assertions had to change on the way:
+
+- The old check that a country's two years compute *different* nets is not true of every country. Romania's employee arithmetic — 10% tax, 25% CAS, 10% CASS — did not move at all between the two years; only the minimum wage that the self-employed thresholds hang off did. What actually guards against a copied table is that the two parameter objects are not equal, so that is what it now asserts.
+- Nor could it require the two years to have the same *shape*. The Netherlands genuinely went from two box-1 brackets to three. A year-over-year shape change is a fact about the tax code, not a fault; it is only within a year, between the database and the build, that a shape difference means something is broken.
+
+**What the reconstruction could not do, it says on the rule.** `priorYear` now takes per-rule notes, because a caveat only the author knows is not a caveat. Ireland's PRSI rose 0.1 points on 1 October 2024 and a rule holding one rate for the year cannot split it, so the rule says which rate it carries and why. Denmark's, Italy's and Belgium's local surcharges were carried over rather than transcribed, and say so. Sweden's says that only the national average municipal rate was re-transcribed.
+
+**Two defects in the current year surfaced while sourcing the prior one**, which is the audit value of doing this at all:
+
+- Bulgaria's maximum insurable income was stored as BGN 3,750 — the figure for the whole of 2024, and for the first quarter of 2025 only. It rose to BGN 4,130 on 1 April 2025. Corrected to the rate in force, with the mid-year change noted on the rule. This is also what made Bulgaria the last country to pass: its 2024 and 2025 tables were identical because the 2025 one held 2024's number.
+- Belgium's 2025 parameters are a mixture of income years. The brackets and the tax-free allowance are income-year 2025; the child allowances are the income-2024 (aanslagjaar 2025) indexed amounts, and the marital-quotient cap of €12,150 is two years stale against the €13,460 that year actually carries. Left for the Belgian audit rather than half-fixed here, but the 2024 table is written from the correct aanslagjaar 2025 column throughout.
+
+### A label may not quote a figure that moves (2026-08-27)
+
+The first 2024 page to render caught a third defect, of a kind no parameter check could: Estonia's rule was labelled `Töötaja (22% tulumaks)`, and that label headed a 2024 page whose own rate table, three inches below, said 20%. The label is a second copy of a number the parameters already hold, and it stopped being true the year the number moved.
+
+Prose beneath can carry a year — the mechanism text now reads "22% from 2025, and 20% before that" — but a title has no room to, so a rule's `regimeName` may quote only a figure that holds in every year that rule exists. `content.test.ts` enforces exactly that: it reads the percentages out of each label and requires every one the rule's own parameters carry to be carried by its other years too. Restoring the old Estonian label fails it with the reason in the message.
+
+Two more statements were quietly wrong on a 2024 page for the same reason and were made year-agnostic: Austria's naming the €2,074 monthly threshold that was €1,951 in 2024, and Iceland's putting útsvar "around 14.7%" when 2024's weighted average was 14.93%.
 
 ### Italy was missing a credit, found by going to read the source (2026-08-19)
 
