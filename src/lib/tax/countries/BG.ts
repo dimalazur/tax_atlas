@@ -6,6 +6,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS } from "./common";
 import { bgn, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -66,10 +67,18 @@ function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 const bgParams: BGParams = {
   rate: 0.1,
   employeeSocialRate: 0.1378,
-  socialCeilingMonthly: 3750,
+  // the ceiling in force from 1 April 2025; it stood at BGN 3,750 until then
+  socialCeilingMonthly: 4130,
   employerRate: 0.1892,
   childRelief: [6000, 12000, 18000],
   selfEmployed: { socialRate: 0.278, expenseRate: 0.25 },
+};
+
+// The ceiling stood at BGN 3,750 for the whole of 2024; it was 1 April 2025
+// that moved it.
+const bgParams2024: BGParams = {
+  ...bgParams,
+  socialCeilingMonthly: 3750,
 };
 
 const rules2025: RuleSeed[] = [
@@ -87,6 +96,7 @@ const rules2025: RuleSeed[] = [
       "Employee social and health contributions applied at the combined rate up to the maximum insurable income.",
       "Child tax relief is applied as a deduction from the annual taxable base, claimed once per household.",
       "Figures are in Bulgarian lev, which is pegged to the euro.",
+      "The maximum insurable income rose from BGN 3,750 to BGN 4,130 on 1 April 2025; a rule that holds one ceiling for the year carries the later one.",
     ],
   },
   {
@@ -109,7 +119,7 @@ const rules2025: RuleSeed[] = [
 export const BG: CountryModule = {
   country: { code: "BG", name: "Bulgaria", currency: "BGN", flag: "🇧🇬", active: true },
   calculator: calcBG,
-  rules: rules2025,
+  rules: [...rules2025, ...priorYear(rules2025, { "": bgParams2024 })],
   content: {
     mechanism: {
       employee: [
