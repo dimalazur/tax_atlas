@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RuleStatusBadge, rateStanding } from "@/components/tax/RuleProvenance";
 import { describeChange } from "@/lib/tax/updates";
 import { STALE_AFTER_DAYS, ageInDays, toRuleDocs } from "@/lib/tax/provenance";
+import { driftedRules, unreadableRules } from "@/lib/tax/paramShape";
 import { rankCountries } from "@/lib/tax/ranking";
 import { DEFAULT_SNAPSHOT } from "@/lib/tax/snapshot";
 
@@ -28,6 +29,14 @@ export default function DataHealthPage() {
         DEFAULT_SNAPSHOT,
       ).failed
     : [];
+  // The ranking above only exercises the rules a standard household reaches —
+  // one year, one employment type, no special regimes. These two ask every
+  // stored row whether this build can still read it, and whether it still says
+  // what the build says, which is the pair of questions a stale seed answers no
+  // to long before anyone notices a wrong figure on a page.
+  const storedRules = ruleset ? toRuleDocs(ruleset.rules) : [];
+  const unreadable = unreadableRules(storedRules);
+  const drifted = driftedRules(storedRules);
   const counts = {
     verified: rules.filter((r) => r.status === "verified").length,
     draft: rules.filter((r) => r.status === "draft").length,
@@ -176,6 +185,68 @@ export default function DataHealthPage() {
                     </li>
                   ))}
                 </ul>
+              </div>
+            )}
+          </section>
+
+          <section className="mb-8">
+            <h2 className="mb-2 text-lg font-semibold">Stored rules against this build</h2>
+            {unreadable.length === 0 && drifted.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                All {total} stored rules carry the parameters this build expects, with
+                the same numbers in them. Parameters live in the database and the
+                calculators that read them live in the build, so the two can drift
+                apart, and one that had would be named here.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {unreadable.length > 0 && (
+                  <div className="rounded-lg border border-red-300 p-3 dark:border-red-900">
+                    <p className="text-sm font-medium text-red-600 dark:text-red-400">
+                      {unreadable.length} stored{" "}
+                      {unreadable.length === 1 ? "rule is" : "rules are"} shaped
+                      differently from this build and cannot be read.
+                    </p>
+                    <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                      {unreadable.map((d) => (
+                        <li key={d.label}>
+                          <span className="font-medium">{d.label}</span> — {d.problem}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Re-seed the database to bring it back in line:{" "}
+                      <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                        npx convex run seed:run
+                      </code>
+                      .
+                    </p>
+                  </div>
+                )}
+                {drifted.length > 0 && (
+                  <div className="rounded-lg border border-amber-300 p-3 dark:border-amber-900">
+                    <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
+                      {drifted.length} stored{" "}
+                      {drifted.length === 1 ? "rule holds numbers" : "rules hold numbers"}{" "}
+                      this build disagrees with, and no automated update explains them.
+                    </p>
+                    <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                      {drifted.map((d) => (
+                        <li key={d.label}>
+                          <span className="font-medium">{d.label}</span> — {d.problem}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      These pages are showing the stored figure. Re-seed to show the
+                      build&rsquo;s:{" "}
+                      <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                        npx convex run seed:run
+                      </code>
+                      .
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </section>
