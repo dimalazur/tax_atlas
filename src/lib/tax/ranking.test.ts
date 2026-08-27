@@ -245,13 +245,12 @@ describe("the figures a card shows", () => {
   });
 });
 
-// Only some countries have had a prior year transcribed, so a ranking for 2024
-// is answered by a mixture: six countries' 2024 rules and eleven countries'
-// 2025 ones. Falling back is right — history is never fabricated to fill a gap
-// — but a mixture that does not say so reads as one year, and a screenshot of
-// it would claim numbers nobody has.
+// History is never fabricated to fill a gap, so a year nobody has transcribed
+// is answered by the years that exist. Falling back is right — but a ranking
+// that does not say so reads as the year that was asked for, and a screenshot
+// of it would claim numbers nobody has.
 describe("a year a country has no rules for", () => {
-  const asked = 2024;
+  const asked = 2019;
 
   it("says which year answered, whenever it is not the year asked for", () => {
     const ranked = ask({ taxYear: String(asked) }).ranked;

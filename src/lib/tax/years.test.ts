@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { calculate, selectRule, availableTaxYears } from "./engine";
 import { rules, type RuleSeed } from "./data";
+import { countries } from "./countries";
+import { exchangeRates } from "./exchangeRates";
+import { PRIOR_TAX_YEAR } from "./countries/history";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
-// Every (country, employment type) pair must exist for both 2025 and 2024,
-// and rule selection must honor the requested year, falling back to the
-// latest available year when the requested one is missing.
+// Every country the product lists must exist for both 2025 and 2024 — not a
+// chosen few, since a country with no prior year is one whose page silently
+// answers with another year. Rule selection must honor the year asked for, and
+// fall back to the latest available when it cannot.
 
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
@@ -16,34 +20,59 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
 
 const docs = rules.map(asDoc);
 
-const single60k = (scale = 1): HouseholdInput => ({
-  grossAnnual: 60000 * scale,
+/** sixty thousand euros, carried into each country's own currency */
+const REFERENCE_GROSS_EUR = 60000;
+
+const rateFor = (currency: string) =>
+  currency === "EUR" ? 1 : exchangeRates.find((r) => r.quote === currency)!.rate;
+
+const EMPLOYMENT_TYPES = ["employee", "self_employed"] as const;
+
+const single60k = (
+  currency: string,
+  employmentType: (typeof EMPLOYMENT_TYPES)[number],
+): HouseholdInput => ({
+  grossAnnual: REFERENCE_GROSS_EUR * rateFor(currency),
   spouseGrossAnnual: 0,
   maritalStatus: "single",
   children: 0,
-  employmentType: "employee",
+  employmentType,
 });
 
-const COUNTRIES = ["DE", "FR", "ES", "PT", "NL", "PL"];
+const generalRule = (countryCode: string, taxYear: number) =>
+  rules.find((r) => r.countryCode === countryCode && r.taxYear === taxYear && !r.regime)!;
 
 describe("historical rule data", () => {
-  for (const code of COUNTRIES) {
-    for (const et of ["employee", "self_employed"] as const) {
-      it(`${code} ${et}: rules exist for 2025 and 2024`, () => {
+  for (const country of countries) {
+    for (const et of EMPLOYMENT_TYPES) {
+      it(`${country.code} ${et}: rules exist for 2025 and 2024`, () => {
         const years = rules
-          .filter((r) => r.countryCode === code && r.employmentType === et && !r.regime)
+          .filter((r) => r.countryCode === country.code && r.employmentType === et && !r.regime)
           .map((r) => r.taxYear)
           .sort();
-        expect(years).toEqual([2024, 2025]);
+        expect(years).toEqual([PRIOR_TAX_YEAR, 2025]);
       });
     }
   }
 
   it("prior-year rules are seeded as draft until verified", () => {
-    for (const r of rules.filter((r) => r.taxYear === 2024)) {
+    for (const r of rules.filter((r) => r.taxYear === PRIOR_TAX_YEAR)) {
       expect(r.status).toBe("draft");
     }
   });
+
+  // A prior year that is the current year under a different label is worse than
+  // no prior year at all: the page would date a figure to 2024 that nobody
+  // transcribed from a 2024 table. Inequality is the whole of the check — a year
+  // may legitimately differ in shape as well as in numbers, as the Netherlands
+  // did when box 1 went from two brackets to three.
+  for (const country of countries) {
+    it(`${country.code}: the 2024 table is not a copy of the 2025 one`, () => {
+      expect(generalRule(country.code, PRIOR_TAX_YEAR).params).not.toEqual(
+        generalRule(country.code, 2025).params,
+      );
+    });
+  }
 });
 
 describe("selectRule", () => {
@@ -73,18 +102,16 @@ describe("availableTaxYears", () => {
 });
 
 describe("year-over-year sanity", () => {
-  for (const code of COUNTRIES) {
-    it(`${code}: both years compute a plausible employee net on 60k`, () => {
-      const scale = code === "PL" ? 4.26 : 1;
-      const input = single60k(scale);
-      const gross = input.grossAnnual;
-      const current = calculate(selectRule(docs, code, "employee", 2025)!, input);
-      const prior = calculate(selectRule(docs, code, "employee", 2024)!, input);
-      for (const r of [current, prior]) {
-        expect(r.netAnnual).toBeGreaterThan(gross * 0.4);
-        expect(r.netAnnual).toBeLessThan(gross);
-      }
-      expect(current.netAnnual).not.toBeCloseTo(prior.netAnnual, 0);
-    });
+  for (const country of countries) {
+    for (const et of EMPLOYMENT_TYPES) {
+      it(`${country.code} ${et}: both years compute a plausible net on 60k`, () => {
+        const input = single60k(country.currency, et);
+        for (const year of [2025, PRIOR_TAX_YEAR]) {
+          const result = calculate(selectRule(docs, country.code, et, year)!, input);
+          expect(result.netAnnual).toBeGreaterThan(input.grossAnnual * 0.4);
+          expect(result.netAnnual).toBeLessThan(input.grossAnnual);
+        }
+      });
+    }
   }
 });

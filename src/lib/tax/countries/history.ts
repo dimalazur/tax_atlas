@@ -12,12 +12,18 @@ const RECONSTRUCTED =
  * neither its source's standing nor its verification date: the reconstruction is
  * a draft nobody has checked against a calculator for that year.
  *
- * Both maps are keyed by regime id, with "" standing for the general regime.
+ * Where a reconstruction had to leave something behind — a figure that moved
+ * mid-year and is stored as one number, a table carried over from the current
+ * year because nobody transcribed the prior one — `notes` says so on the rule
+ * itself. A caveat that only the author knows is not a caveat.
+ *
+ * All three maps are keyed by regime id, with "" standing for the general regime.
  */
 export function priorYear(
   seeds: RuleSeed[],
   params: Record<string, unknown>,
   eligibility: Record<string, EligibilityCheck[]> = {},
+  notes: Record<string, string[]> = {},
 ): RuleSeed[] {
   return seeds
     .filter((r) => params[r.regime ?? ""] !== undefined)
@@ -26,7 +32,7 @@ export function priorYear(
       taxYear: PRIOR_TAX_YEAR,
       params: params[r.regime ?? ""] as Record<string, unknown>,
       eligibility: eligibility[r.regime ?? ""] ?? r.eligibility,
-      assumptions: [...r.assumptions, RECONSTRUCTED],
+      assumptions: [...r.assumptions, RECONSTRUCTED, ...(notes[r.regime ?? ""] ?? [])],
       status: "draft" as const,
       verifiedAt: undefined,
     }));
