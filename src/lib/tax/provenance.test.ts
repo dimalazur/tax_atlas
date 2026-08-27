@@ -125,6 +125,10 @@ describe("buildSeedDocuments over the real seed data", () => {
   // 2026-08-20, its employee rule read straight off the BMF's own calculator
   // for tax year 2025 — which is a stronger check than the launch six's
   // self-employed side gets, and the same one their employee side got.
+  // Czechia followed on 2026-08-27 with the standard bent where it had to be:
+  // the state publishes no calculator, so the employee side is pinned to a
+  // third party that takes a tax year and the statute behind it, and where the
+  // two disagreed the statute won and the disagreement is written down.
   it("marks a rule verified only where a fixture in fixtures.test.ts backs it", () => {
     const verified = docs.rules
       .filter((r) => r.status === "verified")
@@ -133,6 +137,8 @@ describe("buildSeedDocuments over the real seed data", () => {
     expect(verified).toEqual([
       "AT 2025 employee",
       "AT 2025 self_employed",
+      "CZ 2025 employee",
+      "CZ 2025 self_employed",
       "DE 2025 employee",
       "DE 2025 self_employed",
       "ES 2025 employee",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rules } from "./data";
 import type { ATParams } from "./countries/AT";
+import type { CZParams } from "./countries/CZ";
 import type { DEParams } from "./countries/DE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
@@ -56,6 +57,7 @@ const selfEmployedRule = (code: string) => {
 };
 
 const at = selfEmployedRule("AT").params as ATParams;
+const cz = selfEmployedRule("CZ").params as CZParams;
 const de = selfEmployedRule("DE").params as DEParams;
 const fr = selfEmployedRule("FR").params as FRParams;
 const es = selfEmployedRule("ES").params as ESParams;
@@ -64,6 +66,88 @@ const nl = selfEmployedRule("NL").params as NLParams;
 const pl = selfEmployedRule("PL").params as PLParams;
 
 const checks: CountryCheck[] = [
+  {
+    code: "CZ",
+    section: "selfEmployed",
+    covers: [
+      "expenseRate",
+      "expenseCap",
+      "socialBaseShare",
+      "socialRate",
+      "socialFloor",
+      "healthBaseShare",
+      "healthRate",
+      "healthFloor",
+    ],
+    rows: [
+      {
+        parameter: "Výdaje procentem z příjmů, živnost volná",
+        seeded: cz.selfEmployed.expenseRate,
+        published: 0.6,
+        source: "§7 odst. 7 písm. b) zákona č. 586/1992 Sb., o daních z příjmů",
+        url: "https://www.zakonyprolidi.cz/cs/1992-586#p7-7-b",
+      },
+      {
+        parameter: "Nejvyšší uplatnitelné výdaje procentem",
+        seeded: cz.selfEmployed.expenseCap,
+        // the same sentence as the rate above, which is why a model can read
+        // one and miss the other: "nejvýše lze však uplatnit výdaje do částky"
+        published: 1200000,
+        source: "§7 odst. 7 písm. b) ZDP",
+        url: "https://www.zakonyprolidi.cz/cs/1992-586#p7-7-b",
+      },
+      {
+        parameter: "Vyměřovací základ OSVČ, podíl daňového základu (sociální)",
+        seeded: cz.selfEmployed.socialBaseShare,
+        // 50% before 2024 and 55% since, in one sentence — a figure with a
+        // date attached to it, and the sort a stale transcription gets wrong
+        published: 0.55,
+        source: "§5b odst. 1 zákona č. 589/1992 Sb., o pojistném na sociální zabezpečení",
+        url: "https://www.zakonyprolidi.cz/cs/1992-589#p5b-1",
+      },
+      {
+        parameter: "Sazba pojistného na důchodové pojištění a státní politiku zaměstnanosti",
+        seeded: cz.selfEmployed.socialRate,
+        // 28% pension + 1.2% employment policy
+        published: 0.292,
+        source: "§7 odst. 1 písm. c) zák. 589/1992 Sb.",
+        url: "https://www.zakonyprolidi.cz/cs/1992-589#p7",
+      },
+      {
+        parameter: "Nejnižší roční vyměřovací základ, hlavní činnost",
+        seeded: cz.selfEmployed.socialFloor,
+        // 35% of the 46,557 Kč average wage is 16,295 Kč a month, twelve times
+        published: 195540,
+        source:
+          "§5b odst. 2 písm. a) a §14 odst. 5 zák. 589/1992 Sb. — 35 % průměrné mzdy, 16 295 Kč měsíčně pro rok 2025",
+        url: "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-v-roce-2025",
+      },
+      {
+        parameter: "Vyměřovací základ OSVČ, podíl daňového základu (zdravotní)",
+        seeded: cz.selfEmployed.healthBaseShare,
+        published: 0.5,
+        source: "§3a odst. 1 zákona č. 592/1992 Sb., o pojistném na veřejné zdravotní pojištění",
+        url: "https://www.zakonyprolidi.cz/cs/1992-592#p3a-1",
+      },
+      {
+        parameter: "Sazba pojistného na veřejné zdravotní pojištění",
+        seeded: cz.selfEmployed.healthRate,
+        published: 0.135,
+        source: "§2 odst. 1 zák. 592/1992 Sb.",
+        url: "https://www.zakonyprolidi.cz/cs/1992-592#p2",
+      },
+      {
+        parameter: "Minimální roční vyměřovací základ, zdravotní pojištění",
+        seeded: cz.selfEmployed.healthFloor,
+        // "dvanáctinásobek 50 % průměrné mzdy" — 23,278.50 Kč a month. Health
+        // and social use different fractions of the same wage, so the two
+        // floors are different numbers and neither stands in for the other.
+        published: 279342,
+        source: "§3a odst. 2 zák. 592/1992 Sb.",
+        url: "https://www.zakonyprolidi.cz/cs/1992-592#p3a-2",
+      },
+    ],
+  },
   {
     code: "AT",
     section: "selfEmployed",
