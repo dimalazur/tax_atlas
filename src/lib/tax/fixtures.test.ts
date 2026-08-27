@@ -6,7 +6,9 @@ import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
 // What the engine is allowed to compute, in money. The six launch countries
 // throughout, and any country since whose arithmetic has been worked out by
 // hand rather than only countersigned parameter by parameter — Austria among
-// them, and against its own ministry's calculator rather than by hand. Three sets, in descending order of how independent their evidence
+// them, and against its own ministry's calculator rather than by hand;
+// Czechia too, against the best third party that takes a tax year, because
+// the Czech state publishes no calculator of its own. Three sets, in descending order of how independent their evidence
 // is: values read off a national calculator, then employee households worked
 // from the statute, then the self-employed regimes. Each set says where its
 // numbers came from, because that is what a reader needs to know before
@@ -182,6 +184,60 @@ const employeeFixtures: Fixture[] = [
     expectedContributions: 16188,
     tolerance: 0.6,
     source: "BMF Brutto-Netto-Rechner 2025, Angestellter Wien",
+  },
+  // Czechia publishes no state calculator, so this is the best-attested third
+  // party that takes a tax year. It agrees to the koruna wherever an annual
+  // model and a monthly payroll can agree; where they cannot is §16(2), which
+  // rounds a base down to whole hundreds once a year here and twelve times
+  // there. That is worth a few koruna, and is the whole of the tolerance.
+  {
+    code: "CZ",
+    gross: 240000,
+    household: { children: 2 },
+    // 5,160 Kč of tax survives the personal credit and meets 37,524 Kč of child
+    // credit. The 32,364 Kč that does not fit is not lost — §35c(3) pays it
+    // out, so the tax owed is negative and the net is above the gross.
+    expectedNet: 244524,
+    expectedTax: -32364,
+    expectedContributions: 27840,
+    expectedEmployerCost: 321120,
+    tolerance: 15,
+    source: "kalkulackacistemzdy.cz 2025, HPP (daňový bonus)",
+  },
+  {
+    code: "CZ",
+    gross: 360000,
+    household: { children: 1 },
+    // one child, and the credit still fits inside the tax — the other side of
+    // the same threshold, which is what pins where the bonus starts
+    expectedNet: 310284,
+    expectedTax: 7956,
+    expectedContributions: 41760,
+    expectedEmployerCost: 481680,
+    tolerance: 15,
+    source: "kalkulackacistemzdy.cz 2025, HPP",
+  },
+  {
+    code: "CZ",
+    gross: 600000,
+    expectedNet: 471240,
+    expectedTax: 59160,
+    expectedContributions: 69600,
+    expectedEmployerCost: 802800,
+    tolerance: 15,
+    source: "kalkulackacistemzdy.cz 2025, HPP",
+  },
+  {
+    code: "CZ",
+    gross: 1800000,
+    // past 36× the average wage, so the top 123,948 Kč meets 23% — and still
+    // under the contribution ceiling, so both sides pay on the whole of it
+    expectedNet: 1342116,
+    expectedTax: 249084,
+    expectedContributions: 208800,
+    expectedEmployerCost: 2408400,
+    tolerance: 15,
+    source: "kalkulackacistemzdy.cz 2025, HPP (23% band)",
   },
   {
     code: "PL",
@@ -484,6 +540,37 @@ const derivedEmployeeFixtures: Fixture[] = [
     source: "§33(5) Z 3 EStG, Zuschlag zum Verkehrsabsetzbetrag (late taper)",
   },
 
+  // §16(2) rounds a base down to whole hundreds before the rates touch it, so
+  // 50 Kč of this salary is taxed at nothing at all. Worth 7.50 Kč, and here
+  // because a rule nothing can fail is a rule nobody can rely on.
+  {
+    code: "CZ",
+    gross: 600050,
+    expectedNet: 471284,
+    expectedTax: 59160,
+    expectedContributions: 69606,
+    expectedEmployerCost: 802867,
+    tolerance: 0.6,
+    source: "§16(2) ZDP (základ zaokrouhlený na celá sta Kč dolů)",
+  },
+
+  // Czechia above the maximum assessment base, which is the one thing the
+  // third-party calculator above cannot show: it charges 7.1% on every koruna
+  // however large, where §15a stops the base at 48× the average wage. On this
+  // salary that is worth 54,333.74 Kč to the worker and 189,785.47 Kč to the
+  // employer, and the ceiling is reached at 2,234,736 Kč — inside the range
+  // this product answers about, not off at the edge of it.
+  {
+    code: "CZ",
+    gross: 3000000,
+    expectedNet: 2181258,
+    expectedTax: 525076,
+    expectedContributions: 293666,
+    expectedEmployerCost: 3824215,
+    tolerance: 0.6,
+    source: "§15a zákona 589/1992 Sb. (maximální vyměřovací základ) + §16 ZDP",
+  },
+
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -676,6 +763,62 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 24227,
     tolerance: 0.6,
     source: "SVS 2025 Höchstbeitragsgrundlage, €7,525 a month",
+  },
+  // Czechia's four corners: the two statutory floors under the contribution
+  // bases, the cap on the lump-sum expenses, and the ceiling over the social
+  // base. Every one of them is a place the old model charged the wrong amount.
+  //
+  // These are worked from the statute, not read off the calculator the
+  // employee set uses, and deliberately so: that calculator puts the social
+  // base at 50% of profit, where §5b(1) has said 55% since 2024 — "nejméně
+  // 50 % daňového základu před rokem 2024 a od roku 2024 55 %". Where a third
+  // party and the law disagree, the law is the fixture. It agrees on
+  // everything else here, the expense cap and both floors included.
+  {
+    code: "CZ",
+    gross: 600000,
+    // Profit 240,000, so 55% of it is 132,000 and 50% is 120,000 — both under
+    // the floors, which is the ordinary case rather than the exotic one. The
+    // contribution is charged on 195,540 and 279,342 instead.
+    expectedNet: 500031,
+    expectedTax: 5160,
+    expectedContributions: 94809,
+    tolerance: 0.6,
+    source: "§5b(2) + §14(5) zák. 589/1992 Sb. a §3a(2) zák. 592/1992 Sb. (minimální základy)",
+  },
+  {
+    code: "CZ",
+    gross: 1500000,
+    // Profit 600,000 clears both floors, so this is the plain 55%/50% case
+    expectedNet: 1303980,
+    expectedTax: 59160,
+    expectedContributions: 136860,
+    tolerance: 0.6,
+    source: "§5b(1) zák. 589/1992 Sb. (55 %) + §3a(1) zák. 592/1992 Sb. (50 %)",
+  },
+  {
+    code: "CZ",
+    gross: 3000000,
+    // 60% of 3,000,000 would be 1,800,000, but §7(7)(b) stops the lump sum at
+    // 1,200,000 — so profit is 1,800,000, not 1,200,000, and the difference is
+    // taxed at 23% and charged contributions on top
+    expectedNet: 2340344,
+    expectedTax: 249076,
+    expectedContributions: 410580,
+    tolerance: 0.6,
+    source: "§7(7)(b) ZDP (výdaje nejvýše 1 200 000 Kč)",
+  },
+  {
+    code: "CZ",
+    gross: 8000000,
+    // and here the social base has run into the same 48× ceiling the employee
+    // meets, flat at 2,234,736 — while health, which has had no ceiling since
+    // 2013, goes on rising
+    expectedNet: 5489381,
+    expectedTax: 1399076,
+    expectedContributions: 1111543,
+    tolerance: 0.6,
+    source: "§15a(5) zák. 589/1992 Sb. (maximální vyměřovací základ OSVČ)",
   },
   {
     code: "IT",
