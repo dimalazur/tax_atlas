@@ -7,6 +7,7 @@ import {
   type PersonContext,
 } from "./common";
 import { isk, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -125,6 +126,25 @@ const isParams: ISParams = {
   regions: isRegions,
 };
 
+const isRegions2024: ISRegion[] = isRegions.map((r) =>
+  // only the weighted average moved: the standard rate and the lowest any
+  // municipality levied stood in 2024 where they stand now
+  r.code === "AVG" ? { ...r, name: "National average (14.93%)", municipalRate: 0.1493 } : r,
+);
+
+// The state bands and the average útsvar move together, so that the three
+// withholding rates come to 31.48%, 37.98% and 46.28% in both years.
+const isParams2024: ISParams = {
+  ...isParams,
+  stateBands: [
+    { upTo: 5353632, rate: 0.1655 },
+    { upTo: 15030012, rate: 0.2305 },
+    { upTo: null, rate: 0.3135 },
+  ],
+  personalCredit: 779112,
+  regions: isRegions2024,
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "IS",
@@ -166,12 +186,12 @@ const rules2025: RuleSeed[] = [
 export const IS: CountryModule = {
   country: { code: "IS", name: "Iceland", currency: "ISK", flag: "🇮🇸", active: true },
   calculator: calcIS,
-  rules: rules2025,
+  rules: [...rules2025, ...priorYear(rules2025, { "": isParams2024 })],
   content: {
     regionLabel: "Municipality",
     mechanism: {
       employee: [
-        "An Icelandic payslip charges two taxes on the same base: útsvar, a flat municipal rate of around 14.7%, and tekjuskattur, the state's three-band scale on top of it.",
+        "An Icelandic payslip charges two taxes on the same base: útsvar, a flat municipal rate of about 15%, and tekjuskattur, the state's three-band scale on top of it.",
         "Because the municipal part is flat and only the state part is banded, the combined rate steps from about 31.5% to 38% to 46.3% — and moving municipality shifts the whole ladder by a fraction of a point rather than changing its shape.",
         "The persónuafsláttur, a personal credit of ISK 824,292 a year, is then subtracted from the computed tax. At ordinary salaries it is the single largest item on the payslip, and it is why Iceland's effective rate is far below its headline rates.",
         "The mandatory 4% pension contribution comes off before tax. A married person's unused credit passes to their spouse, which is the only thing marriage changes here.",

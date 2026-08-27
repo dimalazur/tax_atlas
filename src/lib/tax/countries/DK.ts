@@ -7,6 +7,7 @@ import {
   type PersonContext,
 } from "./common";
 import { dkk, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -103,6 +104,14 @@ const dkParams: DKParams = {
   regions: dkRegions,
 };
 
+// 2024, before the 3.5% wage-indexation of the amounts below.
+const dkParams2024: DKParams = {
+  ...dkParams,
+  topThreshold: 588900,
+  personalAllowance: 49700,
+  employmentAllowance: { rate: 0.1065, cap: 45100 },
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "DK",
@@ -143,7 +152,19 @@ const rules2025: RuleSeed[] = [
 export const DK: CountryModule = {
   country: { code: "DK", name: "Denmark", currency: "DKK", flag: "🇩🇰", active: true },
   calculator: calcDK,
-  rules: rules2025,
+  rules: [
+    ...rules2025,
+    ...priorYear(
+      rules2025,
+      { "": dkParams2024 },
+      {},
+      {
+        "": [
+          "Municipal and church rates are carried over from the current year rather than transcribed for 2024.",
+        ],
+      },
+    ),
+  ],
   content: {
     regionLabel: "Municipality & church",
     mechanism: {

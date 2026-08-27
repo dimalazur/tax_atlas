@@ -8,6 +8,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { eur, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -93,6 +94,22 @@ const ieParams: IEParams = {
   employerPrsiRate: 0.1115,
 };
 
+// 2024, before Budget 2025 widened the band and raised every credit by €125.
+const ieParams2024: IEParams = {
+  ...ieParams,
+  band: { single: 42000, married: 51000, secondEarnerIncrease: 33000 },
+  credits: { personal: 1875, marriedPersonal: 3750, employee: 1875, earnedIncome: 1875 },
+  usc: [
+    { upTo: 12012, rate: 0.005 },
+    { upTo: 25760, rate: 0.02 },
+    // the year the third band came down from 4.5% to 4%
+    { upTo: 70044, rate: 0.04 },
+    { upTo: null, rate: 0.08 },
+  ],
+  prsiRate: 0.04,
+  employerPrsiRate: 0.1105,
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "IE",
@@ -131,7 +148,19 @@ const rules2025: RuleSeed[] = [
 export const IE: CountryModule = {
   country: { code: "IE", name: "Ireland", currency: "EUR", flag: "🇮🇪", active: true },
   calculator: calcIE,
-  rules: rules2025,
+  rules: [
+    ...rules2025,
+    ...priorYear(
+      rules2025,
+      { "": ieParams2024 },
+      {},
+      {
+        "": [
+          "PRSI rose 0.1 points on 1 October 2024, for employee and employer alike; a rule that holds one rate for the year carries the one in force for the first nine months of it.",
+        ],
+      },
+    ),
+  ],
   content: {
     mechanism: {
       employee: [

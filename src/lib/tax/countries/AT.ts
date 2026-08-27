@@ -2,6 +2,7 @@ import { progressiveTax, rateAt } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -249,6 +250,34 @@ const atParams: ATParams = {
   },
 };
 
+// §33(1) EStG as it read for 2024, before the 2025 indexation of every band.
+const atParams2024: ATParams = {
+  ...atParams,
+  brackets: [
+    { upTo: 12816, rate: 0 },
+    { upTo: 20818, rate: 0.2 },
+    { upTo: 34513, rate: 0.3 },
+    { upTo: 66612, rate: 0.4 },
+    { upTo: 99266, rate: 0.48 },
+    { upTo: 1000000, rate: 0.5 },
+    { upTo: null, rate: 0.55 },
+  ],
+  unemploymentBands: [
+    { upTo: 1951, rate: 0 },
+    { upTo: 2128, rate: 0.01 },
+    { upTo: 2306, rate: 0.02 },
+    { upTo: null, rate: 0.0295 },
+  ],
+  // 12 × the €6,060 monthly ASVG maximum base, and 2 × it for the special payments
+  socialCeilingRegular: 72720,
+  socialCeilingSpecial: 12120,
+  specialPaymentExemptUpTo: 2447,
+  trafficCredit: 463,
+  trafficSupplement: { amount: 752, upTo: 18499, goneAt: 28326 },
+  // 12 × the €7,070 monthly GSVG maximum base
+  selfEmployed: { ...atParams.selfEmployed, ceilingAnnual: 84840 },
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "AT",
@@ -295,11 +324,11 @@ const rules2025: RuleSeed[] = [
 export const AT: CountryModule = {
   country: { code: "AT", name: "Austria", currency: "EUR", flag: "🇦🇹", active: true },
   calculator: calcAT,
-  rules: rules2025,
+  rules: [...rules2025, ...priorYear(rules2025, { "": atParams2024 })],
   content: {
     mechanism: {
       employee: [
-        "The employee's own contributions run to 18.07% of ordinary pay, but the unemployment share inside that is waived below €2,074 a month and phased back in over two bands above it, so a modest salary keeps up to 2.95% more of itself than the headline rate suggests.",
+        "The employee's own contributions run to 18.07% of ordinary pay, but the unemployment share inside that is waived on low monthly pay and phased back in over two bands above it, so a modest salary keeps up to 2.95% more of itself than the headline rate suggests.",
         "Seven brackets take the marginal rate from 0% to 55%, applied to income after social insurance — but only to the twelve ordinary monthly salaries.",
         "The 13th and 14th salaries (Urlaubs- and Weihnachtsgeld) are taxed at just 6% within the Jahressechstel, which is why an Austrian net is noticeably higher than the scale alone implies — though that 6% is only the second band of §67(1), and a large enough 13th salary meets 27% and then 35.75%.",
         "The Verkehrsabsetzbetrag and the Familienbonus Plus are credits deducted from the tax itself, so each child is worth up to €2,000 off the bill.",

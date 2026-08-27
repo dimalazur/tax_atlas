@@ -1,6 +1,7 @@
 import type { RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, sum, type PersonContext } from "./common";
 import { pc, ron } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -79,6 +80,13 @@ const roParams: ROParams = {
   },
 };
 
+// Every threshold below follows the minimum wage in force on 1 January, which
+// for 2024 was RON 3,300. Nothing else in the employee's arithmetic moved.
+const roParams2024: ROParams = {
+  ...roParams,
+  selfEmployed: { ...roParams.selfEmployed, minimumWageMonthly: 3300 },
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "RO",
@@ -118,7 +126,7 @@ const rules2025: RuleSeed[] = [
 export const RO: CountryModule = {
   country: { code: "RO", name: "Romania", currency: "RON", flag: "🇷🇴", active: true },
   calculator: calcRO,
-  rules: rules2025,
+  rules: [...rules2025, ...priorYear(rules2025, { "": roParams2024 })],
   content: {
     mechanism: {
       employee: [

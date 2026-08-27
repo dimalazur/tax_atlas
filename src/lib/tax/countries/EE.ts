@@ -1,6 +1,7 @@
 import type { RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { eur, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -68,12 +69,18 @@ const eeParams: EEParams = {
   selfEmployed: { socialRate: 0.33 },
 };
 
+// 2024 was the last year of the 20% flat rate.
+const eeParams2024: EEParams = {
+  ...eeParams,
+  rate: 0.2,
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "EE",
     taxYear: 2025,
     employmentType: "employee",
-    regimeName: "Töötaja (22% tulumaks)",
+    regimeName: "Töötaja (tulumaks)",
     params: eeParams,
     sourceName: "Maksu- ja Tolliamet",
     sourceUrl: "https://www.emta.ee/",
@@ -105,16 +112,16 @@ const rules2025: RuleSeed[] = [
 export const EE: CountryModule = {
   country: { code: "EE", name: "Estonia", currency: "EUR", flag: "🇪🇪", active: true },
   calculator: calcEE,
-  rules: rules2025,
+  rules: [...rules2025, ...priorYear(rules2025, { "": eeParams2024 })],
   content: {
     mechanism: {
       employee: [
-        "A single 22% rate, raised from 20% in 2025, on income after the basic exemption.",
+        "A single flat rate — 22% from 2025, and 20% before that — on income after the basic exemption.",
         "The basic exemption is the only progressive element: worth €7,848 a year at low incomes, it tapers to nothing between €14,400 and €25,200, which produces a steep effective marginal rate in that band.",
         "The employee pays only unemployment insurance and the funded-pension contribution; the 33% social tax is an employer cost, which is why Estonian employer cost is high and employee deductions are small.",
       ],
       self_employed: [
-        "A sole trader pays the 33% social tax personally on business income, then 22% income tax on what remains.",
+        "A sole trader pays the 33% social tax personally on business income, then the same flat income tax on what remains.",
         "That makes the self-employed burden markedly heavier than the employee's, before any business expenses.",
       ],
     },

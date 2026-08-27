@@ -2,6 +2,7 @@ import { progressiveTax, selectRegion } from "../brackets";
 import type { Bracket, RegionOption, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule, ParamKinds, ParameterRow } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -230,6 +231,15 @@ const itParams: ITParams = {
   regions: itRegions,
 };
 
+// 2024 kept the bracket table and the employment credit that 2025 inherited.
+// What it did not have was the bonus: through 2024 the extra payment was still
+// the trattamento integrativo, a flat €1,200 that stopped dead at €15,000.
+const itParams2024: ITParams = {
+  ...itParams,
+  furtherCredit: { amount: 1200, from: 0, taperFrom: 15000, taperTo: 15000 },
+  selfEmployed: { ...itParams.selfEmployed, contributionCeiling: 119650 },
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "IT",
@@ -301,7 +311,19 @@ const paramKinds: ParamKinds = {
 export const IT: CountryModule = {
   country: { code: "IT", name: "Italy", currency: "EUR", flag: "🇮🇹", active: true },
   calculator: calcIT,
-  rules: rules2025,
+  rules: [
+    ...rules2025,
+    ...priorYear(
+      rules2025,
+      { "": itParams2024 },
+      {},
+      {
+        "": [
+          "Regional and municipal surcharges are carried over from the current year rather than transcribed for 2024.",
+        ],
+      },
+    ),
+  ],
   paramKinds,
   content: {
     regionLabel: "Region (surcharges)",

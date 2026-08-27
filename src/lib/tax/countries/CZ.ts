@@ -2,6 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, sum, type PersonContext } from "./common";
 import { bracketRows, czk, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -145,6 +146,28 @@ const czParams: CZParams = {
   },
 };
 
+// 2024, the year the consolidation package moved almost every base at once.
+const czParams2024: CZParams = {
+  ...czParams,
+  brackets: [
+    // 36 × the 2024 average wage of CZK 43,967
+    { upTo: 1582812, rate: 0.15 },
+    { upTo: null, rate: 0.23 },
+  ],
+  // 48 × the same average wage
+  socialCeiling: 2110416,
+  // 6 × the 2024 minimum wage of CZK 18,900
+  bonusIncomeFloor: 113400,
+  selfEmployed: {
+    ...czParams.selfEmployed,
+    // 12 × CZK 13,191 — the year the minimum base rose from 25% to 30% of the
+    // average wage, on its way to 40% by 2026
+    socialFloor: 158292,
+    // 12 × CZK 21,983.50, half the average wage
+    healthFloor: 263802,
+  },
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "CZ",
@@ -189,7 +212,7 @@ const rules2025: RuleSeed[] = [
 export const CZ: CountryModule = {
   country: { code: "CZ", name: "Czechia", currency: "CZK", flag: "🇨🇿", active: true },
   calculator: calcCZ,
-  rules: rules2025,
+  rules: [...rules2025, ...priorYear(rules2025, { "": czParams2024 })],
   content: {
     mechanism: {
       employee: [

@@ -10,6 +10,7 @@ import type {
 import { COMMON_ASSUMPTIONS } from "./common";
 import { municipalNote } from "./common";
 import { bracketRows, eur, pc } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -136,6 +137,24 @@ const beParams: BEParams = {
   regions: beRegions,
 };
 
+// Income year 2024, which Belgium assesses as aanslagjaar 2025: every figure
+// below is that assessment year's indexed amount.
+const beParams2024: BEParams = {
+  ...beParams,
+  brackets: [
+    { upTo: 15820, rate: 0.25 },
+    { upTo: 27920, rate: 0.4 },
+    { upTo: 48320, rate: 0.45 },
+    { upTo: null, rate: 0.5 },
+  ],
+  taxFreeAllowance: 10570,
+  childAllowance: [1920, 4950, 11090, 17940],
+  maritalQuotient: { rate: 0.3, cap: 13050 },
+  // 20.5% to €73,447.52 and 14.16% from there to the €108,238.40 ceiling; this
+  // model charges the first rate throughout, so the ceiling is what it carries
+  selfEmployed: { socialRate: 0.205, ceilingAnnual: 108238.4 },
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "BE",
@@ -175,7 +194,19 @@ const rules2025: RuleSeed[] = [
 export const BE: CountryModule = {
   country: { code: "BE", name: "Belgium", currency: "EUR", flag: "🇧🇪", active: true },
   calculator: calcBE,
-  rules: rules2025,
+  rules: [
+    ...rules2025,
+    ...priorYear(
+      rules2025,
+      { "": beParams2024 },
+      {},
+      {
+        "": [
+          "Municipal surcharges are carried over from the current year rather than transcribed for 2024.",
+        ],
+      },
+    ),
+  ],
   content: {
     regionLabel: "Municipal surcharge",
     mechanism: {

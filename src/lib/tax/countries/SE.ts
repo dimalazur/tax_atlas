@@ -7,6 +7,7 @@ import {
   type PersonContext,
 } from "./common";
 import { pc, sek } from "./format";
+import { priorYear } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -106,6 +107,20 @@ const seParams: SEParams = {
   regions: seRegions,
 };
 
+const seRegions2024: SERegion[] = seRegions.map((r) =>
+  r.code === "AVG" ? { ...r, name: "National average (32.37%)", municipalRate: 0.3237 } : r,
+);
+
+// 2024: the skiktgräns and the grundavdrag ceiling both a year behind.
+const seParams2024: SEParams = {
+  ...seParams,
+  stateThreshold: 598500,
+  basicAllowance: { ...seParams.basicAllowance, max: 44200 },
+  // the credit is withdrawn from the skiktgräns up, so the taper moves with it
+  jobTaxCredit: { ...seParams.jobTaxCredit, taperFrom: 598500 },
+  regions: seRegions2024,
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "SE",
@@ -145,7 +160,19 @@ const rules2025: RuleSeed[] = [
 export const SE: CountryModule = {
   country: { code: "SE", name: "Sweden", currency: "SEK", flag: "🇸🇪", active: true },
   calculator: calcSE,
-  rules: rules2025,
+  rules: [
+    ...rules2025,
+    ...priorYear(
+      rules2025,
+      { "": seParams2024 },
+      {},
+      {
+        "": [
+          "Only the national average municipal rate was transcribed for 2024; the two city rates and the jobbskatteavdrag build-up are carried over from the current year.",
+        ],
+      },
+    ),
+  ],
   content: {
     regionLabel: "Municipality",
     mechanism: {
