@@ -1,6 +1,7 @@
 import { paramKinds } from "./countries";
 import type { ParamKind, ParamKinds } from "./countries/types";
 import { calculate } from "./engine";
+import { compareParams, type ParamChange } from "./paramShape";
 import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
 
 /**
@@ -22,13 +23,6 @@ export interface RuleProposal {
   sourceUrl: string;
   /** ISO timestamp at which the proposing feed read its source */
   fetchedAt: string;
-}
-
-export interface ParamChange {
-  /** dotted path into the parameter object, array indices included */
-  path: string;
-  from: number;
-  to: number;
 }
 
 export interface UpdateVerdict {
@@ -81,56 +75,6 @@ const refuse = (guardrail: Guardrail, reason: string, changes: ParamChange[] = [
 });
 
 const join = (path: string, key: string | number) => (path ? `${path}.${key}` : String(key));
-
-/**
- * Collects the numbers the proposal moves, or the first place its shape departs
- * from the approved one. Anything that is not a number has to be identical:
- * automation moves numbers and nothing else.
- */
-function diff(
-  current: unknown,
-  proposed: unknown,
-  path: string,
-  changes: ParamChange[],
-): string | null {
-  if (typeof current === "number") {
-    if (typeof proposed !== "number" || !Number.isFinite(proposed))
-      return `${path} is a number in the approved parameters and is not one here`;
-    if (proposed !== current) changes.push({ path, from: current, to: proposed });
-    return null;
-  }
-
-  if (Array.isArray(current)) {
-    if (!Array.isArray(proposed)) return `${path} is a list in the approved parameters`;
-    if (proposed.length !== current.length)
-      return `${path} has ${proposed.length} entries where the approved parameters have ${current.length}`;
-    for (let i = 0; i < current.length; i++) {
-      const failure = diff(current[i], proposed[i], join(path, i), changes);
-      if (failure) return failure;
-    }
-    return null;
-  }
-
-  if (current !== null && typeof current === "object") {
-    if (proposed === null || typeof proposed !== "object" || Array.isArray(proposed))
-      return `${path} is a group of parameters in the approved parameters`;
-    const a = current as Record<string, unknown>;
-    const b = proposed as Record<string, unknown>;
-    const missing = Object.keys(a).find((k) => !(k in b));
-    if (missing) return `${join(path, missing)} is missing`;
-    const extra = Object.keys(b).find((k) => !(k in a));
-    if (extra) return `${join(path, extra)} is not a parameter this country's calculator reads`;
-    for (const key of Object.keys(a)) {
-      const failure = diff(a[key], b[key], join(path, key), changes);
-      if (failure) return failure;
-    }
-    return null;
-  }
-
-  if (current !== proposed)
-    return `${path} is not a number, so an automated update may not change it`;
-  return null;
-}
 
 /** every list of bracket-shaped entries in a parameter object, by path */
 function bracketLists(value: unknown, path: string, out: [string, unknown[]][] = []) {
@@ -275,9 +219,15 @@ export function reviewUpdate(
       `${offered} is not the source vetted for this rule (${vetted ?? "none"})`,
     );
 
-  const changes: ParamChange[] = [];
-  const shapeFailure = diff(current.params, proposal.params, "", changes);
-  if (shapeFailure) return refuse("shape", shapeFailure);
+  // Automation moves numbers and nothing else: anything the proposal restructures
+  // or rewrites is a rule change, which is a person's to write.
+  const { changes, shape, rewritten } = compareParams(current.params, proposal.params);
+  if (shape) return refuse("shape", shape);
+  if (rewritten.length > 0)
+    return refuse(
+      "shape",
+      `${rewritten[0]} is not a number, so an automated update may not change it`,
+    );
 
   const declared = paramKinds[current.countryCode];
 
@@ -326,5 +276,4 @@ export function reviewRateUpdate(
   return { decision: "apply" };
 }
 
-/** a one-line summary of a change, for the review queue */
-export const describeChange = (c: ParamChange) => `${c.path}: ${c.from} → ${c.to}`;
+export { describeChange, type ParamChange } from "./paramShape";
