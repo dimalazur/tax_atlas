@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20 and is now verified — nine countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20 and Czechia on 2026-08-27 are now verified — eight countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - **Prior years beyond the original six.** Transcribing eleven countries' 2024 tables is the same kind of work. Until someone does it, the fallback stands — and now says so on every card it applies to.
 
 ### Italy was missing a credit, found by going to read the source (2026-08-19)
@@ -402,6 +402,28 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Czechia, where the standard had to bend without breaking (2026-08-27)
+
+Story 86 asks for a country's **own official calculator**. Czechia does not have one. The Finanční správa publishes forms and the law, ČSSZ and the health insurers publish rates, and nobody publishes a net-salary calculator with a state seal on it. Austria's audit worked because the BMF's calculator took a year selector; here there is no BMF.
+
+So the standard bent in a way worth writing down, because eight countries are still to come and some of them will be the same: **the employee side was pinned to the best third party that takes a tax year, and the statute was kept as the authority over it.** Where the two disagreed, the statute won and the disagreement went into the fixture comments rather than being smoothed away. The one disagreement that came up matters: the calculator puts the OSVČ social base at 50% of profit, where §5b(1) has said 55% since 2024 — in a sentence that carries both figures and a date, which is exactly how a stale transcription survives. The Czech self-employed fixtures are therefore derived from the statute, not read off that calculator.
+
+Six defects. Three were visible in the law once someone read it:
+
+- **The daňový bonus was not paid.** §35c(3) makes the child credit refundable: what will not fit under the tax is handed over, subject only to §35c(4)'s floor of six times the minimum wage (124,800 Kč for 2025) and a 100 Kč minimum. The model floored the credit at zero like the personal credit, so a family on 240,000 Kč with two children was shown 212,160 Kč net when the real figure is 244,524 Kč. **A 15% understatement, and it fell on exactly the households least able to absorb it.** The two credits look alike in a parameter table and are not alike at all — §35ba can only cancel tax, §35c can exceed it — which is why they now run in that order in the code with the reason written beside them.
+- **The lump-sum expenses had no cap.** §7(7)(b) stops the 60% at 1,200,000 Kč, in the same sentence that gives the rate. Past 2,000,000 Kč of revenue every further koruna is profit, and the model was still deducting 60% of it.
+- **The base was not rounded.** §16(2) rounds down to whole hundreds before the rates apply. Worth 7.50 Kč on the fixture that pins it, and in the code because a rule nothing can fail is a rule nobody can rely on.
+
+Three more were in the insurance acts, which is the same place Austria's hid:
+
+- **The employer's contribution had no ceiling.** §15a(4) of zák. 589/1992 is explicit — the amount above the employee's maximum base is excluded from *the employer's* base too, and ČSSZ says it in one line: above the maximum "zaměstnavatel neodvádí ani pojistné za zaměstnance ani pojistné za zaměstnavatele". The model charged 24.8% on everything. On a 3,000,000 Kč salary that overstated the cost of the hire by 189,785 Kč.
+- **The OSVČ contribution bases had no floors.** §5b(2) lifts the social base to 35% of the average wage (195,540 Kč for 2025) and §3a(2) of zák. 592/1992 lifts health to twelve times 50% of it (279,342 Kč) — different fractions of the same wage, so two different numbers, and neither stands in for the other. **These bind across most of the range the page is actually asked about**: below roughly 890,000 Kč of revenue for social and 1,400,000 Kč for health. At 600,000 Kč of revenue the model was overstating net by 40,065 Kč.
+- **And no ceiling either.** The same 48× maximum applies to the self-employed under §15a(5).
+
+Both Czech rules are now `verified`. The employee rule reproduces the third-party calculator to within a few koruna at four incomes — including one with two children where the answer is a negative tax — and the self-employed rule carries eight countersigned parameters, four of them the floors and caps that were missing. Every one of the six mechanisms was mutation-tested: change the figure, watch a named fixture go red.
+
+**The transferable lesson, which is Austria's lesson again in a different accent.** Three of Austria's seven defects and three of Czechia's six lived in social insurance rather than tax law. A country's tax statute will not mention the contribution floors, the employer's ceiling, or which levies a bonus escapes. Read the insurance acts as primary sources in their own right, not as an appendix to the income tax act.
 
 ### Austria, and what a calculator finds that a statute does not (2026-08-20)
 
