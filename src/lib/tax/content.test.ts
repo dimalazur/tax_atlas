@@ -47,3 +47,52 @@ describe("country page content", () => {
     }
   });
 });
+
+// A rule's label sits directly above the rate table its parameters render, so a
+// percentage written into the label is a second copy of a number the params
+// already hold — and a copy that stops being true the year the number moves.
+// Estonia's did: "Töötaja (22% tulumaks)" headed a 2024 page whose own table
+// said 20%. Prose below can carry a year ("22% from 2025, 20% before"); a title
+// has no room to, so it may quote only a figure that holds in every year.
+const numbersIn = (value: unknown, out: Set<number> = new Set()): Set<number> => {
+  if (typeof value === "number") out.add(value);
+  else if (Array.isArray(value)) value.forEach((v) => numbersIn(v, out));
+  else if (value !== null && typeof value === "object")
+    Object.values(value).forEach((v) => numbersIn(v, out));
+  return out;
+};
+
+const percentagesIn = (label: string) =>
+  [...label.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(",", ".")) / 100);
+
+describe("a rule's label against the parameters underneath it", () => {
+  const labelled = rules.filter((r) => percentagesIn(r.regimeName).length > 0);
+
+  it("has labels worth checking", () => {
+    expect(labelled.length).toBeGreaterThan(0);
+  });
+
+  for (const rule of labelled) {
+    const otherYears = rules.filter(
+      (r) =>
+        r.countryCode === rule.countryCode &&
+        r.employmentType === rule.employmentType &&
+        (r.regime ?? "") === (rule.regime ?? "") &&
+        r.taxYear !== rule.taxYear,
+    );
+    if (otherYears.length === 0) continue;
+
+    it(`${rule.countryCode} ${rule.taxYear} ${rule.employmentType}: "${rule.regimeName}" quotes only figures every year carries`, () => {
+      const mine = numbersIn(rule.params);
+      for (const quoted of percentagesIn(rule.regimeName)) {
+        if (!mine.has(quoted)) continue;
+        for (const other of otherYears) {
+          expect(
+            numbersIn(other.params).has(quoted),
+            `${rule.regimeName} quotes ${quoted * 100}%, which ${other.taxYear} does not carry`,
+          ).toBe(true);
+        }
+      }
+    });
+  }
+});
