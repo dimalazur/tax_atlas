@@ -27,6 +27,7 @@ import {
   useHouseholdState,
 } from "@/components/tax/household";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
+import { signedDeduction } from "@/lib/utils";
 import type { CountryDoc } from "@/lib/tax/types";
 
 const fmt = (n: number) =>
@@ -381,7 +382,7 @@ function AlignedRow({ row }: { row: PairRow }) {
   const itemised = row.kind === "contribution";
   const cell = (amount: number | null) => {
     if (amount === null) return <span className="text-muted-foreground">—</span>;
-    return DEDUCTIONS.includes(row.kind) ? `− ${fmt(amount)}` : fmt(amount);
+    return DEDUCTIONS.includes(row.kind) ? signedDeduction(amount, fmt) : fmt(amount);
   };
 
   return (

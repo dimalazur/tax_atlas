@@ -20,6 +20,7 @@ import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { MiniLineChart, NEAREST_INCOME } from "@/components/tax/MiniLineChart";
 import { toRuleDocs } from "@/lib/tax/provenance";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
+import { signedDeduction } from "@/lib/utils";
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
@@ -213,9 +214,11 @@ export function CountryPageClient({ code }: { code: string }) {
                             {s.label}
                           </span>
                           <span className={`tabular-nums ${last ? "font-semibold" : ""}`}>
-                            {s.kind === "deduction" || s.amount < 0
-                              ? `− ${fmt(Math.abs(s.amount))}`
-                              : fmt(s.amount)}
+                            {s.kind === "deduction"
+                              ? signedDeduction(s.amount, fmt)
+                              : s.amount < 0
+                                ? `− ${fmt(Math.abs(s.amount))}`
+                                : fmt(s.amount)}
                           </span>
                         </div>
                       );

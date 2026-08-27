@@ -24,6 +24,7 @@ import { SERIES_SLOTS } from "@/components/tax/chartTheme";
 import { sweepHouseholdFor, type SweepHousehold } from "@/lib/tax/sweep";
 import { RegimeEligibility } from "@/components/tax/RegimeEligibility";
 import { SaveComparison } from "@/components/tax/SaveComparison";
+import { signedDeduction } from "@/lib/utils";
 import { RuleProvenance, RuleStatusBadge } from "@/components/tax/RuleProvenance";
 import {
   AdjustmentControls,
@@ -355,7 +356,10 @@ function CountryCard({
                 label="Gross household income"
                 value={fmt(r.grossEUR, "EUR")}
               />
-              <BreakdownRow label="Income tax" value={`− ${fmt(r.incomeTaxEUR, "EUR")}`} />
+              <BreakdownRow
+                label="Income tax"
+                value={signedDeduction(r.incomeTaxEUR, (n: number) => fmt(n, "EUR"))}
+              />
               {r.contributionsEUR.map((c) => (
                 <BreakdownRow key={c.name} label={c.name} value={`− ${fmt(c.amount, "EUR")}`} />
               ))}
