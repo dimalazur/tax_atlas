@@ -78,6 +78,33 @@ describe("a country that cannot be computed", () => {
     expect(failed[0].reason).toContain("ZZ");
   });
 
+  // The failure a stale database produces is a TypeError from inside the
+  // arithmetic, naming whichever property the calculator reached for first.
+  // That names the symptom; the card should name the cause.
+  it("names the parameter a stale row is missing, not the property that blew up", () => {
+    const stale = structuredClone(asDoc(rules.find((r) => r.countryCode === "DE")!));
+    delete (stale.params as Record<string, unknown>).zones;
+    const { failed } = rankCountries(
+      { ...ruleset, rules: [stale, ...ruleset.rules.filter((r) => r.countryCode !== "DE")] },
+      DEFAULT_SNAPSHOT,
+    );
+    expect(failed).toHaveLength(1);
+    expect(failed[0].reason).toContain("zones");
+    expect(failed[0].reason).toContain("this build");
+  });
+
+  it("is reported when its parameters would have computed anyway", () => {
+    const stale = structuredClone(asDoc(rules.find((r) => r.countryCode === "DE")!));
+    (stale.params as Record<string, unknown>).abolishedSurcharge = 0.055;
+    const { ranked, failed } = rankCountries(
+      { ...ruleset, rules: [stale, ...ruleset.rules.filter((r) => r.countryCode !== "DE")] },
+      DEFAULT_SNAPSHOT,
+    );
+    expect(ranked.some((r) => r.country.code === "DE")).toBe(false);
+    expect(failed).toHaveLength(1);
+    expect(failed[0].reason).toContain("abolishedSurcharge");
+  });
+
   it("is reported when it has no rule to try either", () => {
     const unseeded: Ruleset = {
       ...ruleset,

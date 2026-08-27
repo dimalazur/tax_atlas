@@ -2,6 +2,7 @@ import { adjustForPrices, annualRent, parseHousing, priceLevelOf } from "./cost"
 import { rateFor } from "./currency";
 import { availableRegimes, availableRegions, calculate, marginalRate, selectRule } from "./engine";
 import { effectiveRate, householdInputFor, localAmount, MARGINAL_STEP_EUR } from "./householdInput";
+import { unreadableReason } from "./paramShape";
 import { priorYearOf, type PriorYear } from "./priorYear";
 import type { ComparisonView, HouseholdSnapshot } from "./snapshot";
 import { grossForNet } from "./solve";
@@ -152,6 +153,15 @@ export function rankCountries(ruleset: Ruleset, snapshot: HouseholdSnapshot): Ra
         country,
         reason: `No ${employmentType === "employee" ? "employee" : "self-employed"} rule is seeded for ${country.name}.`,
       });
+      continue;
+    }
+
+    // Parameters this build cannot read are refused before they are computed,
+    // not after they throw: some such mismatches throw and some quietly return
+    // a number, and a confidently wrong figure is the worse of the two.
+    const unreadable = unreadableReason(rule);
+    if (unreadable) {
+      failed.push({ country, rule, reason: unreadable });
       continue;
     }
 

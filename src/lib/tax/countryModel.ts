@@ -1,6 +1,7 @@
 import { rateFor } from "./currency";
 import { calculate, marginalRate, selectRule } from "./engine";
 import { effectiveRate, householdInputFor, MARGINAL_STEP_EUR } from "./householdInput";
+import { unreadableReason } from "./paramShape";
 import { priorYearOf, type PriorYear } from "./priorYear";
 import type { HouseholdSnapshot } from "./snapshot";
 import { sweepGrossValues, type ModelSeries } from "./sweep";
@@ -113,4 +114,32 @@ export function buildCountryModel({
       })),
     priorYear: priorYearOf(rules, rule, input, result.netAnnual),
   };
+}
+
+export interface CountryPageOutcome {
+  /** null where there is nothing to compute, and where the computation failed */
+  model: CountryPageModel | null;
+  /** why the page has no model, when the reason is a failure rather than an empty form */
+  problem: string | null;
+}
+
+/**
+ * The country page's one way in. Parameters a calculator cannot read are
+ * refused before anything is computed rather than after something throws: some
+ * of those mismatches throw and some quietly produce a number, and a number
+ * produced by a calculator reading a parameter set it was not written for is
+ * the worse of the two outcomes on a page whose whole claim is provenance.
+ *
+ * The catch behind it is for everything else, and takes the page down no
+ * further than this card.
+ */
+export function readCountryModel(input: CountryModelInput): CountryPageOutcome {
+  const unreadable = unreadableReason(input.rule);
+  if (unreadable) return { model: null, problem: unreadable };
+
+  try {
+    return { model: buildCountryModel(input), problem: null };
+  } catch (e) {
+    return { model: null, problem: e instanceof Error ? e.message : String(e) };
+  }
 }

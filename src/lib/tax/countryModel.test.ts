@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCountryModel } from "./countryModel";
+import { buildCountryModel, readCountryModel } from "./countryModel";
 import { explainRule } from "./countries";
 import { selectRule } from "./engine";
 import { DEFAULT_SNAPSHOT, type HouseholdSnapshot } from "./snapshot";
@@ -187,5 +187,66 @@ describe("explaining one rule", () => {
     expect(explainRule(rule, "nowhere").bracketTable).toEqual(
       explainRule(rule, regions.find((r) => r.code === "AVG")!.code).bracketTable,
     );
+  });
+});
+
+// A country page that throws takes the whole page with it — a white screen
+// where a stale parameter should have been named. So the page asks for the
+// model through a reader that contains the failure and explains it.
+describe("a country page whose rule cannot be computed", () => {
+  const inputFor = (rule: TaxRuleDoc) => ({
+    country: countryOf(rule.countryCode),
+    rule,
+    rules: allRules,
+    rates: exchangeRates,
+    snapshot: DEFAULT_SNAPSHOT,
+  });
+
+  it("hands back a model and no problem where the rule computes", () => {
+    const rule = selectRule(allRules, "DE", "employee")!;
+    const outcome = readCountryModel(inputFor(rule));
+    expect(outcome.problem).toBeNull();
+    expect(outcome.model!.result.netAnnual).toBeGreaterThan(0);
+  });
+
+  it("names the missing parameter rather than throwing", () => {
+    const stale = structuredClone(selectRule(allRules, "DE", "employee")!);
+    delete (stale.params as Record<string, unknown>).zones;
+    const outcome = readCountryModel(inputFor(stale));
+    expect(outcome.model).toBeNull();
+    expect(outcome.problem).toContain("zones");
+    expect(outcome.problem).toContain("this build");
+  });
+
+  // Not every mismatch throws. A parameter the build has dropped is read by
+  // nobody, so the arithmetic completes and returns a figure computed from a
+  // parameter set the calculator was not written for — which is worse than a
+  // crash, because nothing about it looks wrong.
+  it("refuses a mismatch that would have computed anyway", () => {
+    const stale = structuredClone(selectRule(allRules, "DE", "employee")!);
+    (stale.params as Record<string, unknown>).abolishedSurcharge = 0.055;
+    const outcome = readCountryModel(inputFor(stale));
+    expect(outcome.model).toBeNull();
+    expect(outcome.problem).toContain("abolishedSurcharge");
+  });
+
+  it("still reports a failure it cannot explain, rather than swallowing it", () => {
+    const rule = selectRule(allRules, "DE", "employee")!;
+    const outcome = readCountryModel({
+      ...inputFor(rule),
+      rule: { ...rule, countryCode: "ZZ" },
+    });
+    expect(outcome.model).toBeNull();
+    expect(outcome.problem).not.toBeNull();
+  });
+
+  it("reports no problem where there is simply nothing to compute yet", () => {
+    const rule = selectRule(allRules, "DE", "employee")!;
+    const outcome = readCountryModel({
+      ...inputFor(rule),
+      snapshot: { ...DEFAULT_SNAPSHOT, income: "0" },
+    });
+    expect(outcome.model).toBeNull();
+    expect(outcome.problem).toBeNull();
   });
 });

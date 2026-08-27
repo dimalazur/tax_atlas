@@ -11,7 +11,7 @@ import {
   selectRule,
 } from "@/lib/tax/engine";
 import { countryContent, explainRule } from "@/lib/tax/countries";
-import { buildCountryModel } from "@/lib/tax/countryModel";
+import { readCountryModel } from "@/lib/tax/countryModel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -43,11 +43,11 @@ export function CountryPageClient({ code }: { code: string }) {
 
   const rates = useMemo(() => ruleset?.exchangeRates ?? [], [ruleset]);
 
-  const model = useMemo(
+  const { model, problem } = useMemo(
     () =>
       country && rule
-        ? buildCountryModel({ country, rule, rules: allRules, rates, snapshot: household.snapshot })
-        : null,
+        ? readCountryModel({ country, rule, rules: allRules, rates, snapshot: household.snapshot })
+        : { model: null, problem: null },
     [country, rule, allRules, rates, household.snapshot],
   );
 
@@ -79,7 +79,9 @@ export function CountryPageClient({ code }: { code: string }) {
     }).format(n);
   const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${Math.round(n)}`);
 
-  const explanation = rule ? explainRule(rule, regionCode) : null;
+  // The explainer reads the same parameters the calculator does, so a rule the
+  // build cannot read has no rate table or parameter list either.
+  const explanation = rule && !problem ? explainRule(rule, regionCode) : null;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
@@ -147,6 +149,15 @@ export function CountryPageClient({ code }: { code: string }) {
       />
 
       {!ruleset && <p className="text-sm text-muted-foreground">Loading tax rules…</p>}
+
+      {problem && (
+        <Card className="mb-8 border-destructive/40 py-4">
+          <CardContent className="px-4 sm:px-6">
+            <p className="font-medium">This country&rsquo;s figures are unavailable.</p>
+            <p className="mt-1 text-sm text-muted-foreground">{problem}</p>
+          </CardContent>
+        </Card>
+      )}
 
       {model && (
         <RegimeEligibility regimes={regimeOptions} input={model.input} state={household} />
