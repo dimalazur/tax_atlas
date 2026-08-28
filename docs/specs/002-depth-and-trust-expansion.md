@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania and Ireland on 2026-08-28 are now verified — six countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland and Belgium on 2026-08-28 are now verified — five countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,42 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Belgium, which was answering for two income years at once (2026-08-28)
+
+The prior-year pass found this one and left it: Belgium's 2025 parameters were a mixture of assessment years, and half-fixing it inside a different piece of work would have been worse than writing it down. Nine defects, and the first four are all the same defect — a figure indexed for a year that is not the year the rule answers for.
+
+**Belgium indexes almost everything, and calls the result an aanslagjaar.** Income earned in 2025 is assessed as aanslagjaar 2026, and every amount in the rule has to come from that column. Four did not:
+
+- **The child supplements** were the aanslagjaar 2025 amounts throughout — €1,920/€4,950/€11,090 where 2026 says €1,980/€5,110/€11,440 — and the fourth, €17,960, was a transcription slip for €17,940, so it was not even right for the year it came from.
+- **The marital quotient cap** was €12,150: aanslagjaar 2024, two assessment years stale against €13,460.
+- **The professional expenses cap** was €5,750, one year stale against €5,930.
+- **The self-employed ceiling** was a round €105,000 that belongs to no year at all — and the 2024 rule had been given the 2025 thresholds, so both years were wrong in opposite directions.
+
+**Three mechanisms were wrong rather than merely stale.**
+
+- **The tax-free sum was relieved at the lowest rate.** Art. 134 §3 charges it against the brackets from the bottom up, so an allowance larger than the first bracket is relieved partly at 40%. For a single person that never happens — €10,910 sits well inside the €16,320 band, which is why a flat reading looks right for years. **A lone parent with three children has an allowance of €24,330, and the model was understating their relief by €1,292.** The mechanism only misbehaves for the households it exists for.
+- **Both spouses were given the children.** Art. 134 §2 puts the supplements on the spouse with the higher income and on that one alone. Granting them twice is worth €685 to a one-earner couple with two children that no Belgian couple receives.
+- **A parent taxed alone gets a supplement of their own**, art. 133 1°, worth another €1,980 of allowance. It was missing entirely.
+
+**And two at the bottom of the range**, which is where this audit keeps finding things:
+
+- **The independent's contribution is two rates between three bounds**, not one rate to a ceiling: 20.5% to €73,447.52, 14.16% from there to €108,238.40, nothing above — and never charged on a base below €17,008.88. On €10,000 of income the model was charging €2,050 where RSVZ charges €3,487.
+- **The unusable part of a child's allowance is paid out.** Art. 134 §3 converts it into a refundable credit, capped per child. On €18,000 with two children the model showed a household paying no tax; Belgium pays them €1,100.
+
+**One number came from reading a circular rather than a table.** The indexed-amounts tables print €570 for that per-child credit. The indexation was frozen at the aanslagjaar 2025 level, so the figure that applies is €550. A table can be right about the arithmetic and wrong about the law, and there is no way to notice except by looking for the law.
+
+Both Belgian rules are `verified` on ten hand-derived fixtures and nine countersigned parameters. Belgium does publish an official calculator, Tax-Calc, but it is behind a form this pass cannot drive, so the evidence is the FOD's own indexed-amounts table plus art. 130 and art. 134 — the standard Ireland was held to.
+
+**The transferable part.** Belgium's stale figures were not randomly stale: they were each *one or two indexations behind*, which is what happens when a country restates every amount every year and a model is updated by hand. **A country that indexes annually needs its whole parameter set re-read from one dated document, not spot-checked** — three of the four would have survived any check that looked at brackets and rates, because the brackets and rates were right.
+
+### The region picker was quoting rates nothing checked (2026-08-28)
+
+Antwerp's option read "Antwerp (8%)" and Brussels' read "Brussels (7%)". Both are wrong — 7% and 6% — and neither the label nor the parameter under it was right, so the two agreed with each other all the way to the screen.
+
+The guard written for Estonia's `regimeName` was the right idea aimed at half the target: a region's name is a title quoting a figure in exactly the same way. It now covers both, and the rule it enforces got sharper in the process. The original check was "a label may quote only a figure every year carries", which is true of a `regimeName` — `priorYear` copies the string into the next year — and false of a regional average, where each year writes its own name and answers for itself. **What actually goes stale in silence is a label carried across years unchanged**, so that is what is checked: where the other year's label is the same words, its parameters must hold the same number.
+
+It also had a bug that made it sleep. Reading "32.41%" out of a label and dividing by 100 does not produce the float `0.3241`, so every label with more than two decimal places was silently skipped by the exact set lookup — Sweden's and Iceland's regional averages among them. Estonia's 22% happened to divide exactly, which is the only reason the original guard ever fired. Compared with a tolerance now, and mutation-tested in both halves.
 
 ### Ireland, where the flat charge is charged by the week (2026-08-28)
 

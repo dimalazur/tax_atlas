@@ -137,6 +137,8 @@ describe("buildSeedDocuments over the real seed data", () => {
     expect(verified).toEqual([
       "AT 2025 employee",
       "AT 2025 self_employed",
+      "BE 2025 employee",
+      "BE 2025 self_employed",
       "CZ 2025 employee",
       "CZ 2025 self_employed",
       "DE 2025 employee",

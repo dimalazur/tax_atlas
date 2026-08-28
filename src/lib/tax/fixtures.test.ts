@@ -659,6 +659,34 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "Revenue tax rate charts 2025 + PRSI Class A1",
   },
+  // Belgium is derived rather than run through Tax-Calc, which is behind a
+  // form this cannot drive. Every parameter is the aanslagjaar 2026 indexed
+  // amount the FOD publishes, and the arithmetic is art. 130 and art. 134.
+  {
+    code: "BE",
+    gross: 60000,
+    // the lump-sum professional expenses are capped long before this, so
+    // €46,228 meets the scale and the €10,910 tax-free sum is relieved at 25%
+    expectedNet: 36907,
+    expectedTax: 15251,
+    expectedContributions: 7842,
+    expectedEmployerCost: 75000,
+    tolerance: 0.6,
+    source: "Geïndexeerde bedragen aj. 2026 + art. 130 WIB92, 7.5% average surcharge",
+  },
+  {
+    code: "BE",
+    gross: 18000,
+    household: { children: 2 },
+    // the tax is too small to use the allowance the children put there, and
+    // art. 134 §3 hands the unused part back — €550 a child, which is the cap
+    // rather than the €1,267 that went unused
+    expectedNet: 16747,
+    expectedTax: -1100,
+    expectedContributions: 2353,
+    tolerance: 0.6,
+    source: "art. 134 §3 WIB92 (terugbetaalbaar belastingkrediet, €550 per kind)",
+  },
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -766,6 +794,20 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 3821,
     tolerance: 0.6,
     source: "s.472(4) TCA 1997 (employee credit capped at 20% of emoluments)",
+  },
+
+  {
+    code: "BE",
+    gross: 60000,
+    household: MARRIED,
+    // quotient conjugal: 30% of €46,228 is more than the aj. 2026 cap, so
+    // €13,460 crosses to the spouse and is taxed from the bottom of the scale
+    // in their hands, with their own €10,910 allowance over it
+    expectedNet: 42733,
+    expectedTax: 9425,
+    expectedContributions: 7842,
+    tolerance: 0.6,
+    source: "art. 88 WIB92 (huwelijksquotiënt, maximaal €13.460 aj. 2026)",
   },
 
   // --- two children: allowances, credits, parts and quotients
@@ -890,6 +932,46 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 3821,
     tolerance: 0.6,
     source: "s.466A(6) TCA 1997 (home carer credit or the second-earner band, not both)",
+  },
+  {
+    code: "BE",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // a lone parent gets the children's €5,110 and art. 133's own €1,980 on
+    // top, which takes the tax-free sum to €18,000 — past the first bracket,
+    // so the last €1,680 of it is relieved at 40% and not 25%
+    expectedNet: 39083,
+    expectedTax: 13075,
+    expectedContributions: 7842,
+    tolerance: 0.6,
+    source: "art. 132-134 WIB92 (toeslagen kinderen + alleenstaande met kinderen)",
+  },
+  {
+    code: "BE",
+    gross: 60000,
+    household: { children: 3 },
+    // three children put €11,440 on top of the €10,910, and art. 133 another
+    // €1,980 for the parent being taxed alone. Art. 134 §3 charges the whole
+    // €24,330 against the brackets from the bottom, so €8,010 of it is worth
+    // 40% — €1,292 of tax that a flat reading at the lowest rate misses.
+    expectedNet: 41805,
+    expectedTax: 10353,
+    expectedContributions: 7842,
+    tolerance: 0.6,
+    source: "art. 134 §3 WIB92 (aanrekening op de opeenvolgende inkomensschijven)",
+  },
+  {
+    code: "BE",
+    gross: 60000,
+    household: { maritalStatus: "married", children: 2 },
+    // art. 134 §2 puts the children's supplement on the spouse with the higher
+    // income and on that one only. Giving it to both, as a household-level
+    // reading would, is worth €685 that no Belgian couple receives.
+    expectedNet: 44106,
+    expectedTax: 8052,
+    expectedContributions: 7842,
+    tolerance: 0.6,
+    source: "art. 134 §2 WIB92 (toeslagen bij voorrang op het hoogste inkomen)",
   },
 ];
 
@@ -1154,6 +1236,39 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 15731,
     tolerance: 0.6,
     source: "s.531AN(2) TCA 1997 (3% USC surcharge over €100,000)",
+  },
+  // Belgium's independent, whose contribution is two rates between three
+  // bounds rather than the single rate to a single ceiling it looks like.
+  {
+    code: "BE",
+    gross: 10000,
+    // under the minimum base, so the contribution is charged on €17,008.88
+    // whatever the income actually was — €3,487 on €10,000
+    expectedNet: 6513,
+    expectedTax: 0,
+    expectedContributions: 3487,
+    tolerance: 0.6,
+    source: "RSVZ bijdragennota 2025 (minimum I van €17.008,88)",
+  },
+  {
+    code: "BE",
+    gross: 60000,
+    expectedNet: 34605,
+    expectedTax: 13095,
+    expectedContributions: 12300,
+    tolerance: 0.6,
+    source: "RSVZ bijdragennota 2025 (20,50%) + art. 130 WIB92",
+  },
+  {
+    code: "BE",
+    gross: 150000,
+    // both thresholds passed: 20.5% to €73,447.52, 14.16% from there to
+    // €108,238.40, and nothing on the €41,762 above it
+    expectedNet: 73111,
+    expectedTax: 56906,
+    expectedContributions: 19983,
+    tolerance: 0.6,
+    source: "RSVZ bijdragennota 2025 (14,16% tussen €73.447,52 en €108.238,40)",
   },
   {
     code: "PL",

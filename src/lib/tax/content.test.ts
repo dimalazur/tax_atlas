@@ -62,17 +62,59 @@ const numbersIn = (value: unknown, out: Set<number> = new Set()): Set<number> =>
   return out;
 };
 
+/**
+ * Whether a set of parameters holds a figure a label quotes. Compared with a
+ * tolerance because reading "32.41%" out of a label and dividing by 100 does
+ * not land on the same float as writing 0.3241 — an exact test quietly skips
+ * every label whose figure has more than two decimal places.
+ */
+const carries = (numbers: Set<number>, quoted: number) =>
+  [...numbers].some((n) => Math.abs(n - quoted) < 1e-9);
+
 const percentagesIn = (label: string) =>
   [...label.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(",", ".")) / 100);
 
-describe("a rule's label against the parameters underneath it", () => {
-  const labelled = rules.filter((r) => percentagesIn(r.regimeName).length > 0);
+/** a region the visitor can pick, as far as a title needs to know */
+interface NamedRegion {
+  code: string;
+  name: string;
+}
+const regionsOf = (rule: RuleSeed) =>
+  ((rule.params as { regions?: NamedRegion[] }).regions ?? []) as NamedRegion[];
+
+/**
+ * Every title a rule puts on screen, next to the parameters it is a second copy
+ * of. A region's name is the same hazard as the rule's own — "Antwerp (8%)"
+ * stops being true the year Antwerp charges 7 — so both are held to it, each
+ * against its own slice of the parameters.
+ */
+const titlesOf = (rule: RuleSeed) => [
+  {
+    where: `"${rule.regimeName}"`,
+    label: rule.regimeName,
+    at: (r: RuleSeed) => r.params,
+    labelIn: (r: RuleSeed) => r.regimeName,
+  },
+  ...regionsOf(rule).map((region) => ({
+    where: `region ${region.code} "${region.name}"`,
+    label: region.name,
+    at: (r: RuleSeed) => regionsOf(r).find((x) => x.code === region.code),
+    labelIn: (r: RuleSeed) => regionsOf(r).find((x) => x.code === region.code)?.name,
+  })),
+];
+
+describe("a label against the parameters underneath it", () => {
+  const titled = rules.flatMap((rule) =>
+    titlesOf(rule)
+      .filter((title) => percentagesIn(title.label).length > 0)
+      .map((title) => ({ rule, title })),
+  );
 
   it("has labels worth checking", () => {
-    expect(labelled.length).toBeGreaterThan(0);
+    expect(titled.length).toBeGreaterThan(0);
   });
 
-  for (const rule of labelled) {
+  for (const { rule, title } of titled) {
     const otherYears = rules.filter(
       (r) =>
         r.countryCode === rule.countryCode &&
@@ -82,14 +124,21 @@ describe("a rule's label against the parameters underneath it", () => {
     );
     if (otherYears.length === 0) continue;
 
-    it(`${rule.countryCode} ${rule.taxYear} ${rule.employmentType}: "${rule.regimeName}" quotes only figures every year carries`, () => {
-      const mine = numbersIn(rule.params);
-      for (const quoted of percentagesIn(rule.regimeName)) {
-        if (!mine.has(quoted)) continue;
+    it(`${rule.countryCode} ${rule.taxYear} ${rule.employmentType}: ${title.where} quotes only figures every year carries`, () => {
+      const mine = numbersIn(title.at(rule));
+      for (const quoted of percentagesIn(title.label)) {
+        // a figure the label's own parameters do not hold is prose, not a
+        // second copy of anything, and nothing here can check it
+        if (!carries(mine, quoted)) continue;
         for (const other of otherYears) {
+          // only a label that is literally the same words in the other year is
+          // claiming that year's figure too. Where each year writes its own —
+          // as the regional averages do — it answers for itself, and it is a
+          // label carried across years unchanged that goes stale in silence.
+          if (title.labelIn(other) !== title.label) continue;
           expect(
-            numbersIn(other.params).has(quoted),
-            `${rule.regimeName} quotes ${quoted * 100}%, which ${other.taxYear} does not carry`,
+            carries(numbersIn(title.at(other)), quoted),
+            `${title.label} quotes ${quoted * 100}%, which ${other.taxYear} does not carry`,
           ).toBe(true);
         }
       }

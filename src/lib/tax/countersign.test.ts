@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rules } from "./data";
 import type { ATParams } from "./countries/AT";
+import type { BEParams } from "./countries/BE";
 import type { CZParams } from "./countries/CZ";
 import type { DEParams } from "./countries/DE";
 import type { ESParams } from "./countries/ES";
@@ -68,6 +69,7 @@ const nl = selfEmployedRule("NL").params as NLParams;
 const pl = selfEmployedRule("PL").params as PLParams;
 const ro = selfEmployedRule("RO").params as ROParams;
 const ie = selfEmployedRule("IE").params as IEParams;
+const be = selfEmployedRule("BE").params as BEParams;
 
 const checks: CountryCheck[] = [
   {
@@ -491,6 +493,82 @@ const checks: CountryCheck[] = [
         published: 0.04125,
         source: "Advance Notice of PRSI changes 2025 + Revenue self-assessment blended rate",
         url: "https://www.gov.ie/en/department-of-social-protection/publications/prsi-class-s-rates/",
+      },
+    ],
+  },
+  {
+    code: "BE",
+    section: "selfEmployed",
+    covers: ["socialRate", "upperRate", "rateThreshold", "ceilingAnnual", "minimumBase"],
+    rows: [
+      {
+        parameter: "Bijdragevoet op het gedeelte onder het tussenplafond",
+        seeded: be.selfEmployed.socialRate,
+        published: 0.205,
+        source: "RSVZ — Sociale bijdragen 2025, algemene categorie",
+        url: "https://socialsecurity.belgium.be/sites/default/files/content/docs/nl/sociaal-beleid-vorm-geven/zelfstandigen/bijdragennota_2025_tabel_n.pdf",
+      },
+      {
+        parameter: "Bijdragevoet tussen de twee plafonds",
+        seeded: be.selfEmployed.upperRate,
+        published: 0.1416,
+        source: "RSVZ — Sociale bijdragen 2025, algemene categorie",
+        url: "https://socialsecurity.belgium.be/sites/default/files/content/docs/nl/sociaal-beleid-vorm-geven/zelfstandigen/bijdragennota_2025_tabel_n.pdf",
+      },
+      {
+        parameter: "Tussenplafond 2025",
+        seeded: be.selfEmployed.rateThreshold,
+        published: 73447.52,
+        source: "RSVZ — Sociale bijdragen 2025",
+        url: "https://socialsecurity.belgium.be/sites/default/files/content/docs/nl/sociaal-beleid-vorm-geven/zelfstandigen/bijdragennota_2025_tabel_n.pdf",
+      },
+      {
+        parameter: "Maximumplafond 2025",
+        seeded: be.selfEmployed.ceilingAnnual,
+        // the figure the rule carried before this audit was a rounded 105,000,
+        // and the 2024 rule carried this one
+        published: 108238.4,
+        source: "RSVZ — Sociale bijdragen 2025",
+        url: "https://socialsecurity.belgium.be/sites/default/files/content/docs/nl/sociaal-beleid-vorm-geven/zelfstandigen/bijdragennota_2025_tabel_n.pdf",
+      },
+      {
+        parameter: "Minimum I, algemene categorie 2025",
+        seeded: be.selfEmployed.minimumBase,
+        published: 17008.88,
+        source: "RSVZ — Sociale bijdragen 2025, minimum vermeld bij de 20,50%-schijf",
+        url: "https://socialsecurity.belgium.be/sites/default/files/content/docs/nl/sociaal-beleid-vorm-geven/zelfstandigen/bijdragennota_2025_tabel_n.pdf",
+      },
+      {
+        parameter: "Maximaal toerekenbaar beroepsinkomen (huwelijksquotiënt), aj. 2026",
+        // shared with the employee rule, and the figure that was two assessment
+        // years stale before this audit
+        seeded: be.maritalQuotient.cap,
+        published: 13460,
+        source: "Geïndexeerde bedragen inzake inkomstenbelastingen, aanslagjaar 2026",
+        url: "https://bnr.be/media/odwhpsfk/ge%C3%AFndexeerde-bedragen-aj-2026.pdf",
+      },
+      {
+        parameter: "Verhoging van de belastingvrije som voor 1, 2, 3 en 4 kinderen, aj. 2026",
+        seeded: be.childAllowance,
+        published: [1980, 5110, 11440, 18510],
+        source: "Geïndexeerde bedragen inzake inkomstenbelastingen, aanslagjaar 2026",
+        url: "https://bnr.be/media/odwhpsfk/ge%C3%AFndexeerde-bedragen-aj-2026.pdf",
+      },
+      {
+        parameter: "Maximumbedrag van de forfaitaire beroepskosten, aj. 2026",
+        seeded: be.professionalExpenses.cap,
+        published: 5930,
+        source: "Geïndexeerde bedragen aj. 2026 — werknemers & zelfstandigen met winst",
+        url: "https://bnr.be/media/odwhpsfk/ge%C3%AFndexeerde-bedragen-aj-2026.pdf",
+      },
+      {
+        parameter: "Maximumbedrag van het belastingkrediet per kind ten laste",
+        // the indexed tables print 570; the indexation was frozen, and the
+        // figure that applies is the aanslagjaar 2025 one
+        seeded: be.childTaxCredit,
+        published: 550,
+        source: "Circulaire 2026/C/6 over de bevriezing van de indexering van fiscale uitgaven",
+        url: "https://financien.belgium.be/",
       },
     ],
   },
