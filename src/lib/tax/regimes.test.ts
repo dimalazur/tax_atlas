@@ -56,9 +56,14 @@ describe("regime rule data", () => {
       expect(seed.assumptions.some((a) => /year/i.test(a))).toBe(true);
     });
 
-    it(`${code} ${regime}: seeded as draft until verified against an official source`, () => {
+    // The 2025 rules were verified on 2026-08-28 against the article that
+    // creates each regime; the reconstructed prior year stays draft, as every
+    // reconstructed year does.
+    it(`${code} ${regime}: verified for the current year, draft for the reconstructed one`, () => {
       for (const s of rules.filter((r) => r.countryCode === code && r.regime === regime)) {
-        expect(s.status).toBe("draft");
+        expect(s.status, `${code}:${regime} ${s.taxYear}`).toBe(
+          s.taxYear === 2025 ? "verified" : "draft",
+        );
       }
     });
   }
@@ -136,9 +141,12 @@ describe("Spain — Beckham law", () => {
 describe("Portugal — IFICI", () => {
   const rule = () => regimeRule("PT", "ifici", "employee");
 
-  it("taxes eligible employment income at 20%", () => {
+  it("taxes eligible employment income at 20% of the net, not the gross", () => {
+    // art. 58.º-A EBF says "rendimentos líquidos", so the dedução específica —
+    // here the 11% of contributions, being larger than the fixed amount — comes
+    // off before the flat rate does
     const r = calculate(rule(), single(60000, "employee"));
-    expect(r.incomeTax).toBeCloseTo(60000 * 0.2, 2);
+    expect(r.incomeTax).toBeCloseTo((60000 - 60000 * 0.11) * 0.2, 2);
   });
 
   it("beats the general scale at a typical expat salary", () => {

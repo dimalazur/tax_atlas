@@ -309,7 +309,8 @@ export const beckhamEligibility: EligibilityCheck[] = [
     id: "es-beckham-employee",
     kind: "employmentType",
     employmentType: "employee",
-    label: "Moving to Spain as an employee (the regime is not open to the self-employed).",
+    label:
+      "Moving to Spain as an employee. Since 2023 the regime also admits entrepreneurs, highly-qualified professionals and international teleworkers who are not employees, and this model does not compute those cases.",
   },
   {
     id: "es-beckham-not-resident",
@@ -415,13 +416,15 @@ const rules2025: RuleSeed[] = [
     params: beckhamParams2025,
     sourceName: "Agencia Tributaria — art. 93 Ley 35/2006",
     sourceUrl: "https://sede.agenciatributaria.gob.es/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Applies for the year of the move plus the five following tax years (6 years total).",
       "Requires not having been Spanish tax resident in the five tax years before the move, and a move linked to an employment contract or qualifying activity.",
       "Flat 24% on employment income up to €600,000 and 47% above; no personal or family minimums, no joint filing, contributions not deductible.",
       "Only Spanish-source employment income is modeled; the regime's treatment of foreign income and wealth tax is not.",
+      "Since Ley 28/2022 the regime also reaches entrepreneurs, highly-qualified professionals serving emerging companies, and international teleworkers — none of which this model computes, so it is offered to employees only.",
     ],
   },
 ];

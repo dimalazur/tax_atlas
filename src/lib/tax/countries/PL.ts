@@ -314,13 +314,14 @@ const rules2025: RuleSeed[] = [
     params: plRyczaltParams,
     sourceName: "Ministerstwo Finansów / ZUS",
     sourceUrl: "https://www.podatki.gov.pl/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Available from the tax year the taxpayer opts in, while revenue stays below the €2m annual cap; the cap is not enforced in the calculator.",
       "12% rate for IT services (PKWiU 62.01/62.02); the 8.5% rate for other services is not modeled.",
       "Tax is charged on revenue — business costs are not deductible, so this regime suits contractors with few costs.",
-      "Health contribution is a flat monthly amount by revenue tier; half of it is deductible from revenue.",
+      "Health contribution is a flat monthly amount by revenue tier — 9% of 60%, 100% and 180% of the average wage — settled on the year's actual revenue; half of it is deductible from revenue.",
     ],
   },
 ];

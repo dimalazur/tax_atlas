@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden, Denmark, Bulgaria, Estonia and Iceland on 2026-08-28 are now verified — the four special regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- ~~**The verification pass.**~~ *(Done 2026-08-28. Every 2025 rule is now `verified` except Italy's two, which its own audit deliberately left draft. Sixteen countries and the four special regimes were audited between 2026-08-19 and 2026-08-28; each has its own entry below. The prior-year rules stay draft, as reconstructed years do.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,18 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### The four special regimes, and one word in a Portuguese article (2026-08-28)
+
+The regimes were modeled as rule documents rather than code branches, which is what made this the shortest part of the pass: each one replaces part of its country's computation and inherits the rest from a rule already verified. Three of the four came through with every figure intact.
+
+- **Poland's ryczałt** was correct throughout: 12% for PKWiU 62.01/62.02, the three health tiers at 461.66 / 769.43 / 1,384.97 zł a month, the 60,000 and 300,000 zł revenue thresholds, and half the health contribution deductible from revenue. Every one is 9% of 60%, 100% or 180% of the 8,549.18 zł average wage the GUS announced for the quarter, and every one countersigned.
+- **The Netherlands' 30% ruling** likewise: 30% for 2025 and 2026, the €246,000 WNT norm capping the exemption at €73,800, the €46,660 salary floor. The lower floor for someone under 30 with a master's degree — €35,468 — is now named as unmodeled rather than absent.
+- **Spain's Beckham law** had the right rates and the right window, and one statement about the world that had gone out of date. Its eligibility check read "the regime is not open to the self-employed", which stopped being true on 1 January 2023: Ley 28/2022 admits entrepreneurs, highly-qualified professionals serving emerging companies, and international teleworkers. The model still computes only the employee case — but there is a difference between a model that does not cover something and a model that tells the visitor the law does not allow it, and the check now says which of the two this is.
+
+**Portugal's IFICI was taxing the wrong base.** Art. 58.º-A EBF applies the 20% to "os rendimentos **líquidos** das categorias A e B" — the *net* income, which for a salary means after the dedução específica of art. 25.º CIRS. The rule was charging 20% of gross, and its own assumption list said so out loud: "no specific deduction". On €60,000 that is €12,000 of tax where Portugal charges €10,680 — **11% too much, on the regime whose entire purpose is to be cheaper than the alternative.** The flat rate replaces the scale, not the deduction beneath it.
+
+**Two pieces of scaffolding had to grow to hold the regimes.** The fixture harness only ever looked up general rules, so a regime's figures could not be pinned at all; it now takes a regime. And `provenance.test.ts` listed verified rules by country, year and employment type — a key under which a regime rule is indistinguishable from the general one it sits beside. Both now carry the regime, which is the reason a regime could reach `verified` without a fixture before and cannot now.
 
 ### Iceland, and the year a number belongs to (2026-08-28)
 

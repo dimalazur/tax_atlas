@@ -132,7 +132,10 @@ describe("buildSeedDocuments over the real seed data", () => {
   it("marks a rule verified only where a fixture in fixtures.test.ts backs it", () => {
     const verified = docs.rules
       .filter((r) => r.status === "verified")
-      .map((r) => `${r.countryCode} ${r.taxYear} ${r.employmentType}`)
+      .map(
+        (r) =>
+          `${r.countryCode}${r.regime ? `:${r.regime}` : ""} ${r.taxYear} ${r.employmentType}`,
+      )
       .sort();
     expect(verified).toEqual([
       "AT 2025 employee",
@@ -151,6 +154,7 @@ describe("buildSeedDocuments over the real seed data", () => {
       "EE 2025 self_employed",
       "ES 2025 employee",
       "ES 2025 self_employed",
+      "ES:beckham 2025 employee",
       "FR 2025 employee",
       "FR 2025 self_employed",
       "IE 2025 employee",
@@ -159,10 +163,13 @@ describe("buildSeedDocuments over the real seed data", () => {
       "IS 2025 self_employed",
       "NL 2025 employee",
       "NL 2025 self_employed",
+      "NL:ruling30 2025 employee",
       "PL 2025 employee",
       "PL 2025 self_employed",
+      "PL:ryczalt 2025 self_employed",
       "PT 2025 employee",
       "PT 2025 self_employed",
+      "PT:ifici 2025 employee",
       "RO 2025 employee",
       "RO 2025 self_employed",
       "SE 2025 employee",

@@ -49,7 +49,7 @@ export interface DKParams {
 const dkAllowance = (a: DKAllowance, income: number) =>
   Math.min(Math.max(0, income - (a.from ?? 0)) * a.rate, a.cap);
 
-function assessDK(p: DKParams, { gross, employmentType, children, region }: PersonContext<DKRegion>) {
+function assessDK(p: DKParams, { gross, children, region }: PersonContext<DKRegion>) {
   // A spouse with no income of their own is the case the transfer below exists
   // for, so the whole of their personfradrag has to be reported as unused here
   // rather than falling out of an early return as a zero.
@@ -120,7 +120,7 @@ const calcDK = perPerson({
       return { ...couple, tax: couple.tax - extra * person.allowanceRate };
     });
   },
-  household: (p, { grossTotal, employmentType, total }) => {
+  household: (p, { grossTotal, total }) => {
     const am = total((x) => x.am);
     return {
       incomeTax: total((x) => x.tax),

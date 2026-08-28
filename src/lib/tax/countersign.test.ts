@@ -12,7 +12,7 @@ import type { FRParams } from "./countries/FR";
 import type { ISParams } from "./countries/IS";
 import type { NLParams } from "./countries/NL";
 import type { IEParams } from "./countries/IE";
-import type { PLParams } from "./countries/PL";
+import type { PLParams, PLRyczaltParams } from "./countries/PL";
 import type { PTParams } from "./countries/PT";
 import type { SEParams } from "./countries/SE";
 import type { ROParams } from "./countries/RO";
@@ -45,20 +45,23 @@ interface Countersigned {
 
 interface CountryCheck {
   code: string;
-  /** the params key holding what only the self-employed path reads */
-  section: string;
+  /** the special regime, where the rule being countersigned is not the general one */
+  regime?: string;
+  /** the params key holding what only the self-employed path reads, or the whole
+   * parameter set where the regime has no separate section of its own */
+  section?: string;
   /** every key of that section a row below accounts for */
   covers: string[];
   rows: Countersigned[];
 }
 
-const selfEmployedRule = (code: string) => {
+const selfEmployedRule = (code: string, regime?: string) => {
   const rule = rules.find(
     (r) =>
       r.countryCode === code &&
       r.employmentType === "self_employed" &&
       r.taxYear === 2025 &&
-      !r.regime,
+      (r.regime ?? undefined) === regime,
   );
   if (!rule) throw new Error(`no 2025 self-employed rule seeded for ${code}`);
   return rule;
@@ -72,6 +75,7 @@ const es = selfEmployedRule("ES").params as ESParams;
 const pt = selfEmployedRule("PT").params as PTParams;
 const nl = selfEmployedRule("NL").params as NLParams;
 const pl = selfEmployedRule("PL").params as PLParams;
+const ryczalt = selfEmployedRule("PL", "ryczalt").params as PLRyczaltParams;
 const ro = selfEmployedRule("RO").params as ROParams;
 const ie = selfEmployedRule("IE").params as IEParams;
 const be = selfEmployedRule("BE").params as BEParams;
@@ -929,6 +933,53 @@ const checks: CountryCheck[] = [
   },
   {
     code: "PL",
+    regime: "ryczalt",
+    // the regime has no self-employed sub-section: the whole parameter set is
+    // what only it reads, so the whole parameter set is what is held here
+    covers: ["rate", "zusAnnual", "healthDeductibleShare", "healthTiers"],
+    rows: [
+      {
+        parameter: "Stawka ryczałtu dla usług IT (PKWiU 62.01, 62.02)",
+        seeded: ryczalt.rate,
+        published: 0.12,
+        source: "art. 12 ust. 1 pkt 2b ustawy o zryczałtowanym podatku dochodowym",
+        url: "https://www.podatki.gov.pl/pit/",
+      },
+      {
+        parameter: "Miesięczna składka zdrowotna w 2025 r., trzy progi",
+        // 9% of 60%, 100% and 180% of 8,549.18 zł, the Q4 2024 average wage
+        seeded: ryczalt.healthTiers.map((t) => t.monthly),
+        published: [461.66, 769.43, 1384.97],
+        source: "Obwieszczenie Prezesa GUS z 22 stycznia 2025 r. + art. 81 ustawy zdrowotnej",
+        url: "https://www.zus.pl/",
+      },
+      {
+        parameter: "Progi przychodu dla składki zdrowotnej",
+        seeded: ryczalt.healthTiers.map((t) => t.upToRevenue),
+        published: [60000, 300000, null],
+        source: "art. 81 ust. 2e ustawy o świadczeniach opieki zdrowotnej",
+        url: "https://www.zus.pl/",
+      },
+      {
+        parameter: "Odliczenie połowy składki zdrowotnej od przychodu",
+        seeded: ryczalt.healthDeductibleShare,
+        published: 0.5,
+        source: "art. 11 ust. 1a ustawy o zryczałtowanym podatku dochodowym",
+        url: "https://www.podatki.gov.pl/pit/",
+      },
+      {
+        parameter: "Roczne składki ZUS (duży ZUS z chorobowym i FP)",
+        // the same figure the linear regime carries, since the social
+        // contributions do not depend on which income tax was chosen
+        seeded: ryczalt.zusAnnual,
+        published: 21287.52,
+        source: "ZUS — składki na ubezpieczenia społeczne w 2025 r.",
+        url: "https://www.zus.pl/",
+      },
+    ],
+  },
+  {
+    code: "PL",
     section: "linear",
     covers: ["rate", "zusAnnual", "healthRate", "healthDeductibleLimit"],
     rows: [
@@ -980,8 +1031,9 @@ describe("the self-employed rules, countersigned against primary sources", () =>
       // above; the scale and the allowances it shares with the employee rule
       // are that rule's evidence to carry, not this file's.
       it("has a countersignature for every parameter in its self-employed section", () => {
-        const rule = selfEmployedRule(check.code);
-        const section = (rule.params as Record<string, object>)[check.section];
+        const rule = selfEmployedRule(check.code, check.regime);
+        const params = rule.params as Record<string, object>;
+        const section = check.section ? params[check.section] : params;
         expect(Object.keys(section).sort()).toEqual([...check.covers].sort());
       });
     });
@@ -997,6 +1049,8 @@ describe("the self-employed rules, countersigned against primary sources", () =>
       .filter((r) => r.employmentType === "self_employed" && r.status === "verified")
       .map((r) => `${r.countryCode}${r.regime ? `:${r.regime}` : ""} ${r.taxYear}`)
       .sort();
-    expect(verified).toEqual(checks.map((c) => `${c.code} 2025`).sort());
+    expect(verified).toEqual(
+      checks.map((c) => `${c.code}${c.regime ? `:${c.regime}` : ""} 2025`).sort(),
+    );
   });
 });

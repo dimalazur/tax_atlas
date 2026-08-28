@@ -21,14 +21,14 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   status: r.status ?? "draft",
 });
 
-const generalRule = (code: string, employmentType: EmploymentType) =>
+const ruleFor = (code: string, employmentType: EmploymentType, regime?: string) =>
   asDoc(
     rules.find(
       (r) =>
         r.countryCode === code &&
         r.employmentType === employmentType &&
         r.taxYear === 2025 &&
-        !r.regime,
+        (r.regime ?? undefined) === regime,
     )!,
   );
 
@@ -64,6 +64,8 @@ const inWords = (shape: HouseholdShape = {}) => {
 
 interface Fixture {
   code: string;
+  /** the special regime this figure is under, where it is not the general one */
+  regime?: string;
   gross: number;
   household?: HouseholdShape;
   expectedNet: number;
@@ -304,9 +306,10 @@ const checkAgainstSources = (
   describe(title, () => {
     for (const f of set) {
       const who = inWords(f.household);
-      it(`${f.code}: ${who}net on gross ${f.gross} within ±${f.tolerance} of ${f.expectedNet} (${f.source})`, () => {
+      const named = f.regime ? `${f.code}:${f.regime}` : f.code;
+      it(`${named}: ${who}net on gross ${f.gross} within ±${f.tolerance} of ${f.expectedNet} (${f.source})`, () => {
         const r = calculate(
-          generalRule(f.code, employmentType),
+          ruleFor(f.code, employmentType, f.regime),
           householdOf(f.gross, employmentType, f.household),
         );
         expect(Math.abs(r.netAnnual - f.expectedNet), "net").toBeLessThanOrEqual(f.tolerance);
@@ -1663,3 +1666,106 @@ checkAgainstSources(
 // Which rules that evidence entitles to a `verified` badge is asserted once, in
 // provenance.test.ts, against the whole seeded set — so a rule flipped without
 // a fixture here is caught there rather than by a second list in this file.
+
+// The four special regimes, which are rule documents rather than code branches
+// and so are held to the same standard as everything else. Each one replaces
+// part of its country's general computation and leaves the rest alone, and the
+// figures below are what that replacement is worth.
+
+const regimeFixtures: Fixture[] = [
+  {
+    code: "ES",
+    regime: "beckham",
+    gross: 60000,
+    // art. 25.1.f TRLIRNR: 24% on the whole of it, with no personal minimum
+    // and no deduction for the contributions, which are still paid in full
+    expectedNet: 41782,
+    expectedTax: 14400,
+    expectedContributions: 3818,
+    tolerance: 0.6,
+    source: "art. 93 Ley 35/2006 + art. 25.1.f TRLIRNR (24%)",
+  },
+  {
+    code: "ES",
+    regime: "beckham",
+    gross: 700000,
+    // past €600,000, where the second rate is 47% — the same as the top of the
+    // general scale, so the regime stops being a saving well before here
+    expectedNet: 505182,
+    expectedTax: 191000,
+    expectedContributions: 3818,
+    tolerance: 0.6,
+    source: "art. 25.1.f TRLIRNR (47% sobre el exceso de 600.000 €)",
+  },
+  {
+    code: "PT",
+    regime: "ifici",
+    gross: 60000,
+    // art. 58.º-A taxes "os rendimentos líquidos", so the dedução específica
+    // comes off first — €53,400 at 20%, not €60,000
+    expectedNet: 42720,
+    expectedTax: 10680,
+    expectedContributions: 6600,
+    tolerance: 0.6,
+    source: "art. 58.º-A EBF + art. 25.º CIRS (dedução específica)",
+  },
+  {
+    code: "NL",
+    regime: "ruling30",
+    gross: 60000,
+    // €18,000 paid tax-free, and the rest meets box 1 exactly as it would
+    // have — including the credits, which taper on the smaller figure
+    expectedNet: 52678,
+    expectedTax: 7322,
+    expectedContributions: 0,
+    expectedEmployerCost: 70800,
+    tolerance: 0.6,
+    source: "Belastingdienst 30%-regeling 2025",
+  },
+  {
+    code: "NL",
+    regime: "ruling30",
+    gross: 400000,
+    // the exemption stops at 30% of the €246,000 WNT norm, so €73,800 is the
+    // most anyone gets however large the salary
+    expectedNet: 248403,
+    expectedTax: 151597,
+    expectedContributions: 0,
+    tolerance: 0.6,
+    source: "Belastingdienst — maximering 30%-regeling op de WNT-norm",
+  },
+];
+
+checkAgainstSources("special regimes — employee", "employee", regimeFixtures);
+
+const selfEmployedRegimeFixtures: Fixture[] = [
+  {
+    code: "PL",
+    regime: "ryczalt",
+    gross: 255600,
+    // second health tier: 769.43 zł a month on revenue between 60,000 and
+    // 300,000, half of it deductible from the revenue the 12% then meets
+    expectedNet: 197516,
+    expectedTax: 27564,
+    expectedContributions: 30521,
+    tolerance: 0.6,
+    source: "Ustawa o zryczałtowanym podatku (12%) + składka zdrowotna 2025",
+  },
+  {
+    code: "PL",
+    regime: "ryczalt",
+    gross: 400000,
+    // and the third tier: 1,384.97 zł a month above 300,000 of revenue
+    expectedNet: 317645,
+    expectedTax: 44448,
+    expectedContributions: 37907,
+    tolerance: 0.6,
+    source: "Składka zdrowotna 2025 — 9% ze 180% przeciętnego wynagrodzenia",
+  },
+];
+
+checkAgainstSources(
+  "special regimes — self-employed",
+  "self_employed",
+  selfEmployedRegimeFixtures,
+);

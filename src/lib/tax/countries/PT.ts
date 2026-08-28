@@ -92,6 +92,8 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 export interface PTIficiParams {
   flatRate: number;
   employeeSocialRate: number;
+  /** art. 58.º-A taxes the *net* category income, so the same deduction applies */
+  specificDeduction: number;
   employerRate: number;
 }
 
@@ -102,7 +104,14 @@ function calcPTIfici(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 
   const ss = grossTotal * p.employeeSocialRate;
   const contributions = [{ name: "Social security (employee)", amount: ss }];
-  const incomeTax = grossTotal * p.flatRate;
+  // art. 58.º-A EBF taxes "os rendimentos líquidos das categorias A e B" — the
+  // net income, which for a salary means after the dedução específica of art.
+  // 25.º CIRS. The flat rate replaces the scale, not the deduction under it.
+  const taxableOf = (gross: number) =>
+    gross > 0 ? Math.max(0, gross - Math.max(p.specificDeduction, gross * p.employeeSocialRate)) : 0;
+  const taxable =
+    taxableOf(input.grossAnnual) + (married ? taxableOf(input.spouseGrossAnnual) : 0);
+  const incomeTax = taxable * p.flatRate;
   const net = grossTotal - incomeTax - ss;
 
   return {
@@ -114,7 +123,7 @@ function calcPTIfici(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     steps: [
       { label: "Gross household income", amount: grossTotal },
       { label: "Social contributions", amount: ss, kind: "deduction" as const },
-      { label: "Eligible income taxed at the flat rate", amount: grossTotal },
+      { label: "Eligible income taxed at the flat rate", amount: taxable },
       { label: "Income tax", amount: incomeTax, kind: "deduction" as const },
       { label: "Net income", amount: net },
     ],
@@ -189,10 +198,14 @@ const ificiEligibility: EligibilityCheck[] = [
 const ptIficiParams: PTIficiParams = {
   flatRate: 0.2,
   employeeSocialRate: ptParams.employeeSocialRate,
+  specificDeduction: ptParams.specificDeduction,
   employerRate: ptParams.employerRate,
 };
 
-const ptIficiParams2024: PTIficiParams = { ...ptIficiParams };
+const ptIficiParams2024: PTIficiParams = {
+  ...ptIficiParams,
+  specificDeduction: ptParams2024.specificDeduction,
+};
 
 const rules2025: RuleSeed[] = [
   {
@@ -239,12 +252,13 @@ const rules2025: RuleSeed[] = [
     params: ptIficiParams,
     sourceName: "Autoridade Tributária — art. 58.º-A EBF",
     sourceUrl: "https://www.portaldasfinancas.gov.pt/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Applies for ten consecutive years from the year of registration as a Portuguese tax resident.",
       "Requires not having been Portuguese tax resident in the previous five years, and employment in a listed eligible activity or entity.",
-      "Flat 20% on eligible employment income; no child credit, no quociente conjugal, no specific deduction.",
+      "Flat 20% on the net eligible income — the dedução específica still applies, since art. 58.º-A taxes rendimentos líquidos — but no child credit, no quociente conjugal, and no solidarity surcharge.",
       "Income outside the eligible activity is taxed on the general scale and is not modeled here.",
     ],
   },
@@ -294,7 +308,7 @@ export const PT: CountryModule = {
       content: {
         mechanism: [
           "Eligible employment income is taxed at a flat 20% instead of the progressive IRS scale, which tops out at 48%.",
-          "The dedução específica, the child credit and the quociente conjugal do not apply — the flat rate replaces the whole computation.",
+          "The child credit and the quociente conjugal do not apply, but the dedução específica does: the flat rate replaces the scale, not the deduction beneath it.",
           "Social security is unchanged at the standard employee rate.",
         ],
         bracketTable: (params) => ({
