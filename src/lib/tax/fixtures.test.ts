@@ -687,6 +687,72 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "art. 134 §3 WIB92 (terugbetaalbaar belastingkrediet, €550 per kind)",
   },
+  // Sweden's two big reliefs are piecewise-linear functions of the price base
+  // amount, and the model now runs them as the statute writes them. Four
+  // published figures fall out of that and are pinned by these fixtures: the
+  // grundavdrag at 24,900 low, 45,300 at its plateau and 17,300 high, and the
+  // brytpunkt at 643,100 — which is the skiktgräns plus the high-income
+  // grundavdrag, and is why the state tax has to be charged after it.
+  {
+    code: "SE",
+    gross: 50000,
+    // under 0.91 price base amounts the jobbskatteavdrag is the whole municipal
+    // tax by construction — 67 kap. 7 § makes its first band literally income
+    // less the grundavdrag, times the rate — so Sweden charges nothing at all
+    expectedNet: 50000,
+    expectedTax: 0,
+    expectedContributions: 0,
+    expectedEmployerCost: 65710,
+    tolerance: 0.6,
+    source: "67 kap. 7 § IL, första bandet (skattereduktionen är hela kommunalskatten)",
+  },
+  {
+    code: "SE",
+    gross: 100000,
+    // the grundavdrag here is 33,300, not the 45,300 plateau: it is still
+    // climbing a fifth of every krona between 0.99 and 2.72 price base amounts
+    expectedNet: 90970,
+    expectedTax: 9030,
+    expectedContributions: 0,
+    expectedEmployerCost: 131420,
+    tolerance: 0.6,
+    source: "63 kap. 3 § och 67 kap. 7 § IL, prisbasbelopp 58 800",
+  },
+  {
+    code: "SE",
+    gross: 250000,
+    expectedNet: 208648,
+    expectedTax: 41352,
+    expectedContributions: 0,
+    expectedEmployerCost: 328550,
+    tolerance: 0.6,
+    source: "63 kap. 3 § och 67 kap. 7 § IL (avtrappat grundavdrag)",
+  },
+  {
+    code: "SE",
+    gross: 500000,
+    // past 8.08 price base amounts, so the jobbskatteavdrag has reached its
+    // ceiling of 47,296 at the average municipal rate — and no longer falls
+    // away again, the withdrawal having been abolished for 2025
+    expectedNet: 392352,
+    expectedTax: 107648,
+    expectedContributions: 0,
+    expectedEmployerCost: 657100,
+    tolerance: 0.6,
+    source: "67 kap. 7 § IL (avtrappningen avskaffad från 2025)",
+  },
+  {
+    code: "SE",
+    gross: 800000,
+    // over the brytpunkt: taxable income is 782,700 and the 20% state tax is
+    // charged on the 156,900 of it above the skiktgräns, not on gross
+    expectedNet: 563742,
+    expectedTax: 236258,
+    expectedContributions: 0,
+    expectedEmployerCost: 1051360,
+    tolerance: 0.6,
+    source: "65 kap. 5 § IL (statlig skatt på beskattningsbar förvärvsinkomst)",
+  },
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -1269,6 +1335,27 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 19983,
     tolerance: 0.6,
     source: "RSVZ bijdragennota 2025 (14,16% tussen €73.447,52 en €108.238,40)",
+  },
+  // Sweden's sole trader, where egenavgifter come off before the same two
+  // reliefs the employee gets — so the grundavdrag and the jobbskatteavdrag
+  // are both read off a smaller income than the invoice.
+  {
+    code: "SE",
+    gross: 200000,
+    expectedNet: 124931,
+    expectedTax: 17129,
+    expectedContributions: 57940,
+    tolerance: 0.6,
+    source: "Skatteverket egenavgifter 28,97 % + 63 kap. 3 § IL",
+  },
+  {
+    code: "SE",
+    gross: 500000,
+    expectedNet: 286715,
+    expectedTax: 68435,
+    expectedContributions: 144850,
+    tolerance: 0.6,
+    source: "Skatteverket egenavgifter 28,97 % + 67 kap. 7 § IL",
   },
   {
     code: "PL",

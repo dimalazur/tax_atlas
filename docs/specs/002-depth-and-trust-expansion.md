@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland and Belgium on 2026-08-28 are now verified — five countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium and Sweden on 2026-08-28 are now verified — four countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,24 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Sweden, where two approximations were hiding a mechanism (2026-08-28)
+
+The Swedish rule declared two of its parts approximate and was honest about it: the grundavdrag "approximated by a straight taper", the jobbskatteavdrag "approximated as a proportion of earned income up to a cap". Both are written in the statute as piecewise-linear functions of the prisbasbelopp, so both could simply be transcribed — and once they were, three things fell out that the approximations had been standing in front of.
+
+**Sweden indexes by one number.** 63 kap. 3 § and 67 kap. 7 § are written in multiples of the price base amount, so a single figure — 58,800 kr for 2025 — moves the whole system. Transcribing the five grundavdrag bands reproduces **all three** figures Skatteverket publishes for both years exactly: 24,900 low, 45,300 at the plateau and 17,300 high for 2025; 24,300, 44,200 and 16,800 for 2024. A model that agrees with three published numbers in two years off one parameter is not a coincidence.
+
+- **The state tax was charged on the wrong base.** The skiktgräns is a figure of income *after* the grundavdrag. The model was charging 20% on income before it, which is why Skatteverket publishes a second number, the brytpunkt, for the gross salary where state tax starts: 643,100 for 2025, which is 625,800 plus 17,300 to the krona. The model now reproduces it — at exactly 643,100 of gross the taxable income is exactly the skiktgräns.
+- **The jobbskatteavdrag was capped at 37,000**, a figure that corresponds to no published maximum. At the average municipal rate the statute gives 47,296.
+- **And it was still being withdrawn at the top.** The avtrappning was abolished with effect from 2025. The model was taking 3% of everything above the skiktgräns back off it — and in 2024, when the withdrawal did exist, it started at 13.54 price base amounts, not at the skiktgräns as the rule assumed.
+
+**Two stale figures and two wrong municipal rates.** The grundavdrag floor was 16,800, which is 2024's. Stockholm was stored at 29.98% against 30.60%, and Gothenburg at 33.06% against 32.60% — neither of which is a stale figure for either city, so both were simply wrong.
+
+**The finding worth keeping is why none of this showed up in the net.** Below the skiktgräns **the grundavdrag cancels itself out entirely.** The municipal tax subtracts it, and 67 kap. 7 § subtracts it again at the same rate inside the credit, so an employee's bill comes to (arbetsinkomst − the credit's underlag) × the municipal rate whatever the allowance is. A wrong grundavdrag is invisible in the net across most of the range — which is exactly why it survived, and why it was still worth fixing: it bites on the state tax, and it bites at the ends where the credit is floored or capped. That is written next to the code, because the next person to read it will otherwise conclude the allowance is load-bearing and be wrong.
+
+It also made one parameter untestable through the net: the first grundavdrag band cannot change an employee's outcome at all, since below 0.91 price base amounts the credit *is* the municipal tax by construction. Mutating it fails nothing. That is what the countersignature file is for, and the whole band table is now in it, read out of the statute in the order it is printed — including the arithmetic that checks itself: 0.91 + 38.74% × 2.33 is 1.813, and 1.813 + 19.9% × 4.84 is 2.776.
+
+Both Swedish rules are `verified` on six fixtures across the curve and seven countersigned figures. One fixture pins a property rather than a number: below 0.91 price base amounts Sweden charges no income tax at all, because the credit's first band is defined as the whole of the municipal tax.
 
 ### Belgium, which was answering for two income years at once (2026-08-28)
 

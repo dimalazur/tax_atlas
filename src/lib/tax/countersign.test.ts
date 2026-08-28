@@ -10,6 +10,7 @@ import type { NLParams } from "./countries/NL";
 import type { IEParams } from "./countries/IE";
 import type { PLParams } from "./countries/PL";
 import type { PTParams } from "./countries/PT";
+import type { SEParams } from "./countries/SE";
 import type { ROParams } from "./countries/RO";
 
 // The countersignature the launch spec asked for. fixtures.test.ts pins what
@@ -70,6 +71,7 @@ const pl = selfEmployedRule("PL").params as PLParams;
 const ro = selfEmployedRule("RO").params as ROParams;
 const ie = selfEmployedRule("IE").params as IEParams;
 const be = selfEmployedRule("BE").params as BEParams;
+const se = selfEmployedRule("SE").params as SEParams;
 
 const checks: CountryCheck[] = [
   {
@@ -569,6 +571,71 @@ const checks: CountryCheck[] = [
         published: 550,
         source: "Circulaire 2026/C/6 over de bevriezing van de indexering van fiscale uitgaven",
         url: "https://financien.belgium.be/",
+      },
+    ],
+  },
+  {
+    code: "SE",
+    section: "selfEmployed",
+    covers: ["socialRate"],
+    rows: [
+      {
+        parameter: "Egenavgifter, född 1959 eller senare",
+        seeded: se.selfEmployed.socialRate,
+        published: 0.2897,
+        source: "Skatteverket — Belopp och procent, inkomstår 2025",
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2025.4.262c54c219391f2e96342eb.html",
+      },
+      {
+        parameter: "Prisbasbelopp 2025",
+        // the one number the grundavdrag and the jobbskatteavdrag are both
+        // written in multiples of, so it moves every figure Sweden publishes
+        seeded: se.priceBase,
+        published: 58800,
+        source: "Skatteverket — Skiktgränser, brytpunkter, prisbasbelopp m.m.",
+        url: "https://www.skatteverket.se/download/18.1522bf3f19aea8075ba4a0/1765193942058/tabell-skiktgranser-2020-2026.pdf",
+      },
+      {
+        parameter: "Skiktgräns för statlig inkomstskatt 2025",
+        seeded: se.stateThreshold,
+        published: 625800,
+        source: "Skatteverket — Skiktgränser, brytpunkter, prisbasbelopp m.m.",
+        url: "https://www.skatteverket.se/download/18.1522bf3f19aea8075ba4a0/1765193942058/tabell-skiktgranser-2020-2026.pdf",
+      },
+      {
+        parameter: "Grundavdraget, 63 kap. 3 § IL, i prisbasbelopp",
+        // read out as the statute prints it: where each band ends, what the
+        // allowance is worth where it begins, and how fast it moves across
+        seeded: se.basicAllowance.bands.flatMap((b) => [b.upTo, b.base, b.rate]),
+        published: [
+          0.99, 0.423, 0, 2.72, 0.423, 0.2, 3.11, 0.77, 0, 7.88, 0.77, -0.1, null, 0.293, 0,
+        ],
+        source: "63 kap. 3 § inkomstskattelagen (1999:1229)",
+        url: "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/inkomstskattelag-19991229_sfs-1999-1229/",
+      },
+      {
+        parameter: "Jobbskatteavdragets underlag 2025, 67 kap. 7 § IL, i prisbasbelopp",
+        seeded: se.jobTaxCredit.bands.flatMap((b) => [b.upTo, b.base, b.rate]),
+        // the constants are what the previous band reaches: 0.91 + 0.3874 ×
+        // 2.33 is 1.813, and 1.813 + 0.199 × 4.84 is 2.776, so the table
+        // checks itself
+        published: [0.91, 0, 1, 3.24, 0.91, 0.3874, 8.08, 1.813, 0.199, null, 2.776, 0],
+        source: "67 kap. 7 § IL, nuvarande lydelse i prop. 2025/26:32",
+        url: "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/proposition/sankt-skatt-pa-arbetsinkomster-pension-och-sjuk-_hd0332/html/",
+      },
+      {
+        parameter: "Skattereduktion för förvärvsinkomster, högsta belopp",
+        seeded: se.earnedIncomeCredit.cap,
+        published: 1500,
+        source: "67 kap. 47 § IL",
+        url: "https://www.skatteverket.se/privat/skatter/arbeteochinkomst/skattereduktioner.4.3810a01c150939e893f1a17e.html",
+      },
+      {
+        parameter: "Arbetsgivaravgifter 2025",
+        seeded: se.employerRate,
+        published: 0.3142,
+        source: "Skatteverket — Belopp och procent, inkomstår 2025",
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2025.4.262c54c219391f2e96342eb.html",
       },
     ],
   },
