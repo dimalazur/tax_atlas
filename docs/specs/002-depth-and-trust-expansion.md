@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden and Denmark on 2026-08-28 are now verified — three countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden, Denmark and Bulgaria on 2026-08-28 are now verified — two countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,16 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Bulgaria, where the ceiling stopped only half of what it stops (2026-08-28)
+
+Bulgaria came out of the prior-year pass with its worst defect already fixed — the maximum insurable income had been stored a year stale — so this was the shortest audit of the seven. Three defects, and all three are about the bounds rather than the rates. The rates are all correct: 10%, 13.78% for the employee, 18.92% for the employer, 27.8% for the self-insured, 25% statutory expenses, and 6,000/12,000/18,000 lv of child relief. Every one countersigned and unchanged.
+
+- **The ceiling did not stop the employer.** The employee's contribution was capped at the maximum insurable income and the employer's 18.92% was charged on the whole salary. Both are charged on the same insurable income, so both stop at the same point. On a 60,000 lv salary the model was overstating the cost of the hire by 1,975 lv — Czechia's defect exactly, in a different alphabet.
+- **The self-insured had no floor.** The rule said so — "the statutory minimum base is not enforced" — and the minimum is where most of the range this page is asked about actually sits: 1,077 lv a month, so 12,924 a year, against income after the 25% expense deduction. On 12,000 lv of revenue the model charged 2,502 lv where the law charges 3,593.
+- **And the minimum moved on the same day the maximum did.** 1 April 2025 raised the ceiling from 3,750 to 4,130 and the self-insured floor from 933 to 1,077. The prior-year pass caught the first and had no reason to look for the second, because the second was not modeled at all. Both are carried at the figure in force for the last nine months, and the rule's note now names both.
+
+The pattern across seven countries is hard to miss: **a contribution that is bounded is bounded at both ends, and models tend to carry only the end that is famous.** Czechia was missing two floors and an employer ceiling, Belgium a floor and a second rate, Romania both bounds on health, Denmark the contribution itself. The ceiling gets transcribed because it is the number the press writes about; the floor is in the budget act.
 
 ### Denmark, where the sole trader was paying no contribution at all (2026-08-28)
 

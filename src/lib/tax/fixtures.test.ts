@@ -779,6 +779,32 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "§19 personskatteloven (nedslag for skatteloft, 52,07 %)",
   },
+  // Bulgaria: one rate, and everything that matters is in the bounds around the
+  // insurable income the contributions are charged on.
+  {
+    code: "BG",
+    gross: 24000,
+    // under the ceiling, so the flat picture holds: 13.78% off, 10% of what is
+    // left, and the employer's 18.92% on the whole of it
+    expectedNet: 18624,
+    expectedTax: 2069,
+    expectedContributions: 3307,
+    expectedEmployerCost: 28541,
+    tolerance: 0.6,
+    source: "НАП осигурителни вноски 2025 + чл. 48 ЗДДФЛ",
+  },
+  {
+    code: "BG",
+    gross: 60000,
+    // over the 49,560 maximum insurable income — which stops the employer's
+    // contribution as well as the employee's, and was not stopping it before
+    expectedNet: 47854,
+    expectedTax: 5317,
+    expectedContributions: 6829,
+    expectedEmployerCost: 69377,
+    tolerance: 0.6,
+    source: "Максимален осигурителен доход 4 130 лв./месец от 1 април 2025",
+  },
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -1090,6 +1116,18 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 40000,
     tolerance: 0.6,
     source: "§9 J stk. 2 ligningsloven (ekstra beskæftigelsesfradrag, enlige forsørgere)",
+  },
+  {
+    code: "BG",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // 12,000 lv comes straight off the annual base, so two children are worth
+    // exactly 1,200 lv of tax whatever the income
+    expectedNet: 49054,
+    expectedTax: 4117,
+    expectedContributions: 6829,
+    tolerance: 0.6,
+    source: "чл. 22в ЗДДФЛ (данъчно облекчение за деца, 12 000 лв. за две)",
   },
 ];
 
@@ -1430,6 +1468,37 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 40000,
     tolerance: 0.6,
     source: "§§4-5 arbejdsmarkedsbidragsloven + Skattestyrelsen satser 2025",
+  },
+  // Bulgaria's self-insured, whose base is bounded at both ends.
+  {
+    code: "BG",
+    gross: 12000,
+    // 25% expenses leave 9,000, which is under the 12,924 minimum insurable
+    // income — so the contribution is charged on the minimum instead
+    expectedNet: 7866,
+    expectedTax: 541,
+    expectedContributions: 3593,
+    tolerance: 0.6,
+    source: "Минимален осигурителен доход за самоосигуряващи се, 1 077 лв./месец",
+  },
+  {
+    code: "BG",
+    gross: 60000,
+    expectedNet: 44241,
+    expectedTax: 3249,
+    expectedContributions: 12510,
+    tolerance: 0.6,
+    source: "чл. 29 ЗДДФЛ (25% нормативно признати разходи) + 27,8% осигуровки",
+  },
+  {
+    code: "BG",
+    gross: 100000,
+    // and here the same maximum insurable income the employee meets
+    expectedNet: 80100,
+    expectedTax: 6122,
+    expectedContributions: 13778,
+    tolerance: 0.6,
+    source: "Максимален осигурителен доход 4 130 лв./месец",
   },
   {
     code: "PL",

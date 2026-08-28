@@ -20,7 +20,12 @@ export interface BGParams {
   employerRate: number;
   /** annual taxable-income relief for the first, second, third-and-later child */
   childRelief: number[];
-  selfEmployed: { socialRate: number; expenseRate: number };
+  selfEmployed: {
+    socialRate: number;
+    expenseRate: number;
+    /** a declared base under this is lifted to it, however small the income */
+    minimumBaseMonthly: number;
+  };
 }
 
 function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
@@ -29,13 +34,18 @@ function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const self = input.employmentType === "self_employed";
   const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
   const ceiling = p.socialCeilingMonthly * 12;
+  const floor = p.selfEmployed.minimumBaseMonthly * 12;
 
+  // Both ends of the insurable income are bounds, not one: a self-insured
+  // person's base is lifted to the minimum as readily as it is stopped at the
+  // maximum, and the minimum is where most of the range this page is asked
+  // about actually sits.
+  const baseOf = (gross: number) =>
+    self
+      ? Math.min(Math.max(gross * (1 - p.selfEmployed.expenseRate), floor), ceiling)
+      : Math.min(gross, ceiling);
   const socialOf = (gross: number) =>
-    gross <= 0
-      ? 0
-      : self
-        ? Math.min(gross * (1 - p.selfEmployed.expenseRate), ceiling) * p.selfEmployed.socialRate
-        : Math.min(gross, ceiling) * p.employeeSocialRate;
+    gross <= 0 ? 0 : baseOf(gross) * (self ? p.selfEmployed.socialRate : p.employeeSocialRate);
 
   const social = socialOf(input.grossAnnual) + (married ? socialOf(input.spouseGrossAnnual) : 0);
   const relief = input.children > 0 ? p.childRelief[Math.min(input.children - 1, p.childRelief.length - 1)] : 0;
@@ -52,7 +62,13 @@ function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     incomeTax,
     contributions,
     netAnnual: net,
-    employerCostAnnual: self ? null : grossTotal * (1 + p.employerRate),
+    // the employer is charged on the same insurable income as the employee, so
+    // its ceiling stops the employer's contribution too
+    employerCostAnnual: self
+      ? null
+      : grossTotal +
+        (baseOf(input.grossAnnual) + (married ? baseOf(input.spouseGrossAnnual) : 0)) *
+          p.employerRate,
     notes: [...rule.assumptions],
     steps: [
       { label: "Gross household income", amount: grossTotal },
@@ -71,14 +87,15 @@ const bgParams: BGParams = {
   socialCeilingMonthly: 4130,
   employerRate: 0.1892,
   childRelief: [6000, 12000, 18000],
-  selfEmployed: { socialRate: 0.278, expenseRate: 0.25 },
+  selfEmployed: { socialRate: 0.278, expenseRate: 0.25, minimumBaseMonthly: 1077 },
 };
 
-// The ceiling stood at BGN 3,750 for the whole of 2024; it was 1 April 2025
-// that moved it.
+// Both bounds stood where they had stood for the whole of 2024; it was 1 April
+// 2025 that moved each of them.
 const bgParams2024: BGParams = {
   ...bgParams,
   socialCeilingMonthly: 3750,
+  selfEmployed: { ...bgParams.selfEmployed, minimumBaseMonthly: 933 },
 };
 
 const rules2025: RuleSeed[] = [
@@ -90,13 +107,16 @@ const rules2025: RuleSeed[] = [
     params: bgParams,
     sourceName: "Национална агенция за приходите",
     sourceUrl: "https://nra.bg/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Employee social and health contributions applied at the combined rate up to the maximum insurable income.",
-      "Child tax relief is applied as a deduction from the annual taxable base, claimed once per household.",
+      "Employee social and health contributions applied at the combined rate up to the maximum insurable income, which stops the employer's contribution at the same point.",
+      "The occupational minimum insurable income, which varies by job and sector, is not applied to employees.",
+      "The employer's accident contribution is taken at the lowest statutory rate; it runs to 1.1% in hazardous sectors.",
+      "Child tax relief is applied as a deduction from the annual taxable base, claimed once per household — which is also how the law lets an unused part pass to the other parent.",
       "Figures are in Bulgarian lev, which is pegged to the euro.",
-      "The maximum insurable income rose from BGN 3,750 to BGN 4,130 on 1 April 2025; a rule that holds one ceiling for the year carries the later one.",
+      "The maximum insurable income rose from BGN 3,750 to BGN 4,130 on 1 April 2025, and the self-insured minimum from BGN 933 to BGN 1,077; a rule that holds one figure for the year carries the one in force for the last nine months of it.",
     ],
   },
   {
@@ -107,11 +127,13 @@ const rules2025: RuleSeed[] = [
     params: bgParams,
     sourceName: "Национална агенция за приходите",
     sourceUrl: "https://nra.bg/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Statutory 25% lump-sum expense recognition for liberal professions.",
-      "Self-insured contributions on the declared base up to the maximum insurable income; the statutory minimum base is not enforced.",
+      "Self-insured contributions on income after those expenses, lifted to the statutory minimum base and stopped at the maximum insurable income.",
+      "Contributions are taken at the rate for someone who has not opted into sickness and maternity cover.",
     ],
   },
 ];
@@ -124,12 +146,12 @@ export const BG: CountryModule = {
     mechanism: {
       employee: [
         "One rate: 10% of income after contributions, the lowest headline rate in the European Union.",
-        "Employee social and health contributions of 13.78% are capped at the maximum insurable income, so the effective rate falls as pay rises — the opposite of a progressive system.",
+        "Employee social and health contributions of 13.78% are capped at the maximum insurable income — and so is the employer's 18.92%, since both are charged on the same insurable income. Above that ceiling the effective rate falls as pay rises, which is the opposite of a progressive system.",
         "Children give a deduction from the annual taxable base, claimed once per household and worth several hundred lev per child.",
       ],
       self_employed: [
         "Liberal professions deduct 25% of revenue as statutory expenses before tax and contributions, leaving an effective rate well below 10%.",
-        "Contributions are paid on a declared base up to the same ceiling.",
+        "Contributions are paid on that income between two bounds — lifted to the minimum insurable income however small it is, and stopped at the same maximum an employee meets.",
       ],
     },
     bracketTable: (params) => ({
@@ -145,6 +167,14 @@ export const BG: CountryModule = {
           value: pc(et === "employee" ? p.employeeSocialRate : p.selfEmployed.socialRate, 2),
         },
         { label: "Maximum insurable income", value: `${bgn(p.socialCeilingMonthly)} / month` },
+        ...(et === "self_employed"
+          ? [
+              {
+                label: "Minimum insurable income",
+                value: `${bgn(p.selfEmployed.minimumBaseMonthly)} / month`,
+              },
+            ]
+          : []),
         { label: "Child relief (1st / 2nd / 3rd+)", value: p.childRelief.map(bgn).join(" / ") },
         ...(et === "employee"
           ? [{ label: "Employer contributions", value: pc(p.employerRate, 2) }]

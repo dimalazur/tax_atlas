@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rules } from "./data";
 import type { ATParams } from "./countries/AT";
 import type { BEParams } from "./countries/BE";
+import type { BGParams } from "./countries/BG";
 import type { CZParams } from "./countries/CZ";
 import type { DEParams } from "./countries/DE";
 import type { DKParams } from "./countries/DK";
@@ -74,6 +75,7 @@ const ie = selfEmployedRule("IE").params as IEParams;
 const be = selfEmployedRule("BE").params as BEParams;
 const se = selfEmployedRule("SE").params as SEParams;
 const dk = selfEmployedRule("DK").params as DKParams;
+const bg = selfEmployedRule("BG").params as BGParams;
 
 const checks: CountryCheck[] = [
   {
@@ -724,6 +726,73 @@ const checks: CountryCheck[] = [
         published: 0.25068,
         source: "Skatteguiden — kommuneskat (gennemsnit) 2025",
         url: "https://www.skatteguiden.dk/skattesatser/",
+      },
+    ],
+  },
+  {
+    code: "BG",
+    section: "selfEmployed",
+    covers: ["socialRate", "expenseRate", "minimumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Осигурителни вноски за самоосигуряващо се лице",
+        // 14.8% пенсионен фонд + 5% универсален пенсионен фонд + 8% здравно,
+        // без фонда за общо заболяване и майчинство, който е по избор
+        seeded: bg.selfEmployed.socialRate,
+        published: 0.278,
+        source: "КСО чл. 4а и ЗЗО чл. 40 — размери за 2025 г.",
+        url: "https://nra.bg/wps/portal/nra/osiguryavane/osiguritelen-dohod-2",
+      },
+      {
+        parameter: "Нормативно признати разходи, свободни професии",
+        seeded: bg.selfEmployed.expenseRate,
+        published: 0.25,
+        source: "чл. 29 ал. 1 т. 3 ЗДДФЛ",
+        url: "https://nra.bg/",
+      },
+      {
+        parameter: "Минимален месечен осигурителен доход за самоосигуряващите се, от 1 април 2025",
+        seeded: bg.selfEmployed.minimumBaseMonthly,
+        published: 1077,
+        source: "Закон за бюджета на ДОО за 2025 г. — повишен от 933 лв. на 1 април",
+        url: "https://nra.bg/wps/portal/nra/osiguryavane/osiguritelen-dohod-2",
+      },
+      {
+        parameter: "Максимален месечен осигурителен доход, от 1 април 2025",
+        // the same ceiling bounds the employee, the self-insured and the
+        // employer, which is why it sits here rather than in three places
+        seeded: bg.socialCeilingMonthly,
+        published: 4130,
+        source: "Закон за бюджета на ДОО за 2025 г. — повишен от 3 750 лв. на 1 април",
+        url: "https://nra.bg/wps/portal/nra/osiguryavane/osiguritelen-dohod-2",
+      },
+      {
+        parameter: "Осигурителни вноски за сметка на работника",
+        seeded: bg.employeeSocialRate,
+        published: 0.1378,
+        source: "КСО и ЗЗО — 6,58 + 2,2 + 1,4 + 0,4 + 3,2 на сто за 2025 г.",
+        url: "https://nra.bg/wps/portal/nra/osiguryavane/osiguritelen-dohod-2",
+      },
+      {
+        parameter: "Осигурителни вноски за сметка на работодателя",
+        seeded: bg.employerRate,
+        published: 0.1892,
+        source: "КСО и ЗЗО — 8,22 + 2,8 + 2,1 + 0,6 + 4,8 + 0,4 на сто за 2025 г.",
+        url: "https://nra.bg/wps/portal/nra/osiguryavane/osiguritelen-dohod-2",
+      },
+      {
+        parameter: "Данъчно облекчение за деца, едно / две / три и повече",
+        seeded: bg.childRelief,
+        published: [6000, 12000, 18000],
+        source: "чл. 22в ЗДДФЛ, размери за 2025 г.",
+        url: "https://nra.bg/wps/portal/nra/taxes/godishen-danak-varhu-dohdite/Danuchni_oblekchenia_za-deca",
+      },
+      {
+        parameter: "Данъчна ставка",
+        seeded: bg.rate,
+        published: 0.1,
+        source: "чл. 48 ЗДДФЛ",
+        url: "https://nra.bg/",
       },
     ],
   },
