@@ -84,7 +84,16 @@ function assessRO(p: ROParams, { gross, employmentType, children }: PersonContex
     const cass = cassBase * se.cassRate;
     const taxable = Math.max(0, gross - cas - cass);
     const self = { deduction: 0, taxable, tax: taxable * p.rate };
-    return { ...nothing, cas, cass, base: gross, ...self, idle, dependants: 0, atDependants: [self] };
+    return {
+      ...nothing,
+      cas,
+      cass,
+      base: gross,
+      ...self,
+      idle,
+      dependants: 0,
+      atDependants: [self],
+    };
   }
 
   // art. 62^1 lifts 300 lei out of the base entirely — tax and every

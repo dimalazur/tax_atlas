@@ -70,7 +70,8 @@ const alongBands = (bands: PbbBand[], priceBase: number, income: number) => {
   const x = income / priceBase;
   let lower = 0;
   for (const band of bands) {
-    if (band.upTo === null || x <= band.upTo) return (band.base + band.rate * (x - lower)) * priceBase;
+    if (band.upTo === null || x <= band.upTo)
+      return (band.base + band.rate * (x - lower)) * priceBase;
     lower = band.upTo;
   }
   return 0;

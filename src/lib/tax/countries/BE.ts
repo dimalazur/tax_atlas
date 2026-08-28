@@ -110,7 +110,10 @@ function calcBE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       // whatever the tax was too small to absorb comes back as cash, but only
       // the slice of it the children put there, and only up to the cap
       const childShare = full - relief(allowance - childPart);
-      refunded = Math.max(0, Math.min(full - granted, childShare, p.childTaxCredit * input.children));
+      refunded = Math.max(
+        0,
+        Math.min(full - granted, childShare, p.childTaxCredit * input.children),
+      );
     }
   });
 
