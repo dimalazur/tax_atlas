@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20 and Czechia on 2026-08-27 are now verified — eight countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania on 2026-08-28 are now verified — seven countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,22 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Romania, where the flat rate is not flat at the bottom (2026-08-28)
+
+Romania publishes no state calculator either, so this is Czechia's arrangement a second time: the employee side pinned to the best third party that takes a tax year, the statute kept as the authority over it. Three defects, and all three sit under the same headline — that Romania is a flat 10%. It is, above the minimum wage plus 2,000 lei. Below that it is the most sharply progressive thing in the model.
+
+- **The personal deduction was not modeled at all.** Art. 77 gives an employee a deduction that is a percentage of the minimum wage read off two axes: 20% with nobody to support, rising by column to 45% at four dependants, and falling half a point for every 50 lei of monthly gross above the minimum. The rule's own assumption list said it "is not modeled, so low incomes are shown slightly worse than they are" — which was true and understated it. At the minimum wage it is worth 972 lei of tax a year; at 5,000 lei a month, which is roughly the reference income this product is asked about, 510. And art. 77(6)(b) adds a flat 100 lei a month for every child at school on top of the table, to one parent, with no income condition on it at all — so a household with two children was being shown 240 lei a year too much tax however much it earned.
+- **The self-employed health contribution had neither of its bounds.** Art. 170(1) charges CASS on net income up to a ceiling of 60 minimum wages, and art. 174(5) makes someone under 6 minimum wages pay the difference up to it. The model charged 10% of whatever the income was. On 20,000 lei of net income that understated the contribution by 430 lei; on 300,000 it overstated it by 5,700. **The floor and the ceiling pull in opposite directions, which is why a net-level check at one income would have found neither** — the pension contribution, charged on a fixed base of 12 or 24 minimum wages, was already right.
+- **And 300 lei a month at the minimum wage was missing.** Art. 62^1 lifts it out of the tax base and out of every contribution, the employer's included. Worth about 1,487 lei a year — a 5% error at exactly the income where a Romanian reader would check the number first.
+
+**A cliff the page now shows, because it is there.** Art. 62^1 stops at 4,300 lei of monthly gross, so the marginal-rate curve reads 76% across that step. That is the law rather than an artefact: over a €1,000 window at that income a Romanian worker on the minimum base salary keeps a quarter of it. Story 9 asks for the curve so the painful thresholds are visible, and this is one.
+
+**What the model still cannot see is written down rather than smoothed away.** The relief assumes the contractual base salary is itself the minimum wage — certain at 4,050 lei of gross, an assumption above it. The law lets both parents count a minor child as a dependant where this model gives the children to one assessment. Neither is a parameter that could be countersigned, so both are assumptions on the rule.
+
+Both Romanian rules are `verified`. The employee rule reproduces the third party at three incomes — the minimum wage, the reference case, and one past the top of the deduction table — to within twelve lei, which is a monthly payroll rounding a tax to the leu twelve times where an annual model rounds it once. The self-employed rule carries seven countersigned figures, including the minimum wage itself, since every threshold in the regime is a multiple of that one number. Each of the six mechanisms was mutation-tested.
+
+**The transferable part.** Romania's defects were all at the bottom of the range and the model's reference income sits near the top of where they bite. A country whose headline is a flat rate is exactly where a flat model looks right for the longest, because there is no bracket table to disagree with — the relief that makes it progressive lives in a different article from the rate.
 
 ### Czechia, where the standard had to bend without breaking (2026-08-27)
 

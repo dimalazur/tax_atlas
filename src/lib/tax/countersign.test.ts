@@ -8,6 +8,7 @@ import type { FRParams } from "./countries/FR";
 import type { NLParams } from "./countries/NL";
 import type { PLParams } from "./countries/PL";
 import type { PTParams } from "./countries/PT";
+import type { ROParams } from "./countries/RO";
 
 // The countersignature the launch spec asked for. fixtures.test.ts pins what
 // the self-employed regimes compute — one net per country, derived by hand
@@ -64,6 +65,7 @@ const es = selfEmployedRule("ES").params as ESParams;
 const pt = selfEmployedRule("PT").params as PTParams;
 const nl = selfEmployedRule("NL").params as NLParams;
 const pl = selfEmployedRule("PL").params as PLParams;
+const ro = selfEmployedRule("RO").params as ROParams;
 
 const checks: CountryCheck[] = [
   {
@@ -359,6 +361,76 @@ const checks: CountryCheck[] = [
         published: 75864,
         source: "Belastingdienst — Percentages inkomensafhankelijke bijdrage Zvw",
         url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/werk_en_inkomen/zorgverzekeringswet/veranderingen-bijdrage-zvw/percentages-zvw",
+      },
+    ],
+  },
+  {
+    code: "RO",
+    section: "selfEmployed",
+    covers: [
+      "casRate",
+      "cassRate",
+      "casBaseMonths",
+      "casThresholdMonths",
+      "cassFloorMonths",
+      "cassCeilingMonths",
+    ],
+    rows: [
+      {
+        parameter: "Cota contribuției de asigurări sociale",
+        seeded: ro.selfEmployed.casRate,
+        published: 0.25,
+        source: "Codul fiscal, art. 138 lit. a)",
+        url: "https://www.noulcodfiscal.ro/titlu-5/capitol-2/sectiune-6/articol-138.html",
+      },
+      {
+        parameter: "Cota contribuției de asigurări sociale de sănătate",
+        seeded: ro.selfEmployed.cassRate,
+        published: 0.1,
+        source: "Codul fiscal, art. 156",
+        url: "https://www.noulcodfiscal.ro/titlu-5/capitol-3/sectiune-3/articol-156.html",
+      },
+      {
+        parameter: "Plafoanele de la care se datorează CAS, în salarii minime",
+        seeded: ro.selfEmployed.casThresholdMonths,
+        published: [12, 24],
+        source: "Codul fiscal, art. 148 alin. (1) și (2)",
+        url: "https://www.noulcodfiscal.ro/titlu-5/capitol-2/sectiune-6/articol-148.html",
+      },
+      {
+        parameter: "Bazele anuale de calcul al CAS, în salarii minime",
+        seeded: ro.selfEmployed.casBaseMonths,
+        // the same two numbers as the row above and not the same fact: one
+        // says when the contribution starts, the other what it is charged on,
+        // and a base that ignores income is the whole shape of the regime
+        published: [12, 24],
+        source: "Codul fiscal, art. 148 alin. (2) lit. a) și b)",
+        url: "https://www.noulcodfiscal.ro/titlu-5/capitol-2/sectiune-6/articol-148.html",
+      },
+      {
+        parameter: "Plafonul maxim al bazei anuale de calcul al CASS, în salarii minime",
+        seeded: ro.selfEmployed.cassCeilingMonths,
+        published: 60,
+        source: "Codul fiscal, art. 170 alin. (1)",
+        url: "https://www.noulcodfiscal.ro/titlu-5/capitol-3/sectiune-5/articol-170.html",
+      },
+      {
+        parameter: "Plafonul minim al bazei anuale de calcul al CASS, în salarii minime",
+        seeded: ro.selfEmployed.cassFloorMonths,
+        // not in art. 170 with the ceiling, but in the article about paying:
+        // someone under the floor pays the difference up to it
+        published: 6,
+        source: "Codul fiscal, art. 174 alin. (5)",
+        url: "https://www.noulcodfiscal.ro/titlu-5/capitol-3/sectiune-5/articol-174.html",
+      },
+      {
+        parameter: "Salariul de bază minim brut pe țară garantat în plată, 1 ianuarie 2025",
+        // every threshold above is a multiple of this one number, so it is
+        // countersigned here even though it sits outside the section
+        seeded: ro.minimumWageMonthly,
+        published: 4050,
+        source: "HG nr. 1506/2024, M. Of. nr. 1185 din 28 noiembrie 2024",
+        url: "https://mmuncii.ro/j33/index.php/ro/comunicare/comunicate-de-presa/7516-20241127-cp-salariu-minim-ianuarie-2025",
       },
     ],
   },

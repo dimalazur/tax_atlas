@@ -239,6 +239,48 @@ const employeeFixtures: Fixture[] = [
     tolerance: 15,
     source: "kalkulackacistemzdy.cz 2025, HPP (23% band)",
   },
+  // Romania has no state calculator either, so this is Czechia's arrangement
+  // again: the best third party that takes a tax year, with the statute kept
+  // as the authority over it. It agrees to a few lei, and the few lei are a
+  // monthly payroll rounding a tax to the leu twelve times where an annual
+  // model rounds it once.
+  {
+    code: "RO",
+    gross: 48600,
+    // 4,050 a month, which is the minimum wage exactly: art. 62^1 takes 300 of
+    // it out of the tax base and out of every contribution, and the personal
+    // deduction is at the top of its table at 20% of the minimum wage
+    expectedNet: 30888,
+    expectedTax: 1956,
+    expectedContributions: 15756,
+    expectedEmployerCost: 49608,
+    tolerance: 12,
+    source: "calculator-salarii.ro 2025, salariu minim 4.050 lei",
+  },
+  {
+    code: "RO",
+    gross: 60000,
+    // 5,000 a month is 950 above the minimum wage, so nineteen 50-lei bands
+    // have taken 9.5 points off the 20% and the deduction is 425.25 a month
+    expectedNet: 35604,
+    expectedTax: 3396,
+    expectedContributions: 21000,
+    expectedEmployerCost: 61356,
+    tolerance: 12,
+    source: "calculator-salarii.ro 2025",
+  },
+  {
+    code: "RO",
+    gross: 120000,
+    // past the minimum wage plus 2,000 the deduction is gone entirely, and
+    // Romania becomes the flat 10% its headline advertises
+    expectedNet: 70200,
+    expectedTax: 7800,
+    expectedContributions: 42000,
+    expectedEmployerCost: 122700,
+    tolerance: 12,
+    source: "calculator-salarii.ro 2025",
+  },
   {
     code: "PL",
     gross: 255600,
@@ -639,6 +681,21 @@ const derivedEmployeeFixtures: Fixture[] = [
     source: "wspólne rozliczenie małżonków",
   },
 
+  {
+    code: "RO",
+    gross: 60000,
+    household: MARRIED,
+    // A spouse of no income of their own is a dependant under art. 77(3), and a
+    // dependant moves the whole deduction table up one column: 25% at the
+    // minimum wage instead of 20%, less the same 9.5 points this income has
+    // already spent, so 627.75 a month rather than 425.25.
+    expectedNet: 35853,
+    expectedTax: 3147,
+    expectedContributions: 21000,
+    tolerance: 0.6,
+    source: "art. 77 alin. (2)-(3) Cod fiscal (persoană în întreținere)",
+  },
+
   // --- two children: allowances, credits, parts and quotients
   {
     code: "DE",
@@ -709,6 +766,19 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 54893,
     tolerance: 0.6,
     source: "ulga prorodzinna 2025",
+  },
+  {
+    code: "RO",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // Romania counts children twice over: two dependants take the base
+    // percentage to 30%, and art. 77(6)(b) adds a flat 100 lei a month for each
+    // child at school on top of the table — 830.25 plus 200.
+    expectedNet: 36336,
+    expectedTax: 2664,
+    expectedContributions: 21000,
+    tolerance: 0.6,
+    source: "art. 77 alin. (2) și (6) lit. b) Cod fiscal",
   },
 ];
 
@@ -899,6 +969,45 @@ const selfEmployedFixtures: Fixture[] = [
     expectedNet: 45991,
     tolerance: 0.6,
     source: "Belastingdienst 2025 ondernemersaftrek, MKB-vrijstelling and Zvw rate",
+  },
+  // Romania's three steps, which are three different mechanisms and not one:
+  // the pension contribution is charged on a fixed base of 12 or 24 minimum
+  // wages rather than on income, while the health contribution is charged on
+  // income between a floor of 6 and a ceiling of 60 of them. The old model
+  // charged 10% of whatever the income happened to be.
+  {
+    code: "RO",
+    gross: 20000,
+    // under 12 minimum wages, so no CAS at all — and under 6, so CASS is
+    // charged on 24,300 rather than on the 20,000 actually earned
+    expectedNet: 15813,
+    expectedTax: 1757,
+    expectedContributions: 2430,
+    tolerance: 0.6,
+    source: "art. 170 alin. (1)-(2) Cod fiscal (plafon minim 6 salarii minime)",
+  },
+  {
+    code: "RO",
+    gross: 60000,
+    // over 12 minimum wages and under 24: CAS on a base of 48,600 whatever the
+    // income, CASS on the income itself
+    expectedNet: 37665,
+    expectedTax: 4185,
+    expectedContributions: 18150,
+    tolerance: 0.6,
+    source: "art. 148 alin. (4) + art. 170 Cod fiscal",
+  },
+  {
+    code: "RO",
+    gross: 300000,
+    // both bases have stopped: CAS at 24 minimum wages, CASS at 60. From here
+    // up every further leu carries the 10% and nothing else, which is the
+    // regressive shape the country page describes.
+    expectedNet: 226260,
+    expectedTax: 25140,
+    expectedContributions: 48600,
+    tolerance: 0.6,
+    source: "art. 170 alin. (2) Cod fiscal (plafon maxim 60 salarii minime)",
   },
   {
     code: "PL",
