@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden, Denmark and Bulgaria on 2026-08-28 are now verified — two countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden, Denmark, Bulgaria and Estonia on 2026-08-28 are now verified — one country and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,21 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Estonia, where one word decides the answer (2026-08-28)
+
+Every rate was right — 22%, 33%, 1.6%, 2%, 33.8%, and the €7,848 exemption tapering between €14,400 and €25,200. Three defects, and the first is the smallest edit in this whole pass.
+
+**The taper was read off the wrong income.** The basic exemption falls away over the band by reference to *aastatulu*, and aastatulu is the income itself: the unemployment premium and the funded-pension contribution are deductions *from* it, not exclusions from it. The model was tapering on the salary after those 3.6% came out, which leaves a larger exemption than the law does. On a €20,000 salary it was granting €4,302 where Estonia grants €3,779 — €115 of tax, on the one band where Estonia has any progressivity at all. **The whole defect is which of two numbers a single word points at.**
+
+**And the FIE's social tax base had neither bound.** It is bounded at both ends, like every other contribution this pass has looked at:
+
+- Never less than twelve times the monthly rate — €9,840 for 2025, so €3,247.20 of social tax however small the business income. On €8,000 of income the model charged €2,640.
+- Never more than ten minimum wages a month over twelve months — €106,320, so the obligation is flat at €35,085.60 from there up. On €200,000 the model charged €66,000, nearly twice what Estonia charges.
+
+The self-employed rule had said the minimum "is not enforced" and had not mentioned the maximum at all.
+
+**A note on the asymmetry that survives.** For a FIE the taper *is* read off income after the social tax, because the social tax is a business expense and business income is what is left after it. So the two employment types genuinely read the exemption off different figures, and the code says which and why — otherwise the next reader will make them agree and reintroduce the defect.
 
 ### Bulgaria, where the ceiling stopped only half of what it stops (2026-08-28)
 

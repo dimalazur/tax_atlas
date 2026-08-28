@@ -14,7 +14,13 @@ export interface EEParams {
   unemploymentRate: number;
   pensionRate: number;
   employerSocialRate: number;
-  selfEmployed: { socialRate: number };
+  selfEmployed: {
+    socialRate: number;
+    /** the base the obligation is never charged on less than: the monthly rate, twelve times */
+    minimumBaseAnnual: number;
+    /** nor on more than: ten minimum wages a month, twelve months */
+    maximumBaseAnnual: number;
+  };
 }
 
 const eeExemption = (p: EEParams["basicExemption"], income: number) => {
@@ -26,11 +32,18 @@ const eeExemption = (p: EEParams["basicExemption"], income: number) => {
 function assessEE(p: EEParams, { gross, employmentType }: PersonContext) {
   if (gross <= 0) return { social: 0, taxable: 0, tax: 0, exemption: 0 };
   const self = employmentType === "self_employed";
+  const se = p.selfEmployed;
   const social = self
-    ? gross * p.selfEmployed.socialRate
+    ? Math.min(Math.max(gross, se.minimumBaseAnnual), se.maximumBaseAnnual) * se.socialRate
     : gross * (p.unemploymentRate + p.pensionRate);
   const earned = Math.max(0, gross - social);
-  const exemption = eeExemption(p.basicExemption, earned);
+
+  // The taper runs on aastatulu, which is the income itself: a salary before
+  // the unemployment premium and the pension contribution are taken out of it,
+  // and a sole trader's business income after the social tax, since that is a
+  // business expense. So the two employment types read it off different
+  // figures, and the law is what makes them different.
+  const exemption = eeExemption(p.basicExemption, self ? earned : gross);
   const taxable = Math.max(0, earned - exemption);
   return { social, taxable, tax: taxable * p.rate, exemption };
 }
@@ -66,7 +79,13 @@ const eeParams: EEParams = {
   unemploymentRate: 0.016,
   pensionRate: 0.02,
   employerSocialRate: 0.338,
-  selfEmployed: { socialRate: 0.33 },
+  selfEmployed: {
+    socialRate: 0.33,
+    // 12 × the €820 monthly rate the minimum obligation is set by
+    minimumBaseAnnual: 9840,
+    // and 10 × 12 × the €886 minimum wage, which stops it
+    maximumBaseAnnual: 106320,
+  },
 };
 
 // 2024 was the last year of the 20% flat rate.
@@ -84,12 +103,13 @@ const rules2025: RuleSeed[] = [
     params: eeParams,
     sourceName: "Maksu- ja Tolliamet",
     sourceUrl: "https://www.emta.ee/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Rate of 22% from 2025; the basic exemption tapers to zero between the statutory bounds.",
-      "Employee pays unemployment insurance and the second-pillar pension contribution at the default rate; the raised 4% and 6% options are not modeled.",
-      "Social tax of 33% is an employer cost and is shown as such, not deducted from the employee.",
+      "The basic exemption tapers on the salary itself, before the unemployment premium and the pension contribution come out of it, which is what aastatulu means.",
+      "Employee pays unemployment insurance and the second-pillar pension contribution at the default rate; the 4% and 6% options are not modeled.",
+      "Social tax of 33% is an employer cost and is shown as such, not deducted from the employee; the minimum monthly obligation an employer owes on a full-time contract is not applied.",
     ],
   },
   {
@@ -100,11 +120,13 @@ const rules2025: RuleSeed[] = [
     params: eeParams,
     sourceName: "Maksu- ja Tolliamet",
     sourceUrl: "https://www.emta.ee/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Social tax of 33% is paid by the FIE on business income, with the statutory minimum obligation not enforced.",
-      "Business expenses are not deducted.",
+      "Social tax of 33% is paid by the FIE on business income, on a base lifted to the statutory minimum and stopped at the statutory maximum.",
+      "Income entered is business income: expenses other than the social tax are assumed already deducted.",
+      "A FIE who has joined the funded pension pays that contribution too; it is not modeled.",
     ],
   },
 ];
@@ -122,6 +144,7 @@ export const EE: CountryModule = {
       ],
       self_employed: [
         "A sole trader pays the 33% social tax personally on business income, then the same flat income tax on what remains.",
+        "That base is bounded at both ends: never less than the monthly rate the minimum obligation is set by, and never more than ten minimum wages a month — so a small business income carries a heavier rate than it looks, and a large one a lighter.",
         "That makes the self-employed burden markedly heavier than the employee's, before any business expenses.",
       ],
     },
@@ -143,7 +166,13 @@ export const EE: CountryModule = {
               { label: "Funded pension", value: pc(p.pensionRate) },
               { label: "Employer social tax", value: pc(p.employerSocialRate, 1) },
             ]
-          : [{ label: "Social tax (self-paid)", value: pc(p.selfEmployed.socialRate) }]),
+          : [
+              { label: "Social tax (self-paid)", value: pc(p.selfEmployed.socialRate) },
+              {
+                label: "Social tax base",
+                value: `${eur(p.selfEmployed.minimumBaseAnnual)} to ${eur(p.selfEmployed.maximumBaseAnnual)}`,
+              },
+            ]),
       ];
     },
   },

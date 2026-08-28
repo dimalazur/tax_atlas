@@ -6,6 +6,7 @@ import type { BGParams } from "./countries/BG";
 import type { CZParams } from "./countries/CZ";
 import type { DEParams } from "./countries/DE";
 import type { DKParams } from "./countries/DK";
+import type { EEParams } from "./countries/EE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
 import type { NLParams } from "./countries/NL";
@@ -76,6 +77,7 @@ const be = selfEmployedRule("BE").params as BEParams;
 const se = selfEmployedRule("SE").params as SEParams;
 const dk = selfEmployedRule("DK").params as DKParams;
 const bg = selfEmployedRule("BG").params as BGParams;
+const ee = selfEmployedRule("EE").params as EEParams;
 
 const checks: CountryCheck[] = [
   {
@@ -793,6 +795,70 @@ const checks: CountryCheck[] = [
         published: 0.1,
         source: "чл. 48 ЗДДФЛ",
         url: "https://nra.bg/",
+      },
+    ],
+  },
+  {
+    code: "EE",
+    section: "selfEmployed",
+    covers: ["socialRate", "minimumBaseAnnual", "maximumBaseAnnual"],
+    rows: [
+      {
+        parameter: "Sotsiaalmaksu määr",
+        seeded: ee.selfEmployed.socialRate,
+        published: 0.33,
+        source: "Sotsiaalmaksuseadus § 7",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax",
+      },
+      {
+        parameter: "FIE sotsiaalmaksu miinimumkohustuse aluseks olev aastane summa 2025",
+        // twelve times the €820 monthly rate, which is what the €811.80
+        // quarterly obligation EMTA publishes is a quarter of
+        seeded: ee.selfEmployed.minimumBaseAnnual,
+        published: 9840,
+        source: "EMTA — 2025. aasta maksumuudatused (kuumäär 820 €)",
+        url: "https://www.emta.ee/uudised/2025-aasta-maksumuudatused",
+      },
+      {
+        parameter: "FIE sotsiaalmaksu maksimaalne aastane baas 2025",
+        // ten minimum wages a month, twelve months: 886 × 10 × 12, which caps
+        // the obligation at €35,085.60
+        seeded: ee.selfEmployed.maximumBaseAnnual,
+        published: 106320,
+        source: "Sotsiaalmaksuseadus § 2 lg 4 — 10-kordne kuu miinimumpalk",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax",
+      },
+      {
+        parameter: "Tulumaksu määr 2025",
+        seeded: ee.rate,
+        published: 0.22,
+        source: "Tulumaksuseadus § 4 — tõusis 20%-lt 2025. aastal",
+        url: "https://www.emta.ee/uudised/2025-aasta-maksumuudatused",
+      },
+      {
+        parameter: "Maksuvaba tulu ja selle vähenemise piirid",
+        seeded: [
+          ee.basicExemption.max,
+          ee.basicExemption.phaseOutFrom,
+          ee.basicExemption.phaseOutTo,
+        ],
+        published: [7848, 14400, 25200],
+        source: "Tulumaksuseadus § 23 lg 2",
+        url: "https://www.emta.ee/uudised/2025-aasta-maksumuudatused",
+      },
+      {
+        parameter: "Töötuskindlustusmakse ja kogumispensioni makse, töötaja osa",
+        seeded: [ee.unemploymentRate, ee.pensionRate],
+        published: [0.016, 0.02],
+        source: "EMTA — maksumäärad 2025",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax",
+      },
+      {
+        parameter: "Tööandja sotsiaalmaks ja töötuskindlustusmakse kokku",
+        seeded: ee.employerSocialRate,
+        published: 0.338,
+        source: "SMS § 7 (33%) ja tööandja töötuskindlustusmakse 0,8%",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax",
       },
     ],
   },

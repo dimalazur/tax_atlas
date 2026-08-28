@@ -805,6 +805,44 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "Максимален осигурителен доход 4 130 лв./месец от 1 април 2025",
   },
+  // Estonia's one interesting band is the taper, which is read off the salary
+  // itself rather than off the salary after contributions — aastatulu is the
+  // income, and the unemployment premium and pension contribution are
+  // deductions from it rather than exclusions.
+  {
+    code: "EE",
+    gross: 12000,
+    // under €14,400, so the whole €7,848 exemption stands
+    expectedNet: 10750,
+    expectedTax: 818,
+    expectedContributions: 432,
+    expectedEmployerCost: 16056,
+    tolerance: 0.6,
+    source: "TuMS § 23 (maksuvaba tulu 7 848 €) + 22% määr",
+  },
+  {
+    code: "EE",
+    gross: 20000,
+    // inside the taper: €3,779 of exemption left, not the €4,302 a reading
+    // taken after the 3.6% of contributions would have given
+    expectedNet: 15870,
+    expectedTax: 3410,
+    expectedContributions: 720,
+    expectedEmployerCost: 26760,
+    tolerance: 0.6,
+    source: "TuMS § 23 lg 2 (7 848 – 7 848 ÷ 10 800 × (aastatulu – 14 400))",
+  },
+  {
+    code: "EE",
+    gross: 60000,
+    // past €25,200 the exemption is gone and Estonia is the flat 22% it says
+    expectedNet: 45115,
+    expectedTax: 12725,
+    expectedContributions: 2160,
+    expectedEmployerCost: 80280,
+    tolerance: 0.6,
+    source: "TuMS § 4 (22%) + töötuskindlustus 1,6% ja kogumispension 2%",
+  },
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -1499,6 +1537,38 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 13778,
     tolerance: 0.6,
     source: "Максимален осигурителен доход 4 130 лв./месец",
+  },
+  // Estonia's FIE, whose social tax base is bounded at both ends.
+  {
+    code: "EE",
+    gross: 8000,
+    // under the minimum base, so the obligation is €3,247.20 — 33% of twelve
+    // times the monthly rate, whatever the business actually earned
+    expectedNet: 4753,
+    expectedTax: 0,
+    expectedContributions: 3247,
+    tolerance: 0.6,
+    source: "SMS § 2 lg 5 (kuumäär 820 €, minimaalne kohustus)",
+  },
+  {
+    code: "EE",
+    gross: 60000,
+    expectedNet: 31356,
+    expectedTax: 8844,
+    expectedContributions: 19800,
+    tolerance: 0.6,
+    source: "SMS § 7 (33%) + TuMS § 4",
+  },
+  {
+    code: "EE",
+    gross: 200000,
+    // and here the ceiling: ten minimum wages a month, twelve months, so the
+    // social tax is flat at €35,085.60 from €106,320 of income up
+    expectedNet: 128633,
+    expectedTax: 36281,
+    expectedContributions: 35086,
+    tolerance: 0.6,
+    source: "SMS § 2 lg 4 (10-kordne miinimumpalk, 106 320 € 2025. aastal)",
   },
   {
     code: "PL",

@@ -147,6 +147,8 @@ describe("buildSeedDocuments over the real seed data", () => {
       "DE 2025 self_employed",
       "DK 2025 employee",
       "DK 2025 self_employed",
+      "EE 2025 employee",
+      "EE 2025 self_employed",
       "ES 2025 employee",
       "ES 2025 self_employed",
       "FR 2025 employee",
