@@ -6,6 +6,7 @@ import type { DEParams } from "./countries/DE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
 import type { NLParams } from "./countries/NL";
+import type { IEParams } from "./countries/IE";
 import type { PLParams } from "./countries/PL";
 import type { PTParams } from "./countries/PT";
 import type { ROParams } from "./countries/RO";
@@ -66,6 +67,7 @@ const pt = selfEmployedRule("PT").params as PTParams;
 const nl = selfEmployedRule("NL").params as NLParams;
 const pl = selfEmployedRule("PL").params as PLParams;
 const ro = selfEmployedRule("RO").params as ROParams;
+const ie = selfEmployedRule("IE").params as IEParams;
 
 const checks: CountryCheck[] = [
   {
@@ -431,6 +433,64 @@ const checks: CountryCheck[] = [
         published: 4050,
         source: "HG nr. 1506/2024, M. Of. nr. 1185 din 28 noiembrie 2024",
         url: "https://mmuncii.ro/j33/index.php/ro/comunicare/comunicate-de-presa/7516-20241127-cp-salariu-minim-ianuarie-2025",
+      },
+    ],
+  },
+  {
+    code: "IE",
+    section: "selfEmployed",
+    covers: [
+      "earnedIncomeCredit",
+      "incomeFloor",
+      "minimumPrsi",
+      "uscSurchargeRate",
+      "uscSurchargeThreshold",
+    ],
+    rows: [
+      {
+        parameter: "Earned Income Tax Credit 2025",
+        seeded: ie.selfEmployed.earnedIncomeCredit,
+        published: 2000,
+        source: "Revenue — Tax rates, bands and reliefs, 2025 column",
+        url: "https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/tax-relief-charts/index.aspx",
+      },
+      {
+        parameter: "Class S PRSI income floor",
+        seeded: ie.selfEmployed.incomeFloor,
+        published: 5000,
+        source: "Department of Social Protection — Class S PRSI (self-employed under €5,000 not liable)",
+        url: "https://www.gov.ie/en/department-of-social-protection/publications/prsi-class-s-rates/",
+      },
+      {
+        parameter: "Class S minimum annual contribution 2025",
+        seeded: ie.selfEmployed.minimumPrsi,
+        // raised from €500 on 1 October 2024, so this is the first full year of it
+        published: 650,
+        source: "Department of Social Protection — PRSI Class S rates",
+        url: "https://www.gov.ie/en/department-of-social-protection/publications/prsi-class-s-rates/",
+      },
+      {
+        parameter: "USC surcharge on self-assessed income",
+        seeded: ie.selfEmployed.uscSurchargeRate,
+        published: 0.03,
+        source: "s.531AN(2) Taxes Consolidation Act 1997",
+        url: "https://www.revenue.ie/en/jobs-and-pensions/usc/standard-rates-thresholds.aspx",
+      },
+      {
+        parameter: "Threshold the USC surcharge starts at",
+        seeded: ie.selfEmployed.uscSurchargeThreshold,
+        published: 100000,
+        source: "s.531AN(2) TCA 1997",
+        url: "https://www.revenue.ie/en/jobs-and-pensions/usc/standard-rates-thresholds.aspx",
+      },
+      {
+        parameter: "Class S PRSI rate 2025, blended across the 1 October change",
+        // 4.1% to 30 September and 4.2% after it; Revenue publishes exactly this
+        // blend for the self-assessed, which is why the employee rule carries it too
+        seeded: ie.prsi.rate,
+        published: 0.04125,
+        source: "Advance Notice of PRSI changes 2025 + Revenue self-assessment blended rate",
+        url: "https://www.gov.ie/en/department-of-social-protection/publications/prsi-class-s-rates/",
       },
     ],
   },

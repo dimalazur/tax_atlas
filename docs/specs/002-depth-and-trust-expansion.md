@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania on 2026-08-28 are now verified — seven countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania and Ireland on 2026-08-28 are now verified — six countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,29 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Ireland, where the flat charge is charged by the week (2026-08-28)
+
+Revenue publishes no calculator, but it publishes something the last two countries did not: a rate chart carrying every credit and every band for both years side by side. So Ireland is countersigned parameter by parameter against its own authority, and the households are worked from the Taxes Consolidation Act. Six defects.
+
+**Children did nothing at all.** The rule's assumptions named Child Benefit as a payment outside the tax system, which is true, and left the impression that this was the whole story. It is not: Ireland puts children in the credits.
+
+- **The Single Person Child Carer Credit** is €1,900 and comes with €4,000 of extra standard rate band, which are two halves of one relief and worth €2,700 together to a lone parent on €60,000. Neither half was modeled.
+- **The Home Carer Credit** is €1,950 to a jointly assessed couple where one of them cares for a child. Also missing, and it carries the one genuinely interesting rule in the Irish system: s.466A(6) lets a couple take this credit **or** the band their second income buys them, never both. So the couple is priced both ways and keeps the better, which is what Revenue does for them on the return. At a second income of €5,000 the credit wins by €950; by €10,000 the band has overtaken it.
+
+**And PRSI is not the flat rate the model charged.** It is charged by the week, and the bottom of the scale is where that matters:
+
+- **Nothing at all up to €352 a week.** On €15,000 of salary the model was charging €618.75 of PRSI that is not owed — 4% of the whole year where the law charges nothing.
+- **A tapered credit over the €72 above that.** €12 a week at €352.01, withdrawn evenly to nothing at €424.
+- **The employer's rate has a lower step too**, 8.9% rather than 11.15% up to €527 a week. A €20,000 hire was being costed €447 too dear.
+
+**Two more, at the other end.** The employee and Earned Income credits are each capped at a fifth of the income they are earned on (s.472(4)), which never changes a single person's bill — below €10,000 the personal credit has already cancelled the tax — but takes €800 off a couple whose second earner is on €6,000. And the 3% USC surcharge on self-assessed income over €100,000, which the rule declared unmodeled, is now modeled: it is the only thing separating an Irish freelancer from an Irish employee, since the Earned Income Credit stands at exactly the figure the PAYE credit does.
+
+**A rate that moved mid-year, resolved rather than noted.** PRSI rose 0.1 points on 1 October 2025, as it did on 1 October 2024 and will each October to 2028. Bulgaria's ceiling and Ireland's own 2024 rule are carried as the figure in force for the longer part of the year, with a note. Here there was a better answer available: Revenue publishes **4.125%** for the self-assessed, which is exactly nine months at 4.1% and three at 4.2%. An annual model of an evenly-paid salary wants that blend, so both the employee and the self-employed rule carry it, and the employer's side carries the same arithmetic at 11.175%. The convention was never "carry the first rate" — it is "say which figure you carry and why", and a published blend satisfies it better than a note does.
+
+Both Irish rules are `verified`, on eleven hand-derived fixtures spanning three income levels, four household shapes and the two ends of Class S, with five parameters countersigned against the Department of Social Protection and Revenue. Every one of the mechanisms was mutation-tested.
+
+**The transferable part, which is Austria's lesson for the third time.** Four of Ireland's six defects are in social insurance, not tax law. The Taxes Consolidation Act will not tell you that PRSI has a weekly threshold, a tapered credit, an employer step or a minimum annual contribution; the Department of Social Protection's advance notice tells you all four on one page. **Read the country's social insurance publication as a primary source in its own right — every audit so far has found more there than in the tax statute.**
 
 ### Romania, where the flat rate is not flat at the bottom (2026-08-28)
 

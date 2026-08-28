@@ -33,7 +33,9 @@ const generalRule = (code: string, employmentType: EmploymentType) =>
   );
 
 /** how a fixture's household differs from one earner with no children */
-type HouseholdShape = Partial<Pick<HouseholdInput, "maritalStatus" | "children" | "region">>;
+type HouseholdShape = Partial<
+  Pick<HouseholdInput, "maritalStatus" | "children" | "region" | "spouseGrossAnnual">
+>;
 
 const householdOf = (
   grossAnnual: number,
@@ -51,7 +53,10 @@ const householdOf = (
 /** the shape in words, for the test name — read off the shape so the two cannot disagree */
 const inWords = (shape: HouseholdShape = {}) => {
   const parts = [];
-  if (shape.maritalStatus === "married") parts.push("married single earner");
+  if (shape.maritalStatus === "married")
+    parts.push(
+      shape.spouseGrossAnnual ? `married, spouse on ${shape.spouseGrossAnnual}` : "married single earner",
+    );
   if (shape.children) parts.push(`${shape.children} children`);
   if (shape.region) parts.push(`region ${shape.region}`);
   return parts.length ? `${parts.join(", ")}, ` : "";
@@ -613,6 +618,47 @@ const derivedEmployeeFixtures: Fixture[] = [
     source: "§15a zákona 589/1992 Sb. (maximální vyměřovací základ) + §16 ZDP",
   },
 
+  // Ireland has no state calculator to check against, so these are worked from
+  // the statute and from Revenue's own published rate charts. The two low
+  // incomes are here because that is where PRSI stops being a flat rate: it is
+  // charged by the week, nothing at all up to €352 of it, and only tapered back
+  // over the €72 above that.
+  {
+    code: "IE",
+    gross: 15000,
+    // €288.46 a week, under the threshold, so no PRSI at all — where a flat
+    // 4.125% on the year would have taken €618.75
+    expectedNet: 14880,
+    expectedTax: 0,
+    expectedContributions: 120,
+    expectedEmployerCost: 16339,
+    tolerance: 0.6,
+    source: "PRSI Class A0 2025 (no employee PRSI to €352 a week) + USC bands",
+  },
+  {
+    code: "IE",
+    gross: 20000,
+    // €384.62 a week is inside subclass AX, where the €12 weekly credit is
+    // two thirds spent — €6.56 of it left, and the charge is on the whole pay
+    expectedNet: 19297,
+    expectedTax: 0,
+    expectedContributions: 703,
+    expectedEmployerCost: 21785,
+    tolerance: 0.6,
+    source: "PRSI Class AX 2025 (tapered credit) + USC bands",
+  },
+  {
+    code: "IE",
+    gross: 60000,
+    // the reference case: €44,000 at 20% and the rest at 40%, less €4,000 of
+    // credits, with the employer over the €527 weekly threshold
+    expectedNet: 44979,
+    expectedTax: 11200,
+    expectedContributions: 3821,
+    expectedEmployerCost: 66705,
+    tolerance: 0.6,
+    source: "Revenue tax rate charts 2025 + PRSI Class A1",
+  },
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -694,6 +740,32 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 21000,
     tolerance: 0.6,
     source: "art. 77 alin. (2)-(3) Cod fiscal (persoană în întreținere)",
+  },
+
+  {
+    code: "IE",
+    gross: 60000,
+    household: MARRIED,
+    // joint assessment: the band goes from €44,000 to €53,000 and the personal
+    // credit doubles, with no home carer credit because there is no child
+    expectedNet: 48779,
+    expectedTax: 7400,
+    expectedContributions: 3821,
+    tolerance: 0.6,
+    source: "Revenue tax rate charts 2025 — married, one income",
+  },
+  {
+    code: "IE",
+    gross: 60000,
+    household: { maritalStatus: "married", spouseGrossAnnual: 6000 },
+    // s.472(4): the second earner's PAYE credit is a fifth of €6,000 rather
+    // than the full €2,000 — the only household shape where that cap bites,
+    // since below €10,000 the personal credit has already cancelled the tax
+    expectedNet: 54779,
+    expectedTax: 7400,
+    expectedContributions: 3821,
+    tolerance: 0.6,
+    source: "s.472(4) TCA 1997 (employee credit capped at 20% of emoluments)",
   },
 
   // --- two children: allowances, credits, parts and quotients
@@ -779,6 +851,45 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 21000,
     tolerance: 0.6,
     source: "art. 77 alin. (2) și (6) lit. b) Cod fiscal",
+  },
+  {
+    code: "IE",
+    gross: 60000,
+    household: TWO_CHILDREN,
+    // a lone parent gets the Single Person Child Carer Credit and, with it, a
+    // band €4,000 wider — two halves of one relief, and worth €2,700 together
+    expectedNet: 47679,
+    expectedTax: 8500,
+    expectedContributions: 3821,
+    tolerance: 0.6,
+    source: "s.462B TCA 1997 (SPCCC €1,900 and the €4,000 band increase)",
+  },
+  {
+    code: "IE",
+    gross: 60000,
+    household: { maritalStatus: "married", children: 2 },
+    // the Home Carer Credit, which a couple may take instead of the band their
+    // second income buys and not as well as it. With no second income there is
+    // no band to weigh it against, so it is simply worth €1,950.
+    expectedNet: 50729,
+    expectedTax: 5450,
+    expectedContributions: 3821,
+    tolerance: 0.6,
+    source: "s.466A TCA 1997 (Home Carer Tax Credit €1,950)",
+  },
+  {
+    code: "IE",
+    gross: 60000,
+    household: { maritalStatus: "married", children: 2, spouseGrossAnnual: 5000 },
+    // and here the choice is live. A second income of €5,000 buys €5,000 of
+    // band, worth €1,000; the credit is worth its full €1,950 because the
+    // carer is under the income limit. The couple takes the credit, and the
+    // €950 between the two is the whole of what s.466A(6) is deciding.
+    expectedNet: 54729,
+    expectedTax: 6450,
+    expectedContributions: 3821,
+    tolerance: 0.6,
+    source: "s.466A(6) TCA 1997 (home carer credit or the second-earner band, not both)",
   },
 ];
 
@@ -1008,6 +1119,41 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 48600,
     tolerance: 0.6,
     source: "art. 170 alin. (2) Cod fiscal (plafon maxim 60 salarii minime)",
+  },
+  // Ireland's Class S, which is a flat rate with a floor under it and a
+  // surcharge over it rather than the plain percentage it looks like.
+  {
+    code: "IE",
+    gross: 8000,
+    // 4.125% of this is €330, and §21 of the Social Welfare Acts will not take
+    // less than €650 from anyone liable at all
+    expectedNet: 7350,
+    expectedTax: 0,
+    expectedContributions: 650,
+    tolerance: 0.6,
+    source: "PRSI Class S 2025 minimum annual contribution €650",
+  },
+  {
+    code: "IE",
+    gross: 60000,
+    // the Earned Income Credit stands exactly where the PAYE credit does, so
+    // an Irish freelancer and an Irish employee on the same money keep the same
+    expectedNet: 44979,
+    expectedTax: 11200,
+    expectedContributions: 3821,
+    tolerance: 0.6,
+    source: "s.472AB TCA 1997 + Revenue tax rate charts 2025",
+  },
+  {
+    code: "IE",
+    gross: 150000,
+    // and here the 3% USC surcharge on self-assessed income over €100,000,
+    // which is the one thing that does separate the two regimes
+    expectedNet: 87069,
+    expectedTax: 47200,
+    expectedContributions: 15731,
+    tolerance: 0.6,
+    source: "s.531AN(2) TCA 1997 (3% USC surcharge over €100,000)",
   },
   {
     code: "PL",
