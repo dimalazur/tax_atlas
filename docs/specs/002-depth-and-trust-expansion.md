@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium and Sweden on 2026-08-28 are now verified — four countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden and Denmark on 2026-08-28 are now verified — three countries and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,27 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Denmark, where the sole trader was paying no contribution at all (2026-08-28)
+
+Seven defects, and the largest was hiding behind an assumption that said it out loud.
+
+**The self-employed rule declared that it charged no labour market contribution.** It is stated plainly: "No labour market contribution or employment allowance is applied to business profit." That is not how Denmark works. §§4–5 of arbejdsmarkedsbidragsloven charge the 8% on *overskud af virksomhed* exactly as they charge it on salary, and §9 J of ligningsloven grants the employment allowance on the same base. On 500,000 kr of profit the model was leaving 40,000 kr of contribution uncharged and denying an allowance worth 55,600 kr — errors in opposite directions, which is the worst kind, because the net looked plausible throughout.
+
+**Fixing it collapses the two regimes into one, and that is the answer rather than a problem.** A Danish sole trader outside the virksomhedsordning is taxed *exactly* as an employee. The two curves on the country page now sit on top of each other, and what actually separates the regimes in Denmark is the virksomhedsordning — the scheme this model does not have. Saying so is more informative than a difference invented by leaving out a contribution.
+
+**Children did nothing here either**, which is becoming the pattern. §9 J stk. 2 gives a parent bringing children up alone an extra employment allowance — 11.5% of earned income to a ceiling of 48,300 kr, worth 12,108 kr on a 500,000 kr salary. It was missing, and so was the **job allowance** (4.5% above 224,500 kr, capped at 2,900), which the rule listed as unmodeled.
+
+**A half-updated rate, in Belgium's exact shape.** The employment allowance's *maximum* had been moved to the 2025 figure of 55,600 and its *percentage* left at 2024's 10.65% instead of 12.30%. The pair only agree about where the allowance stops climbing, so the model reached the ceiling 60,000 kr of income later than Denmark does.
+
+**And two mechanisms that were the wrong shape.**
+
+- **The tax ceiling was a cap on the wrong thing.** §19 personskatteloven caps the municipal, bottom and top *rates* taken together at 52.07%, and where they exceed it the top-bracket rate is what gives way. The model capped the tax *amount* at 52.07% of the base, which can never bind once there is a personal allowance — so the parameter was inert. At the national average the three rates come to 52.078%, so the real nedslag is 0.008 points; small, but a parameter that can never fire is not a parameter.
+- **A personfradrag its owner cannot use passes to their spouse**, under §5A kildeskatteloven. On a single-earner couple that is 51,600 kr of allowance arriving at the municipal and bottom rates together — 19,132 kr of tax. It was simply lost.
+
+That last one had a bug worth recording. The transfer was implemented and did nothing, because the assessment of a spouse with no income returned early with zeros — including a zero for the allowance they had not used. **The case the mechanism exists for was the one case that took the early return.** It is fixed, and it is the argument for pricing the fixture by hand first: the married figure was wrong by exactly the transfer, which is what made it obvious.
+
+Both Danish rules are `verified` on eight fixtures and ten countersigned figures, every mechanism mutation-tested.
 
 ### Sweden, where two approximations were hiding a mechanism (2026-08-28)
 

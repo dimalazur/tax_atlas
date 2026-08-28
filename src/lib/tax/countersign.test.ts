@@ -4,6 +4,7 @@ import type { ATParams } from "./countries/AT";
 import type { BEParams } from "./countries/BE";
 import type { CZParams } from "./countries/CZ";
 import type { DEParams } from "./countries/DE";
+import type { DKParams } from "./countries/DK";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
 import type { NLParams } from "./countries/NL";
@@ -72,6 +73,7 @@ const ro = selfEmployedRule("RO").params as ROParams;
 const ie = selfEmployedRule("IE").params as IEParams;
 const be = selfEmployedRule("BE").params as BEParams;
 const se = selfEmployedRule("SE").params as SEParams;
+const dk = selfEmployedRule("DK").params as DKParams;
 
 const checks: CountryCheck[] = [
   {
@@ -636,6 +638,92 @@ const checks: CountryCheck[] = [
         published: 0.3142,
         source: "Skatteverket — Belopp och procent, inkomstår 2025",
         url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2025.4.262c54c219391f2e96342eb.html",
+      },
+    ],
+  },
+  {
+    code: "DK",
+    // Denmark has no self-employed-only parameters: a sole trader outside the
+    // virksomhedsordning meets exactly the employee's figures, which is the
+    // finding rather than an omission. The rows below are therefore the whole
+    // rule's, and the section held to them is the one the model still keys off.
+    section: "employmentAllowance",
+    covers: ["rate", "cap"],
+    rows: [
+      {
+        parameter: "Arbejdsmarkedsbidrag",
+        seeded: dk.labourMarketRate,
+        published: 0.08,
+        source: "§1 arbejdsmarkedsbidragsloven",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Bundskat 2025",
+        seeded: dk.bottomRate,
+        published: 0.1201,
+        source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Topskat 2025",
+        seeded: dk.topRate,
+        published: 0.15,
+        source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Topskattegrænse 2025, efter AM-bidrag",
+        // 665,000 before the labour market contribution, which is the figure
+        // most tables print — this is the same threshold net of the 8%
+        seeded: dk.topThreshold,
+        published: 611800,
+        source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Personfradrag 2025",
+        seeded: dk.personalAllowance,
+        published: 51600,
+        source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Beskæftigelsesfradrag 2025, procent og maksimum",
+        // the maximum had been updated to the 2025 figure and the percentage
+        // left at 2024's, so the allowance reached its ceiling 60,000 kr of
+        // income later than it does
+        seeded: [dk.employmentAllowance.rate, dk.employmentAllowance.cap],
+        published: [0.123, 55600],
+        source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Ekstra beskæftigelsesfradrag til enlige forsørgere 2025",
+        seeded: [dk.loneParentAllowance.rate, dk.loneParentAllowance.cap],
+        published: [0.115, 48300],
+        source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Jobfradrag 2025: procent, bundgrænse og maksimum",
+        seeded: [dk.jobAllowance.rate, dk.jobAllowance.from ?? 0, dk.jobAllowance.cap],
+        published: [0.045, 224500, 2900],
+        source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
+        url: "https://skat.dk/en-us/individuals/deductions-and-allowances/deductions-and-allowances-when-working/employment-and-job-allowances",
+      },
+      {
+        parameter: "Skatteloft for personlig indkomst 2025",
+        seeded: dk.taxCeiling,
+        published: 0.5207,
+        source: "Skatteguiden — skattesatser 2025 (§19 personskatteloven)",
+        url: "https://www.skatteguiden.dk/skattesatser/",
+      },
+      {
+        parameter: "Kommuneskat, landsgennemsnit 2025",
+        seeded: (dk.regions ?? []).find((r) => r.default)?.municipalRate ?? 0,
+        published: 0.25068,
+        source: "Skatteguiden — kommuneskat (gennemsnit) 2025",
+        url: "https://www.skatteguiden.dk/skattesatser/",
       },
     ],
   },

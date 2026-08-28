@@ -753,6 +753,32 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "65 kap. 5 § IL (statlig skatt på beskattningsbar förvärvsinkomst)",
   },
+  // Denmark, worked from personskatteloven and the Skattestyrelsen rate table.
+  // The ligningsmæssige fradrag — employment, job and lone parent — reach the
+  // municipality's base and stop there; the bottom and top-bracket taxes are
+  // charged on personal income, which is why the two bases differ.
+  {
+    code: "DK",
+    gross: 500000,
+    // employment allowance at its 55,600 ceiling, job allowance at its 2,900
+    expectedNet: 323238,
+    expectedTax: 136762,
+    expectedContributions: 40000,
+    expectedEmployerCost: 502376,
+    tolerance: 0.6,
+    source: "Skattestyrelsen satser 2025 + §§6-7 personskatteloven",
+  },
+  {
+    code: "DK",
+    gross: 800000,
+    // over the top-bracket threshold, and the skatteloft bites: 25.068 + 12.01
+    // + 15 comes to 52.078%, so the top rate gives way by 0.008 points
+    expectedNet: 478283,
+    expectedTax: 257717,
+    expectedContributions: 64000,
+    tolerance: 0.6,
+    source: "§19 personskatteloven (nedslag for skatteloft, 52,07 %)",
+  },
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -874,6 +900,19 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 7842,
     tolerance: 0.6,
     source: "art. 88 WIB92 (huwelijksquotiënt, maximaal €13.460 aj. 2026)",
+  },
+
+  {
+    code: "DK",
+    gross: 500000,
+    household: MARRIED,
+    // §5A kildeskatteloven: the spouse's whole 51,600 personfradrag is unused
+    // and passes over, worth the municipal and bottom rates together
+    expectedNet: 342370,
+    expectedTax: 117630,
+    expectedContributions: 40000,
+    tolerance: 0.6,
+    source: "§5A kildeskatteloven (overførsel af uudnyttet personfradrag)",
   },
 
   // --- two children: allowances, credits, parts and quotients
@@ -1038,6 +1077,19 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 7842,
     tolerance: 0.6,
     source: "art. 134 §2 WIB92 (toeslagen bij voorrang op het hoogste inkomen)",
+  },
+  {
+    code: "DK",
+    gross: 500000,
+    household: TWO_CHILDREN,
+    // the extra employment allowance for a parent bringing children up alone,
+    // 11.5% to a ceiling of 48,300 — the only thing children change in a
+    // Danish assessment, and it was not modeled at all before
+    expectedNet: 335346,
+    expectedTax: 124654,
+    expectedContributions: 40000,
+    tolerance: 0.6,
+    source: "§9 J stk. 2 ligningsloven (ekstra beskæftigelsesfradrag, enlige forsørgere)",
   },
 ];
 
@@ -1356,6 +1408,28 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 144850,
     tolerance: 0.6,
     source: "Skatteverket egenavgifter 28,97 % + 67 kap. 7 § IL",
+  },
+  // A Danish sole trader outside the virksomhedsordning is taxed exactly as an
+  // employee is: the same 8% labour market contribution on profit, the same
+  // employment allowance earned on it. These land on the employee figures to
+  // the øre, which is the point.
+  {
+    code: "DK",
+    gross: 300000,
+    expectedNet: 201888,
+    expectedTax: 74112,
+    expectedContributions: 24000,
+    tolerance: 0.6,
+    source: "§§4-5 arbejdsmarkedsbidragsloven + §9 J ligningsloven",
+  },
+  {
+    code: "DK",
+    gross: 500000,
+    expectedNet: 323238,
+    expectedTax: 136762,
+    expectedContributions: 40000,
+    tolerance: 0.6,
+    source: "§§4-5 arbejdsmarkedsbidragsloven + Skattestyrelsen satser 2025",
   },
   {
     code: "PL",
