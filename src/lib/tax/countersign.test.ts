@@ -9,6 +9,7 @@ import type { DKParams } from "./countries/DK";
 import type { EEParams } from "./countries/EE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
+import type { ISParams } from "./countries/IS";
 import type { NLParams } from "./countries/NL";
 import type { IEParams } from "./countries/IE";
 import type { PLParams } from "./countries/PL";
@@ -78,6 +79,7 @@ const se = selfEmployedRule("SE").params as SEParams;
 const dk = selfEmployedRule("DK").params as DKParams;
 const bg = selfEmployedRule("BG").params as BGParams;
 const ee = selfEmployedRule("EE").params as EEParams;
+const is = selfEmployedRule("IS").params as ISParams;
 
 const checks: CountryCheck[] = [
   {
@@ -859,6 +861,69 @@ const checks: CountryCheck[] = [
         published: 0.338,
         source: "SMS § 7 (33%) ja tööandja töötuskindlustusmakse 0,8%",
         url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax",
+      },
+    ],
+  },
+  {
+    code: "IS",
+    section: "selfEmployed",
+    covers: ["contributionRate"],
+    rows: [
+      {
+        parameter: "Iðgjöld á reiknað endurgjald",
+        // 4% employee pension + 11.5% employer pension + 6.35% tryggingagjald,
+        // all of which a sole trader pays on the remuneration they set
+        seeded: is.selfEmployed.contributionRate,
+        published: 0.2185,
+        source: "Skatturinn — reiknað endurgjald og tryggingagjald 2025",
+        url: "https://www.skatturinn.is/einstaklingar/helstutolur/2025/",
+      },
+      {
+        parameter: "Persónuafsláttur 2025, á ári",
+        // the published annual figure; twelve times the published monthly one
+        // is 824,292, and the law prints 824,288
+        seeded: is.personalCredit,
+        published: 824288,
+        source: "Skatturinn — helstu tölur og prósentur 2025",
+        url: "https://www.skatturinn.is/einstaklingar/helstutolur/2025/",
+      },
+      {
+        parameter: "Tekjuskattur ríkisins, þrepin þrjú",
+        // adding the 14.94% average útsvar to each gives 31.49%, 37.99% and
+        // 46.29%, which are the withholding percentages Skatturinn publishes
+        seeded: is.stateBands.map((b) => b.rate),
+        published: [0.1655, 0.2305, 0.3135],
+        source: "lög nr. 90/2003 § 66, staðgreiðsluhlutföll 2025",
+        url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2025/",
+      },
+      {
+        parameter: "Þrepamörk 2025, á ári",
+        // twelve times the monthly 472,005 and 1,325,127 the table prints
+        seeded: is.stateBands.map((b) => b.upTo),
+        published: [5664060, 15901524, null],
+        source: "Skatturinn — skattþrep í staðgreiðslu 2025",
+        url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2025/",
+      },
+      {
+        parameter: "Vegið meðalútsvar 2025",
+        seeded: (is.regions ?? []).find((r) => r.default)?.municipalRate ?? 0,
+        published: 0.1494,
+        source: "Stjórnarráðið — skattabreytingar á árinu 2025 (hækkar um 0,01 prósentustig)",
+        url: "https://www.stjornarradid.is/efst-a-baugi/frettir/stok-frett/2024/12/20/Skattabreytingar-a-arinu-2025/",
+      },
+      {
+        parameter: "Lífeyrisiðgjald launþega og launagreiðanda",
+        seeded: [is.pensionRate, is.employerPensionRate],
+        published: [0.04, 0.115],
+        source: "lög nr. 129/1997 — lágmarksiðgjald 15,5%, skipt 4% og 11,5%",
+        url: "https://www.skatturinn.is/einstaklingar/helstutolur/2025/",
+      },
+      {
+        parameter: "Tryggingagjald 2025",
+        seeded: is.employerSocialRate,
+        published: 0.0635,
+        source: "Skatturinn — tryggingagjald 2025",
+        url: "https://www.skatturinn.is/einstaklingar/helstutolur/2025/",
       },
     ],
   },

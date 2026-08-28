@@ -347,7 +347,7 @@ Building the tests turned up a live defect behind the third of these gaps. Only 
 
 Two items in this section of the audit stay open, and neither is work this session could honestly do:
 
-- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden, Denmark, Bulgaria and Estonia on 2026-08-28 are now verified — one country and the four regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
+- **The verification pass.** Eleven countries and all four special regimes are `draft`. *(Italy was audited on 2026-08-19 and stays draft; Austria on 2026-08-20, Czechia on 2026-08-27 and Romania, Ireland, Belgium, Sweden, Denmark, Bulgaria, Estonia and Iceland on 2026-08-28 are now verified — the four special regimes left.)* Flipping a status means checking parameters against that country's own official calculator — story 86's standard — which cannot be done from here without inventing the check. The badges are honest today; making them say more would not be. *(A countersignature pass against the publishing documents began 2026-08-19; see the entry below.)*
 - ~~**Prior years beyond the original six.**~~ *(Done 2026-08-27; see the entry below. All seventeen countries now answer for 2024, and no ranking falls back.)*
 
 ### The database and the build had no way to disagree out loud (2026-08-27)
@@ -445,6 +445,22 @@ Four defects found and fixed, and the badge does not move. Two of Italy's parame
 So Italy's numbers are much better and its evidence is still incomplete, and `draft` is the honest word for that. Flipping it would say a person had checked every parameter against its source, and a person has checked most of them.
 
 This is worth stating plainly because it is the first time the pass has ended this way, and it will not be the last: the interesting output of a verification pass is not the count of rules that went green.
+
+### Iceland, and the year a number belongs to (2026-08-28)
+
+Iceland shipped `draft` on purpose — story 111 asked for exactly that, so that a seventeenth country did not buy credibility the other sixteen had to earn. This is it earning it. Three defects, and all three are the same kind: a figure that is right for some year and is not right for this one.
+
+**The state bands were a year adrift and the average útsvar was two.** The rule carried 16.78%, 23.28% and 31.58% for the state part with a 14.70% average útsvar. Iceland's actual 2025 figures are 16.55%, 23.05% and 31.35% with an average útsvar of 14.94% — and the state rates did not move at all between 2024 and 2025. What moved was one hundredth of a point of útsvar.
+
+**The combined rate hid it almost perfectly.** 16.78 + 14.70 is 31.48; 16.55 + 14.94 is 31.49. The model's whole ladder was within a hundredth of a point of the truth, so no net-level check would ever have found this — the error is entirely in *which half of the rate is which*. It matters because the halves move independently and because picking Reykjavík or Fljótsdalshreppur replaces one of them: at the lowest útsvar the model was 2.5 points out on the whole base.
+
+**What makes this checkable at all is that Skatturinn publishes the total.** 31.49%, 37.99% and 46.29% are printed; the split between tekjuskattur and útsvar is not, on any page found. But the split has to add up to the total, so **the published number nobody was checking is what checks the two numbers nobody publishes.** That reconciliation is written into the countersignature rows rather than left as arithmetic a reader would have to redo.
+
+**And the credit was twelve times the monthly figure rather than the annual one.** 68,691 × 12 is 824,292; Skatturinn publishes 824,288. Four krónur, and worth recording only because it is the same mistake in miniature: a figure derived from a published number instead of taken from one.
+
+One region option turned out to be real and is now named: Fljótsdalshreppur is the single municipality charging the statutory minimum útsvar of 12.44%, where the note had said "municipalities" in the plural.
+
+Both Icelandic rules are `verified` on six fixtures and seven countersigned figures. The assumption list keeps what story 111 asked it to keep — the voluntary supplementary pension and its employer match are still named as unmodeled — and gains one it was missing: barnabætur is a transfer paid outside the income tax, which is why children change nothing on an Icelandic assessment.
 
 ### Estonia, where one word decides the answer (2026-08-28)
 

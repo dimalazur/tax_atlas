@@ -90,9 +90,11 @@ const calcIS = perPerson({
 const isRegions: ISRegion[] = [
   {
     code: "AVG",
-    name: "National average (14.70%)",
+    // the weighted average, which is also the rate the published withholding
+    // percentages are built on: 16.55 + 14.94 is the 31.49% Skatturinn prints
+    name: "National average (14.94%)",
     default: true,
-    municipalRate: 0.147,
+    municipalRate: 0.1494,
   },
   {
     code: "RVK",
@@ -105,20 +107,25 @@ const isRegions: ISRegion[] = [
     name: "Lowest municipal rate (12.44%)",
     municipalRate: 0.1244,
     note: municipalNote(
-      "the municipalities charging the statutory minimum",
+      "Fljótsdalshreppur, the one municipality charging the statutory minimum",
       "Útsvar at the lowest rate any municipality levies",
     ),
   },
 ];
 
 const isParams: ISParams = {
-  // the state part only; útsvar is added to every band at the region's flat rate
+  // The state part only; útsvar is added to every band at the region's flat
+  // rate. Adding the average útsvar back gives 31.49%, 37.99% and 46.29%,
+  // which are the three withholding percentages Skatturinn publishes — so the
+  // split is checkable against the total even where nobody prints the split.
   stateBands: [
-    { upTo: 5664060, rate: 0.1678 },
-    { upTo: 15901524, rate: 0.2328 },
-    { upTo: null, rate: 0.3158 },
+    { upTo: 5664060, rate: 0.1655 },
+    { upTo: 15901524, rate: 0.2305 },
+    { upTo: null, rate: 0.3135 },
   ],
-  personalCredit: 824292,
+  // the published annual figure, which is four krónur short of twelve times
+  // the published monthly one
+  personalCredit: 824288,
   pensionRate: 0.04,
   employerPensionRate: 0.115,
   employerSocialRate: 0.0635,
@@ -132,8 +139,10 @@ const isRegions2024: ISRegion[] = isRegions.map((r) =>
   r.code === "AVG" ? { ...r, name: "National average (14.93%)", municipalRate: 0.1493 } : r,
 );
 
-// The state bands and the average útsvar move together, so that the three
-// withholding rates come to 31.48%, 37.98% and 46.28% in both years.
+// Only three things moved between the two years: the two band thresholds, the
+// credit, and one hundredth of a point of average útsvar. The state rates
+// themselves stood still, so the published withholding percentages went from
+// 31.48/37.98/46.28 to 31.49/37.99/46.29 on the útsvar alone.
 const isParams2024: ISParams = {
   ...isParams,
   stateBands: [
@@ -154,7 +163,8 @@ const rules2025: RuleSeed[] = [
     params: isParams,
     sourceName: "Skatturinn",
     sourceUrl: "https://www.skatturinn.is/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Municipal útsvar defaults to the national average and is charged flat on the whole base; picking a municipality applies its own rate, and rates range from roughly 12.4% to the statutory maximum of 14.97%.",
@@ -162,6 +172,7 @@ const rules2025: RuleSeed[] = [
       "A married person's unused personal credit transfers in full to their spouse; no other part of the assessment is joint.",
       "The mandatory 4% employee pension contribution is deducted before tax. The voluntary 2–4% supplementary contribution and its employer match, which most employees take, are not modeled and would lower taxable income further.",
       "Employer cost is the 11.5% pension contribution plus tryggingagjald at 6.35%.",
+      "Barnabætur, the child benefit Skatturinn pays out, is a transfer outside the income tax and is not counted.",
       "Figures are in Icelandic krónur.",
     ],
   },
@@ -173,7 +184,8 @@ const rules2025: RuleSeed[] = [
     params: isParams,
     sourceName: "Skatturinn",
     sourceUrl: "https://www.skatturinn.is/",
-    status: "draft",
+    status: "verified",
+    verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Gross is treated as the reiknað endurgjald, the remuneration a sole trader must calculate for themselves; the published minimum figures for each occupational category are not enforced.",
@@ -193,7 +205,7 @@ export const IS: CountryModule = {
       employee: [
         "An Icelandic payslip charges two taxes on the same base: útsvar, a flat municipal rate of about 15%, and tekjuskattur, the state's three-band scale on top of it.",
         "Because the municipal part is flat and only the state part is banded, the combined rate steps from about 31.5% to 38% to 46.3% — and moving municipality shifts the whole ladder by a fraction of a point rather than changing its shape.",
-        "The persónuafsláttur, a personal credit of ISK 824,292 a year, is then subtracted from the computed tax. At ordinary salaries it is the single largest item on the payslip, and it is why Iceland's effective rate is far below its headline rates.",
+        "The persónuafsláttur, a personal credit of ISK 824,288 a year in 2025, is then subtracted from the computed tax. At ordinary salaries it is the single largest item on the payslip, and it is why Iceland's effective rate is far below its headline rates.",
         "The mandatory 4% pension contribution comes off before tax. A married person's unused credit passes to their spouse, which is the only thing marriage changes here.",
       ],
       self_employed: [

@@ -843,6 +843,54 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "TuMS § 4 (22%) + töötuskindlustus 1,6% ja kogumispension 2%",
   },
+  // Iceland, worked from lög nr. 90/2003 § 66 and the Skatturinn rate table.
+  // The published withholding percentages — 31.49%, 37.99%, 46.29% — are the
+  // state band plus the average útsvar, so these fixtures check the split as
+  // well as the total.
+  {
+    code: "IS",
+    gross: 2000000,
+    // the persónuafsláttur is larger than the whole computed tax, so an
+    // Icelandic salary at this level pays nothing but the 4% pension
+    expectedNet: 1920000,
+    expectedTax: 0,
+    expectedContributions: 80000,
+    expectedEmployerCost: 2357000,
+    tolerance: 0.6,
+    source: "Skatturinn — persónuafsláttur 824.288 kr. 2025",
+  },
+  {
+    code: "IS",
+    gross: 6000000,
+    // just into the second band: 95,940 kr of the base meets 23.05% + útsvar
+    expectedNet: 4764228,
+    expectedTax: 995772,
+    expectedContributions: 240000,
+    expectedEmployerCost: 7071000,
+    tolerance: 0.6,
+    source: "Skatturinn — skattþrep í staðgreiðslu 2025",
+  },
+  {
+    code: "IS",
+    gross: 12000000,
+    expectedNet: 8336004,
+    expectedTax: 3183996,
+    expectedContributions: 480000,
+    expectedEmployerCost: 14142000,
+    tolerance: 0.6,
+    source: "Skatturinn — skattþrep í staðgreiðslu 2025 + meðalútsvar 14,94%",
+  },
+  {
+    code: "IS",
+    gross: 20000000,
+    // and into the third band, where the combined rate is 46.29%
+    expectedNet: 12824598,
+    expectedTax: 6375402,
+    expectedContributions: 800000,
+    expectedEmployerCost: 23570000,
+    tolerance: 0.6,
+    source: "lög nr. 90/2003 § 66 (þriðja þrep) + meðalútsvar 14,94%",
+  },
   // --- married single-earner: each country's joint mechanism, or its absence
   {
     code: "DE",
@@ -977,6 +1025,19 @@ const derivedEmployeeFixtures: Fixture[] = [
     expectedContributions: 40000,
     tolerance: 0.6,
     source: "§5A kildeskatteloven (overførsel af uudnyttet personfradrag)",
+  },
+
+  {
+    code: "IS",
+    gross: 12000000,
+    household: MARRIED,
+    // the spouse's whole 824,288 kr credit transfers, which is the only thing
+    // marriage changes about an Icelandic assessment
+    expectedNet: 9160292,
+    expectedTax: 2359708,
+    expectedContributions: 480000,
+    tolerance: 0.6,
+    source: "lög nr. 90/2003 § 67 (millifærsla persónuafsláttar)",
   },
 
   // --- two children: allowances, credits, parts and quotients
@@ -1569,6 +1630,17 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 35086,
     tolerance: 0.6,
     source: "SMS § 2 lg 4 (10-kordne miinimumpalk, 106 320 € 2025. aastal)",
+  },
+  {
+    code: "IS",
+    gross: 12000000,
+    // reiknað endurgjald carries both sides of the pension and tryggingagjald
+    // — 21.85% in all — before the same ladder and the same credit
+    expectedNet: 7007750,
+    expectedTax: 2370250,
+    expectedContributions: 2622000,
+    tolerance: 0.6,
+    source: "Skatturinn — reiknað endurgjald 2025 (4% + 11,5% + 6,35%)",
   },
   {
     code: "PL",
