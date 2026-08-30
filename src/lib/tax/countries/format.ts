@@ -18,6 +18,7 @@ export const sek = (n: number) => `${decimal(n)} kr`;
 export const dkk = (n: number) => `${decimal(n)} kr.`;
 export const isk = (n: number) => `${decimal(n)} kr.`;
 export const bgn = (n: number) => `${decimal(n)} лв`;
+export const huf = (n: number) => `${decimal(n)} Ft`;
 
 /** the same amounts as `eur`/`pln`, rounded, for prose inside an assumption */
 export const eur0 = (n: number) => `€${decimal(Math.round(n))}`;

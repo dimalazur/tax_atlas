@@ -16,6 +16,17 @@ import { DK } from "./DK";
 import { BG } from "./BG";
 import { EE } from "./EE";
 import { IS } from "./IS";
+import { LT } from "./LT";
+import { LV } from "./LV";
+import { SK } from "./SK";
+import { SI } from "./SI";
+import { HR } from "./HR";
+import { HU } from "./HU";
+import { GR } from "./GR";
+import { FI } from "./FI";
+import { CY } from "./CY";
+import { MT } from "./MT";
+import { LU } from "./LU";
 import type {
   BracketTable,
   Calculator,
@@ -49,6 +60,17 @@ export const countryModules: CountryModule[] = [
   BG,
   EE,
   IS,
+  LT,
+  LV,
+  SK,
+  SI,
+  HR,
+  HU,
+  GR,
+  FI,
+  CY,
+  MT,
+  LU,
 ];
 
 export const countries: CountryDoc[] = countryModules.map((m) => m.country);

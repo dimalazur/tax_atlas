@@ -9,7 +9,18 @@ import type { DKParams } from "./countries/DK";
 import type { EEParams } from "./countries/EE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
+import type { CYParams } from "./countries/CY";
+import type { FIParams } from "./countries/FI";
+import type { GRParams } from "./countries/GR";
+import type { HRParams } from "./countries/HR";
+import type { HUParams } from "./countries/HU";
 import type { ISParams } from "./countries/IS";
+import type { LTParams } from "./countries/LT";
+import type { LUParams } from "./countries/LU";
+import type { MTParams } from "./countries/MT";
+import type { LVParams } from "./countries/LV";
+import type { SIParams } from "./countries/SI";
+import type { SKParams } from "./countries/SK";
 import type { NLParams } from "./countries/NL";
 import type { IEParams } from "./countries/IE";
 import type { PLParams, PLRyczaltParams } from "./countries/PL";
@@ -27,8 +38,12 @@ import type { ROParams } from "./countries/RO";
 // A row here is a claim about the world, not about the code. When a rate
 // changes, this file fails first and says which authority to go and read.
 
-/** one published figure, or a published table read out in the order it is printed */
-type Figure = number | (number | null)[];
+/**
+ * One published figure, or a published table read out in the order it is
+ * printed. `null` stands for a bound the published rule does not have — an open
+ * top band, or a taper the year in question had not yet invented.
+ */
+type Figure = number | null | (number | null)[];
 
 interface Countersigned {
   /** the parameter as its own authority names it */
@@ -84,8 +99,987 @@ const dk = selfEmployedRule("DK").params as DKParams;
 const bg = selfEmployedRule("BG").params as BGParams;
 const ee = selfEmployedRule("EE").params as EEParams;
 const is = selfEmployedRule("IS").params as ISParams;
+const lt = selfEmployedRule("LT").params as LTParams;
+const lv = selfEmployedRule("LV").params as LVParams;
+const sk = selfEmployedRule("SK").params as SKParams;
+const si = selfEmployedRule("SI").params as SIParams;
+const hr = selfEmployedRule("HR").params as HRParams;
+const hu = selfEmployedRule("HU").params as HUParams;
+const gr = selfEmployedRule("GR").params as GRParams;
+const fi = selfEmployedRule("FI").params as FIParams;
+const cy = selfEmployedRule("CY").params as CYParams;
+const mt = selfEmployedRule("MT").params as MTParams;
+const lu = selfEmployedRule("LU").params as LUParams;
 
 const checks: CountryCheck[] = [
+  {
+    code: "LU",
+    section: "selfEmployed",
+    covers: ["pensionRate", "healthRate", "minimumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Cotisation pension de l'indépendant — les deux parts",
+        seeded: lu.selfEmployed.pensionRate,
+        published: 0.16,
+        source: "Code de la sécurité sociale art. 170 — 8% assuré et 8% employeur, à charge de l'indépendant",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Cotisation maladie de l'indépendant — en nature et en espèces",
+        // 5.60% in kind and 0.50% in cash, both halves together
+        seeded: lu.selfEmployed.healthRate,
+        published: 0.061,
+        source: "Code de la sécurité sociale art. 32 — taux applicables aux non-salariés",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Salaire social minimum mensuel, travailleur non qualifié",
+        seeded: lu.selfEmployed.minimumBaseMonthly,
+        published: 2703.74,
+        source: "Paramètres sociaux valables au 1er mai 2025 (indice 968,04)",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Tarif de base 2025 — limites des tranches",
+        seeded: lu.brackets.map((b) => b.upTo),
+        published: [
+          13230, 15435, 17640, 19845, 22050, 24255, 26550, 28845, 31140, 33435, 35730, 38025,
+          40320, 42615, 44910, 47205, 49500, 51795, 54090, 117450, 176160, 234870, null,
+        ],
+        source: "art. 118 LIR — tarif applicable à partir de l'année d'imposition 2025",
+        url: "https://impotsdirects.public.lu/fr/az/t/tarif_pers.html",
+      },
+      {
+        parameter: "Tarif de base 2025 — taux",
+        seeded: lu.brackets.map((b) => b.rate),
+        published: [
+          0, 0.08, 0.09, 0.1, 0.11, 0.12, 0.14, 0.16, 0.18, 0.2, 0.22, 0.24, 0.26, 0.28, 0.3,
+          0.32, 0.34, 0.36, 0.38, 0.39, 0.4, 0.41, 0.42,
+        ],
+        source: "art. 118 LIR — tarif applicable à partir de l'année d'imposition 2025",
+        url: "https://impotsdirects.public.lu/fr/az/t/tarif_pers.html",
+      },
+      {
+        parameter: "Contribution au fonds pour l'emploi — taux et seuils",
+        seeded: [
+          lu.surcharge.rate,
+          lu.surcharge.higherRate,
+          lu.surcharge.from,
+          lu.surcharge.fromJoint,
+        ],
+        published: [0.07, 0.09, 150000, 300000],
+        source: "Loi modifiée du 30 juin 1976 portant création d'un fonds pour l'emploi",
+        url: "https://impotsdirects.public.lu/fr/baremes.html",
+      },
+      {
+        parameter: "Crédit d'impôt salarié et CI-CO2 — montants et bornes 2025",
+        seeded: [
+          lu.credit.max,
+          lu.credit.carbonMax,
+          lu.credit.from,
+          lu.credit.fullFrom,
+          lu.credit.taperFrom,
+          lu.credit.taperTo,
+        ],
+        published: [600, 192, 936, 11265, 40000, 80000],
+        source: "art. 139bis LIR — CIS et CI-CO2 salarié pour l'année d'imposition 2025",
+        url: "https://impotsdirects.public.lu/fr/az/c/credit-impot-salaries/cis2025.html",
+      },
+      {
+        parameter: "Cotisations du salarié — pension et maladie",
+        seeded: [lu.pensionRate, lu.healthRate],
+        published: [0.08, 0.0305],
+        source: "CCSS — 8% pension, 2,80% maladie en nature et 0,25% en espèces",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Assurance dépendance — taux et abattement mensuel",
+        seeded: [lu.dependency.rate, lu.dependency.abatementMonthly],
+        published: [0.014, 675.93],
+        source: "Code de la sécurité sociale art. 378 — abattement d'un quart du SSM",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Plafond cotisable mensuel — cinq fois le salaire social minimum",
+        seeded: lu.ceilingMonthly,
+        published: 13518.7,
+        source: "Paramètres sociaux valables au 1er mai 2025 (indice 968,04)",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Frais d'obtention et dépenses spéciales forfaitaires",
+        seeded: [lu.deductions.workExpenses, lu.deductions.special],
+        published: [540, 480],
+        source: "art. 107 et 113 LIR — minima forfaitaires",
+        url: "https://impotsdirects.public.lu/fr/baremes.html",
+      },
+      {
+        parameter: "Cotisations patronales — pension, maladie, accident, santé au travail, mutualité",
+        seeded: [
+          lu.employer.pension,
+          lu.employer.health,
+          lu.employer.accident,
+          lu.employer.occupationalHealth,
+          lu.employer.mutual,
+        ],
+        published: [0.08, 0.0305, 0.007, 0.0014, 0.0007],
+        source: "CCSS — taux 2025; la mutualité varie de 0,07% à 2,64% selon la classe de risque",
+        url: "https://ccss.public.lu/",
+      },
+    ],
+  },
+  {
+    code: "MT",
+    section: "classTwo",
+    covers: ["rate", "maximumIncome"],
+    rows: [
+      {
+        parameter: "Class 2 contribution rate for a self-occupied person",
+        seeded: mt.classTwo.rate,
+        published: 0.15,
+        source: "Social Security Act (Cap. 318), Class 2 contributions",
+        url: "https://socialsecurity.gov.mt/en/contributory-social-security-contributions/",
+      },
+      {
+        parameter: "Maximum annual income on which Class 2 is charged",
+        // 15% of it is €4,245.50, which is where the contribution stops
+        seeded: mt.classTwo.maximumIncome,
+        published: 28303.35,
+        source: "Department of Social Security — Class 2 contribution rates 2025",
+        url: "https://socialsecurity.gov.mt/en/contributory-social-security-contributions/",
+      },
+      {
+        parameter: "Single rates — band ceilings",
+        seeded: mt.single.map((b) => b.upTo),
+        published: [12000, 16000, 60000, null],
+        source: "Art. 56 Income Tax Act (Cap. 123), basis year 2025",
+        url: "https://cfr.gov.mt/en/individuals/Pages/Tax-Rates.aspx",
+      },
+      {
+        parameter: "Single rates — rates and subtractions",
+        seeded: [...mt.single.map((b) => b.rate), ...mt.single.map((b) => b.subtract)],
+        published: [0, 0.15, 0.25, 0.35, 0, 1800, 3400, 9400],
+        source: "Art. 56 Income Tax Act (Cap. 123), basis year 2025",
+        url: "https://cfr.gov.mt/en/individuals/Pages/Tax-Rates.aspx",
+      },
+      {
+        parameter: "Married rates — band ceilings and subtractions",
+        seeded: [...mt.married.map((b) => b.upTo), ...mt.married.map((b) => b.subtract)],
+        published: [15000, 23000, 60000, null, 0, 2250, 4550, 10550],
+        source: "Art. 56 Income Tax Act (Cap. 123), married computation, basis year 2025",
+        url: "https://cfr.gov.mt/en/individuals/Pages/Tax-Rates.aspx",
+      },
+      {
+        parameter: "Parent rates — band ceilings and subtractions",
+        seeded: [...mt.parent.map((b) => b.upTo), ...mt.parent.map((b) => b.subtract)],
+        published: [13000, 17500, 60000, null, 0, 1950, 3700, 9700],
+        source: "Art. 56 Income Tax Act (Cap. 123), parent computation, basis year 2025",
+        url: "https://cfr.gov.mt/en/individuals/Pages/Tax-Rates.aspx",
+      },
+      {
+        parameter: "Class 1 rate and annual maximum for those born after 1961",
+        seeded: [mt.classOne.rate, mt.classOne.maximum],
+        published: [0.1, 2830.36],
+        source: "Department of Social Security — Class 1 contribution rates 2025",
+        url: "https://socialsecurity.gov.mt/en/contributory-social-security-contributions/",
+      },
+      {
+        parameter: "Employer Class 1 rate",
+        seeded: mt.employerRate,
+        published: 0.1,
+        source: "Social Security Act (Cap. 318), employer share of Class 1",
+        url: "https://socialsecurity.gov.mt/en/contributory-social-security-contributions/",
+      },
+    ],
+  },
+  {
+    code: "CY",
+    section: "selfEmployed",
+    covers: ["socialRate", "ghsRate"],
+    rows: [
+      {
+        parameter: "Self-employed social insurance contribution",
+        seeded: cy.selfEmployed.socialRate,
+        published: 0.166,
+        source: "Social Insurance Law 59(I)/2010 — rate for self-employed persons, 2024–2028",
+        url: "https://www.mlsi.gov.cy/mlsi/sid/sid.nsf/index_en/index_en",
+      },
+      {
+        parameter: "Self-employed General Healthcare System contribution",
+        seeded: cy.selfEmployed.ghsRate,
+        published: 0.04,
+        source: "General Healthcare System Law 89(I)/2001, as amended — full implementation rates",
+        url: "https://www.gesy.org.cy/",
+      },
+      {
+        parameter: "Income tax bands",
+        seeded: cy.brackets.map((b) => b.upTo),
+        published: [19500, 28000, 36300, 60000, null],
+        source: "s.5 and Second Schedule, Income Tax Law 118(I)/2002",
+        url: "https://www.mof.gov.cy/mof/tax/taxdep.nsf/index_en/index_en",
+      },
+      {
+        parameter: "Income tax rates",
+        seeded: cy.brackets.map((b) => b.rate),
+        published: [0, 0.2, 0.25, 0.3, 0.35],
+        source: "s.5 and Second Schedule, Income Tax Law 118(I)/2002",
+        url: "https://www.mof.gov.cy/mof/tax/taxdep.nsf/index_en/index_en",
+      },
+      {
+        parameter: "Employee social insurance and GHS contributions",
+        seeded: [cy.employeeSocialRate, cy.ghsEmployeeRate],
+        published: [0.088, 0.0265],
+        source: "Social Insurance Law 59(I)/2010 and GHS Law 89(I)/2001",
+        url: "https://www.mlsi.gov.cy/mlsi/sid/sid.nsf/index_en/index_en",
+      },
+      {
+        parameter: "Employer contributions — social insurance, GHS, redundancy, training, cohesion",
+        seeded: [
+          cy.employer.social,
+          cy.employer.ghs,
+          cy.employer.redundancy,
+          cy.employer.training,
+          cy.employer.cohesion,
+        ],
+        published: [0.088, 0.029, 0.012, 0.005, 0.02],
+        source: "Social Insurance Services — employer contribution table 2025",
+        url: "https://www.mlsi.gov.cy/mlsi/sid/sid.nsf/index_en/index_en",
+      },
+      {
+        parameter: "Maximum insurable emoluments for 2025",
+        seeded: cy.socialCeiling,
+        published: 66612,
+        source: "Social Insurance Services — maximum insurable earnings, to 31 December 2025",
+        url: "https://www.mlsi.gov.cy/mlsi/sid/sid.nsf/index_en/index_en",
+      },
+      {
+        parameter: "Annual income ceiling for GHS contributions",
+        seeded: cy.ghsCeiling,
+        published: 180000,
+        source: "General Healthcare System Law 89(I)/2001, as amended",
+        url: "https://www.gesy.org.cy/",
+      },
+      {
+        parameter: "Cap on the deduction for contributions — one fifth of income",
+        seeded: cy.deductionCap,
+        published: 0.2,
+        source: "s.14 Income Tax Law 118(I)/2002",
+        url: "https://www.mof.gov.cy/mof/tax/taxdep.nsf/index_en/index_en",
+      },
+    ],
+  },
+  {
+    code: "FI",
+    section: "selfEmployed",
+    covers: ["yelRate", "yelMinimum", "yelMaximum", "dailyAllowanceRate"],
+    rows: [
+      {
+        parameter: "YEL-maksuprosentti alle 53-vuotiaalle ja 63 vuotta täyttäneelle",
+        seeded: fi.selfEmployed.yelRate,
+        published: 0.241,
+        source: "Ilmarinen — sosiaalivakuutusmaksut ja rajamäärät 2025",
+        url: "https://www.ilmarinen.fi/media_global/tka-koulutusmateriaalit/sosiaalivakuutusmaksut-ja-rajamaarat-2025--2024.pdf",
+      },
+      {
+        parameter: "YEL-työtulon alaraja vuonna 2025",
+        seeded: fi.selfEmployed.yelMinimum,
+        published: 9208.43,
+        source: "Ilmarinen — sosiaalivakuutusmaksut ja rajamäärät 2025",
+        url: "https://www.ilmarinen.fi/media_global/tka-koulutusmateriaalit/sosiaalivakuutusmaksut-ja-rajamaarat-2025--2024.pdf",
+      },
+      {
+        parameter: "YEL-työtulon yläraja vuonna 2025",
+        seeded: fi.selfEmployed.yelMaximum,
+        published: 209125,
+        source: "Ilmarinen — sosiaalivakuutusmaksut ja rajamäärät 2025",
+        url: "https://www.ilmarinen.fi/media_global/tka-koulutusmateriaalit/sosiaalivakuutusmaksut-ja-rajamaarat-2025--2024.pdf",
+      },
+      {
+        parameter: "Yrittäjän päivärahamaksu — 0,84% ja 0,20 prosenttiyksikön korotus",
+        seeded: fi.selfEmployed.dailyAllowanceRate,
+        published: 0.0104,
+        source: "Verohallinto — vakuutetun sairausvakuutusmaksu 2025",
+        url: "https://www.vero.fi/syventavat-vero-ohjeet/ohje-hakusivu/338472/vakuutetun-sairausvakuutusmaksu2/",
+      },
+      {
+        parameter: "Valtion tuloveroasteikko 2025 — tulorajat",
+        seeded: fi.brackets.map((b) => b.upTo),
+        published: [21200, 31500, 52100, 88200, 150000, null],
+        source: "Laki vuoden 2025 tuloveroasteikosta",
+        url: "https://www.veronmaksajat.fi/tutkimus-ja-tilastot/tuloverot/tuloveroasteikot-valtio/valtion-tuloveroasteikko-2025/",
+      },
+      {
+        parameter: "Valtion tuloveroasteikko 2025 — marginaaliprosentit",
+        seeded: fi.brackets.map((b) => b.rate),
+        published: [0.1264, 0.19, 0.3025, 0.34, 0.4175, 0.4425],
+        source: "Laki vuoden 2025 tuloveroasteikosta",
+        url: "https://www.veronmaksajat.fi/tutkimus-ja-tilastot/tuloverot/tuloveroasteikot-valtio/valtion-tuloveroasteikko-2025/",
+      },
+      {
+        parameter: "Työtulovähennys — prosentti, enimmäismäärä ja lapsikorotus",
+        seeded: [fi.workCredit.rate, fi.workCredit.max, fi.workCredit.perChild],
+        published: [0.18, 3225, 50],
+        source: "TVL 125 § — vuoden 2025 työtulovähennys",
+        url: "https://www.veronmaksajat.fi/neuvot/henkiloverotus/tyo-elake-ja-etuudet/verovahennykset/2025/ansiotulosta-tehtavat-vahennykset-2025/",
+      },
+      {
+        parameter: "Työtulovähennyksen pienenemisrajat ja -prosentit",
+        seeded: [
+          fi.workCredit.reduceFrom,
+          fi.workCredit.reduceRate,
+          fi.workCredit.higherFrom,
+          fi.workCredit.higherRate,
+        ],
+        published: [24250, 0.0222, 42550, 0.0344],
+        source: "TVL 125 § — 2,22% yli 24 250 euron ja 3,44% yli 42 550 euron",
+        url: "https://www.veronmaksajat.fi/neuvot/henkiloverotus/tyo-elake-ja-etuudet/verovahennykset/2025/ansiotulosta-tehtavat-vahennykset-2025/",
+      },
+      {
+        parameter: "Perusvähennyksen enimmäismäärä ja poistumaprosentti",
+        seeded: [fi.basicDeduction.max, fi.basicDeduction.taper],
+        published: [4115, 0.18],
+        source: "TVL 106 § — vuoden 2025 perusvähennys",
+        url: "https://www.veronmaksajat.fi/neuvot/henkiloverotus/tyo-elake-ja-etuudet/verovahennykset/2025/ansiotulosta-tehtavat-vahennykset-2025/",
+      },
+      {
+        parameter: "Palkansaajan TyEL-maksu ja työttömyysvakuutusmaksu 2025",
+        seeded: [fi.pensionRate, fi.unemploymentRate],
+        published: [0.0715, 0.0059],
+        source: "EK — vuoden 2025 sosiaalivakuutusmaksut",
+        url: "https://ek.fi/wp-content/uploads/2024/12/VUODEN-2025-SOSIAALIVAKUUTUSMAKSUT_final.pdf",
+      },
+      {
+        parameter: "Päivärahamaksu ja sen tuloraja, sekä sairaanhoitomaksu 2025",
+        seeded: [fi.dailyAllowance.rate, fi.dailyAllowance.from, fi.medicalCareRate],
+        published: [0.0084, 16862, 0.0106],
+        source: "EK — vuoden 2025 sosiaalivakuutusmaksut; sairaanhoitomaksu nousi 0,51 %:sta",
+        url: "https://ek.fi/wp-content/uploads/2024/12/VUODEN-2025-SOSIAALIVAKUUTUSMAKSUT_final.pdf",
+      },
+      {
+        parameter: "Yle-vero — prosentti, tuloraja ja enimmäismäärä 2025",
+        seeded: [fi.broadcastTax.rate, fi.broadcastTax.from, fi.broadcastTax.max],
+        published: [0.025, 15150, 160],
+        source: "Verohallinto — muutokset veroperusteisiin vuonna 2025",
+        url: "https://www.vero.fi/tietoa-verohallinnosta/tilastot/verotulojen-kehitys/muutokset-veroperusteisiin-verovuosittain/2025/",
+      },
+      {
+        parameter: "Keskimääräinen kunnallisveroprosentti ja kirkollisveroprosentti 2025",
+        seeded: [fi.regions[0].municipalRate, fi.regions[1].churchRate],
+        published: [0.0754, 0.0138],
+        source: "Veronmaksajain Keskusliitto — palkansaajan veroprosentit 2025",
+        url: "https://www.veronmaksajat.fi/tutkimus-ja-tilastot/tuloverot/palkansaajan-veroprosentit/palkansaajan-veroprosentit-2025/",
+      },
+    ],
+  },
+  {
+    code: "GR",
+    section: "selfEmployed",
+    covers: ["contributionMonthly", "unemploymentMonthly"],
+    rows: [
+      {
+        parameter: "1η ασφαλιστική κατηγορία μη μισθωτών — μηνιαία εισφορά 2025",
+        // 180.58 pension + 5.82 sickness in cash + 58.25 in kind
+        seeded: gr.selfEmployed.contributionMonthly,
+        published: 244.65,
+        source: "Εγκύκλιος e-ΕΦΚΑ — αναπροσαρμογή εισφορών 2025 κατά 2,7%",
+        url: "https://www.efka.gov.gr/",
+      },
+      {
+        parameter: "Εισφορά ανεργίας μη μισθωτών, μηνιαίως",
+        seeded: gr.selfEmployed.unemploymentMonthly,
+        published: 10,
+        source: "Εγκύκλιος e-ΕΦΚΑ — πρόσθετη εισφορά υπέρ ανεργίας σε κάθε κατηγορία",
+        url: "https://www.efka.gov.gr/",
+      },
+      {
+        parameter: "Κλίμακα φορολογίας εισοδήματος — όρια κλιμακίων",
+        seeded: gr.brackets.map((b) => b.upTo),
+        published: [10000, 20000, 30000, 40000, null],
+        source: "άρθρο 15 παρ. 1 ν. 4172/2013",
+        url: "https://www.aade.gr/",
+      },
+      {
+        parameter: "Κλίμακα φορολογίας εισοδήματος — συντελεστές",
+        seeded: gr.brackets.map((b) => b.rate),
+        published: [0.09, 0.22, 0.28, 0.36, 0.44],
+        source: "άρθρο 15 παρ. 1 ν. 4172/2013",
+        url: "https://www.aade.gr/",
+      },
+      {
+        parameter: "Μείωση φόρου κατά αριθμό εξαρτώμενων τέκνων",
+        seeded: gr.credit.amounts,
+        published: [777, 900, 1120, 1340, 1580, 1780],
+        source: "άρθρο 16 παρ. 1 ν. 4172/2013",
+        url: "https://www.aade.gr/",
+      },
+      {
+        parameter: "Όριο και ρυθμός περιορισμού της μείωσης φόρου",
+        seeded: [gr.credit.reduceFrom, gr.credit.reducePer, gr.credit.reduceBy],
+        published: [12000, 1000, 20],
+        source: "άρθρο 16 παρ. 2 ν. 4172/2013 — 20 ευρώ ανά 1.000 ευρώ άνω των 12.000",
+        url: "https://www.aade.gr/",
+      },
+      {
+        parameter: "Ποσοστά εισφορών μισθωτού και εργοδότη από 1.1.2025",
+        seeded: [gr.employeeRate, gr.employerRate],
+        published: [0.13367, 0.2179],
+        source: "e-ΕΦΚΑ — μείωση κατά μία ποσοστιαία μονάδα από 1.1.2025",
+        url: "https://www.efka.gov.gr/",
+      },
+      {
+        parameter: "Ανώτατο όριο ασφαλιστέων αποδοχών, μηνιαίως",
+        seeded: gr.socialCeilingMonthly,
+        published: 7572.62,
+        source: "Εγκύκλιος e-ΕΦΚΑ — ανώτατο όριο για το 2025",
+        url: "https://www.efka.gov.gr/",
+      },
+    ],
+  },
+  {
+    code: "HU",
+    section: "selfEmployed",
+    covers: ["expenseRate", "exemptMonths", "socialFloorRate", "employerFloorRate"],
+    rows: [
+      {
+        parameter: "Költséghányad átalányadózásnál, általános tevékenységre",
+        seeded: hu.selfEmployed.expenseRate,
+        published: 0.4,
+        source: "1995. évi CXVII. törvény 53. § (1) bekezdés a) pont",
+        url: "https://nav.gov.hu/ado/szja",
+      },
+      {
+        parameter: "Adómentes átalányban megállapított jövedelem — az éves minimálbér fele",
+        seeded: hu.selfEmployed.exemptMonths,
+        published: 6,
+        source: "1995. évi CXVII. törvény 1. számú melléklet 4.48. pont",
+        url: "https://nav.gov.hu/ado/szja",
+      },
+      {
+        parameter: "Járulékfizetési alsó határ — a minimálbér",
+        seeded: hu.selfEmployed.socialFloorRate,
+        published: 1,
+        source: "2019. évi CXXII. törvény 40. § (2) bekezdés",
+        url: "https://nav.gov.hu/ado/jarulek",
+      },
+      {
+        parameter: "Szocho alsó határa — a minimálbér 112,5 százaléka",
+        seeded: hu.selfEmployed.employerFloorRate,
+        published: 1.125,
+        source: "2018. évi LII. törvény 8. § (1) bekezdés",
+        url: "https://nav.gov.hu/ado/szocho",
+      },
+      {
+        parameter: "Személyi jövedelemadó kulcsa",
+        seeded: hu.rate,
+        published: 0.15,
+        source: "1995. évi CXVII. törvény 8. § (1) bekezdés",
+        url: "https://nav.gov.hu/ado/szja",
+      },
+      {
+        parameter: "Társadalombiztosítási járulék mértéke",
+        // 10% pension, 7% health and 1.5% labour market as one rate since 2020
+        seeded: hu.employeeSocialRate,
+        published: 0.185,
+        source: "2019. évi CXXII. törvény 25. §",
+        url: "https://nav.gov.hu/ado/jarulek",
+      },
+      {
+        parameter: "Szociális hozzájárulási adó mértéke",
+        seeded: hu.employerRate,
+        published: 0.13,
+        source: "2018. évi LII. törvény 2. § (1) bekezdés",
+        url: "https://nav.gov.hu/ado/szocho",
+      },
+      {
+        parameter: "Minimálbér havi összege 2025-ben",
+        seeded: hu.minimumWageMonthly,
+        published: 290800,
+        source: "Kormányrendelet a kötelező legkisebb munkabérről, 2025",
+        url: "https://nav.gov.hu/ado/jarulek",
+      },
+      {
+        parameter: "Családi kedvezmény havi összege eltartottanként, 2025. július 1-től",
+        seeded: hu.familyAllowance,
+        published: [100000, 200000, 330000],
+        source: "1995. évi CXVII. törvény 29/A. § — 15 000, 30 000 és 49 500 Ft adómegtakarítás",
+        url: "https://nav.gov.hu/ado/szja/emelkedik-a-csaladi-kedvezmeny-osszege",
+      },
+    ],
+  },
+  {
+    code: "HR",
+    section: "selfEmployed",
+    covers: ["baseMonthly", "healthRate"],
+    rows: [
+      {
+        parameter: "Mjesečna osnovica za obrtnika koji utvrđuje dohodak — koeficijent 0,65",
+        seeded: hr.selfEmployed.baseMonthly,
+        published: 1168.7,
+        source: "Naredba o iznosima osnovica za obračun doprinosa za 2025. (NN 137/2024)",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2024_11_137_2266.html",
+      },
+      {
+        parameter: "Stopa doprinosa za zdravstveno osiguranje",
+        seeded: hr.selfEmployed.healthRate,
+        published: 0.165,
+        source: "Zakon o doprinosima čl. 14 — stopa za obvezno zdravstveno osiguranje",
+        url: "https://www.zakon.hr/z/365/Zakon-o-doprinosima",
+      },
+      {
+        parameter: "Stopa doprinosa za mirovinsko osiguranje, oba stupa",
+        seeded: [hr.pensionRate, hr.pillarOneRate],
+        published: [0.2, 0.15],
+        source: "Zakon o doprinosima — 15% za I. stup i 5% za II. stup",
+        url: "https://www.zakon.hr/z/365/Zakon-o-doprinosima",
+      },
+      {
+        parameter: "Najviša mjesečna osnovica — koeficijent 6,00",
+        // six times the €1,798 average gross wage of January to August 2024
+        seeded: hr.socialCeilingMonthly,
+        published: 10788,
+        source: "Naredba o iznosima osnovica za obračun doprinosa za 2025. (NN 137/2024)",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2024_11_137_2266.html",
+      },
+      {
+        parameter: "Umanjenje mjesečne osnovice I. stupa — najviši iznos i raspon plaće",
+        seeded: [hr.pensionRelief.max, hr.pensionRelief.from, hr.pensionRelief.to],
+        published: [300, 700, 1300],
+        source: "Zakon o doprinosima čl. 20.a — umanjenje osnovice za niže plaće",
+        url: "https://www.zakon.hr/z/365/Zakon-o-doprinosima",
+      },
+      {
+        parameter: "Osnovni osobni odbitak mjesečno",
+        seeded: hr.allowanceBase,
+        published: 600,
+        source: "Zakon o porezu na dohodak čl. 14 — osnovica osobnog odbitka od 1. 1. 2025.",
+        url: "https://porezna-uprava.gov.hr/hr/osobni-odbitak/4134",
+      },
+      {
+        parameter: "Koeficijenti osobnog odbitka za uzdržavanu djecu, prvo do peto",
+        seeded: hr.childCoefficients,
+        published: [0.5, 0.7, 1.0, 1.4, 1.9],
+        source: "Zakon o porezu na dohodak čl. 14 st. 4",
+        url: "https://porezna-uprava.gov.hr/hr/osobni-odbitak/4134",
+      },
+      {
+        parameter: "Godišnji prag za višu poreznu stopu",
+        seeded: hr.threshold,
+        published: 60000,
+        source: "Zakon o porezu na dohodak čl. 19 — 5.000 € mjesečno od 1. 1. 2025.",
+        url: "https://porezna-uprava.gov.hr/hr/porezna-osnovica-i-stope/4775",
+      },
+      {
+        parameter: "Zadane porezne stope kad jedinica ne donese odluku",
+        seeded: [hr.regions[0].lowerRate, hr.regions[0].higherRate],
+        published: [0.2, 0.3],
+        source: "Zakon o porezu na dohodak čl. 19 st. 5",
+        url: "https://porezna-uprava.gov.hr/hr/porezne-stope-godisnjeg-poreza-na-dohodak/4764",
+      },
+      {
+        parameter: "Porezne stope Grada Zagreba za 2025.",
+        seeded: [hr.regions[1].lowerRate, hr.regions[1].higherRate],
+        published: [0.23, 0.33],
+        source: "Odluka o visini poreznih stopa godišnjeg poreza na dohodak Grada Zagreba (NN 28/2025)",
+        url: "https://porezna-uprava.gov.hr/hr/porezne-stope-godisnjeg-poreza-na-dohodak/4764",
+      },
+    ],
+  },
+  {
+    code: "SI",
+    section: "selfEmployed",
+    covers: ["rate", "minimumBaseMonthly", "maximumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Skupna stopnja prispevkov samozaposlene osebe",
+        // both halves of every fund, since a sole trader is employer and
+        // employee at once; the 2% for long-term care is counted separately
+        seeded: si.selfEmployed.rate,
+        published: 0.382,
+        source: "ZPIZ-2 in ZZVZZ — stopnje prispevkov za samozaposlene, 2025",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+      {
+        parameter: "Najnižja osnova za prispevke — 60 % povprečne plače",
+        seeded: si.selfEmployed.minimumBaseMonthly,
+        published: 1436.95,
+        source: "Najnižja osnova za izplačila od 1. 3. 2025 do 28. 2. 2026 (povprečna plača 2024: 2.394,92 €)",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+      {
+        parameter: "Najvišja osnova za prispevke — 3,5-kratnik povprečne plače",
+        seeded: si.selfEmployed.maximumBaseMonthly,
+        published: 8382.22,
+        source: "ZPIZ-2 145. člen — najvišja zavarovalna osnova za leto 2025",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+      {
+        parameter: "Lestvica za odmero dohodnine 2025 — meje razredov",
+        seeded: si.brackets.map((b) => b.upTo),
+        published: [9210.26, 27089, 54178, 78016.32, null],
+        source: "Pravilnik o določitvi usklajenih zneskov olajšav in lestvice za leto 2025 (Ur. l. RS 108/24)",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Lestvica za odmero dohodnine 2025 — stopnje",
+        seeded: si.brackets.map((b) => b.rate),
+        published: [0.16, 0.26, 0.33, 0.39, 0.5],
+        source: "ZDoh-2 122. člen v povezavi s Pravilnikom za leto 2025",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Splošna olajšava in enačba povečane splošne olajšave",
+        seeded: [
+          si.generalAllowance.flat,
+          si.generalAllowance.threshold,
+          si.generalAllowance.extraBase,
+          si.generalAllowance.extraSlope,
+        ],
+        published: [5260, 16832, 19736.99, 1.17259],
+        source: "Pravilnik (Ur. l. RS 108/24) — 5.260,00 + (19.736,99 − 1,17259 × skupni dohodek)",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Posebna olajšava za vzdrževane otroke, prvi do peti",
+        seeded: si.childAllowance,
+        published: [2838.3, 3085.52, 5146.39, 7207.26, 9268.12],
+        source: "Pravilnik (Ur. l. RS 108/24) — usklajeni zneski olajšav za leto 2025",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Stopnji prispevkov delojemalca in delodajalca",
+        seeded: [si.employeeRate, si.employerRate],
+        published: [0.221, 0.161],
+        source: "ZPIZ-2, ZZVZZ, ZUTD in ZSDP — skupni stopnji pred prispevkom za dolgotrajno oskrbo",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+      {
+        parameter: "Prispevek za dolgotrajno oskrbo, vsaka stran",
+        seeded: si.longTermCareRate,
+        published: 0.01,
+        source: "ZDOsk-1 — obvezno plačevanje od 1. julija 2025",
+        url: "https://www.zzzs.si/dolgotrajna-oskrba/",
+      },
+      {
+        parameter: "Obvezni zdravstveni prispevek na mesec",
+        seeded: si.healthLevyMonthly,
+        published: 37.17,
+        source: "ZZVZZ — znesek od 1. marca 2025 dalje",
+        url: "https://zavezanec.zzzs.si/prispevki-za-obvezno-zdravstveno-zavarovanje/obvezni-zdravstveni-prispevek/",
+      },
+    ],
+  },
+  {
+    code: "SK",
+    section: "selfEmployed",
+    covers: [
+      "expenseRate",
+      "expenseCap",
+      "coefficient",
+      "socialRate",
+      "healthRate",
+      "minimumBaseMonthly",
+    ],
+    rows: [
+      {
+        parameter: "Paušálne výdavky — 60 % z úhrnu príjmov",
+        seeded: sk.selfEmployed.expenseRate,
+        published: 0.6,
+        source: "§6 ods. 10 zákona č. 595/2003 Z. z. o dani z príjmov",
+        url: "https://www.slov-lex.sk/pravne-predpisy/SK/ZZ/2003/595/",
+      },
+      {
+        parameter: "Ročný strop paušálnych výdavkov",
+        seeded: sk.selfEmployed.expenseCap,
+        published: 20000,
+        source: "§6 ods. 10 zákona č. 595/2003 Z. z. — najviac 20 000 eur ročne",
+        url: "https://www.slov-lex.sk/pravne-predpisy/SK/ZZ/2003/595/",
+      },
+      {
+        parameter: "Koeficient na výpočet vymeriavacieho základu SZČO",
+        seeded: sk.selfEmployed.coefficient,
+        published: 1.486,
+        source: "§138 ods. 5 zákona č. 461/2003 Z. z. o sociálnom poistení",
+        url: "https://www.socpoist.sk/socialne-poistenie/platenie-poistneho/tabulky-platenia-poistneho/tabulky-platenia-poistneho-od-1-5",
+      },
+      {
+        parameter: "Sadzba poistného na sociálne poistenie SZČO",
+        seeded: sk.selfEmployed.socialRate,
+        published: 0.3315,
+        source: "Sociálna poisťovňa — tabuľky platenia poistného od 1. januára 2025",
+        url: "https://www.socpoist.sk/socialne-poistenie/platenie-poistneho/tabulky-platenia-poistneho/tabulky-platenia-poistneho-od-1-5",
+      },
+      {
+        parameter: "Sadzba poistného na zdravotné poistenie SZČO",
+        // raised for 2024 to 2027; 7.5% for a trader with a recognised disability
+        seeded: sk.selfEmployed.healthRate,
+        published: 0.15,
+        source: "§12 zákona č. 580/2004 Z. z. — dočasne zvýšená sadzba na roky 2024–2027",
+        url: "https://www.slov-lex.sk/pravne-predpisy/SK/ZZ/2004/580/",
+      },
+      {
+        parameter: "Minimálny vymeriavací základ SZČO za mesiac",
+        seeded: sk.selfEmployed.minimumBaseMonthly,
+        published: 715,
+        source: "Sociálna poisťovňa — 50 % priemernej mzdy, minimum pre rok 2025",
+        url: "https://www.socpoist.sk/socialne-poistenie/platenie-poistneho/tabulky-platenia-poistneho/tabulky-platenia-poistneho-od-1-5",
+      },
+      {
+        parameter: "Nezdaniteľná časť základu dane na daňovníka",
+        // 21 times the subsistence minimum of €273.99
+        seeded: sk.allowance.max,
+        published: 5753.79,
+        source: "§11 ods. 2 písm. a) zákona č. 595/2003 Z. z., rok 2025",
+        url: "https://podpora.financnasprava.sk/830244-Nezdanite%C4%BEn%C3%A1-%C4%8Das%C5%A5-z%C3%A1kladu-dane-na-da%C5%88ovn%C3%ADka-za-rok-2025",
+      },
+      {
+        parameter: "Hranica, nad ktorou sa nezdaniteľná časť kráti, a konštanta krátenia",
+        // 92.8 and 44.2 times the subsistence minimum
+        seeded: [sk.allowance.from, sk.allowance.base],
+        published: [25426.27, 12110.36],
+        source: "§11 ods. 2 písm. b) zákona č. 595/2003 Z. z. — 12 110,36 − (ZD / 4)",
+        url: "https://podpora.financnasprava.sk/830244-Nezdanite%C4%BEn%C3%A1-%C4%8Das%C5%A5-z%C3%A1kladu-dane-na-da%C5%88ovn%C3%ADka-za-rok-2025",
+      },
+      {
+        parameter: "Hranica sadzby 25 % — 176,8-násobok životného minima",
+        seeded: sk.brackets.map((b) => b.upTo),
+        published: [48441.43, null],
+        source: "§15 písm. a) zákona č. 595/2003 Z. z., rok 2025",
+        url: "https://www.slov-lex.sk/pravne-predpisy/SK/ZZ/2003/595/",
+      },
+      {
+        parameter: "Daňový bonus na dieťa do 15 rokov, mesačne",
+        seeded: sk.childBonus.perChildMonthly,
+        published: 100,
+        source: "§33 zákona č. 595/2003 Z. z. v znení od 1. 1. 2025",
+        url: "https://podpora.financnasprava.sk/272586-Da%C5%88ov%C3%BD-bonus-na-die%C5%A5a-v-roku-2025",
+      },
+      {
+        parameter: "Percentuálne limity daňového bonusu podľa počtu detí",
+        seeded: sk.childBonus.limits,
+        published: [0.29, 0.36, 0.43, 0.5, 0.57, 0.64],
+        source: "§33 ods. 6 zákona č. 595/2003 Z. z. v znení od 1. 1. 2025",
+        url: "https://podpora.financnasprava.sk/272586-Da%C5%88ov%C3%BD-bonus-na-die%C5%A5a-v-roku-2025",
+      },
+      {
+        parameter: "Základ dane, nad ktorým sa daňový bonus kráti",
+        // 1.5 times twelve average monthly wages
+        seeded: sk.childBonus.reduceFrom,
+        published: 25740,
+        source: "§33 ods. 8 zákona č. 595/2003 Z. z. v znení od 1. 1. 2025",
+        url: "https://podpora.financnasprava.sk/272586-Da%C5%88ov%C3%BD-bonus-na-die%C5%A5a-v-roku-2025",
+      },
+      {
+        parameter: "Odvody zamestnanca — sociálne a zdravotné poistenie",
+        seeded: [sk.employeeSocialRate, sk.healthRate],
+        published: [0.094, 0.04],
+        source: "Sociálna poisťovňa a §12 zákona č. 580/2004 Z. z. — sadzby pre rok 2025",
+        url: "https://www.socpoist.sk/socialne-poistenie/platenie-poistneho/tabulky-platenia-poistneho/tabulky-platenia-poistneho-od-1-5",
+      },
+      {
+        parameter: "Odvody zamestnávateľa — sociálne, úrazové a zdravotné",
+        seeded: [sk.employer.social, sk.employer.accident, sk.employer.health],
+        published: [0.244, 0.008, 0.11],
+        source: "Sociálna poisťovňa 2025; zdravotné zvýšené z 10 % na 11 % od 1. 1. 2025",
+        url: "https://www.socpoist.sk/socialne-poistenie/platenie-poistneho/tabulky-platenia-poistneho/tabulky-platenia-poistneho-od-1-5",
+      },
+      {
+        parameter: "Maximálny mesačný vymeriavací základ na sociálne poistenie",
+        seeded: sk.socialCeilingMonthly,
+        published: 15730,
+        source: "Sociálna poisťovňa — 11-násobok priemernej mzdy, platný od 1. 1. 2025",
+        url: "https://www.socpoist.sk/news/v-roku-2025-sa-zvysi-hranica-maximalneho-mesacneho-vymeriavacieho-zakladu-pre-platby-poistneho",
+      },
+    ],
+  },
+  {
+    code: "LV",
+    section: "selfEmployed",
+    covers: ["rate", "pensionRate", "minimumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Pašnodarbinātā VSAOI likme no obligāto iemaksu objekta minimālā apmēra",
+        seeded: lv.selfEmployed.rate,
+        published: 0.3107,
+        source: "Likums „Par valsts sociālo apdrošināšanu“ 18. p. — 2025. gada likme",
+        url: "https://www.vid.gov.lv/lv/pasnodarbinata-socialas-apdrosinasanas-iemaksas",
+      },
+      {
+        parameter: "VSAOI pensiju apdrošināšanai no ienākuma virs minimālā objekta",
+        seeded: lv.selfEmployed.pensionRate,
+        published: 0.1,
+        source: "Likums „Par valsts sociālo apdrošināšanu“ 14. p. — 10 % pensiju apdrošināšanai",
+        url: "https://www.vid.gov.lv/lv/pasnodarbinata-socialas-apdrosinasanas-iemaksas",
+      },
+      {
+        parameter: "Obligāto iemaksu objekta minimālais apmērs mēnesī",
+        seeded: lv.selfEmployed.minimumBaseMonthly,
+        published: 740,
+        source: "MK noteikumi par minimālo mēneša darba algu 2025. gadā",
+        url: "https://www.vid.gov.lv/lv/pasnodarbinata-socialas-apdrosinasanas-iemaksas",
+      },
+      {
+        parameter: "IIN likmes un slieksnis 2025. gadā",
+        seeded: lv.brackets.map((b) => b.rate),
+        published: [0.255, 0.33, 0.36],
+        source: "Likums „Par iedzīvotāju ienākuma nodokli“ 15. p. — 25,5 %, 33 % un papildu 3 %",
+        url: "https://www.vid.gov.lv/lv/iedzivotaju-ienakuma-nodoklis",
+      },
+      {
+        parameter: "Ar nodokli neapliekamais minimums mēnesī",
+        seeded: lv.nonTaxableMonthly,
+        published: 510,
+        source: "MK noteikumi Nr. 676 — fiksētais neapliekamais minimums no 2025. gada",
+        url: "https://www.vid.gov.lv/lv/neapliekamais-minimums",
+      },
+      {
+        parameter: "Atvieglojums par apgādājamo mēnesī",
+        seeded: lv.dependantMonthly,
+        published: 250,
+        source: "Likums „Par iedzīvotāju ienākuma nodokli“ 13. p. — 3 000 EUR gadā",
+        url: "https://www.vid.gov.lv/lv/iedzivotaju-ienakuma-nodoklis-atvieglojumi-un-neapliekamais-minimums",
+      },
+      {
+        parameter: "Darba ņēmēja un darba devēja VSAOI likmes",
+        seeded: [lv.employeeRate, lv.employerRate],
+        published: [0.105, 0.2359],
+        source: "MK noteikumi par valsts sociālās apdrošināšanas obligāto iemaksu likmi 2025. gadā",
+        url: "https://www.vid.gov.lv/lv/valsts-socialas-apdrosinasanas-obligatas-iemaksas",
+      },
+      {
+        parameter: "Obligāto iemaksu objekta maksimālais apmērs gadā",
+        seeded: lv.socialCeiling,
+        published: 105300,
+        source: "MK noteikumi — obligāto iemaksu objekta maksimālais apmērs 2025.–2027. gadam",
+        url: "https://www.vid.gov.lv/lv/valsts-socialas-apdrosinasanas-obligatas-iemaksas",
+      },
+      {
+        parameter: "Solidaritātes nodokļa likme",
+        seeded: lv.solidarityRate,
+        published: 0.25,
+        source: "Solidaritātes nodokļa likums 6. pants",
+        url: "https://www.vid.gov.lv/lv/solidaritates-nodokla-likmes",
+      },
+    ],
+  },
+  {
+    code: "LT",
+    section: "selfEmployed",
+    covers: [
+      "expenseRate",
+      "rate",
+      "contributionShare",
+      "socialCeiling",
+      "minimumHealthBaseMonthly",
+      "creditRate",
+      "creditFrom",
+      "creditTo",
+    ],
+    rows: [
+      {
+        parameter: "Leidžiamų atskaitymų suma — 30 procentų gautų pajamų",
+        seeded: lt.selfEmployed.expenseRate,
+        published: 0.3,
+        source: "GPMĮ 18 str. 12 d.",
+        url: "https://www.vmi.lt/evmi/pajamu-apmokestinimas-deklaravimas",
+      },
+      {
+        parameter: "Individualios veiklos pajamų mokesčio tarifas",
+        seeded: lt.selfEmployed.rate,
+        published: 0.15,
+        source: "GPMĮ 6 str. 1 d., 2025 m. redakcija",
+        url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokestis2",
+      },
+      {
+        parameter: "Pajamų mokesčio kredito dydis iki 20 000 Eur pelno",
+        // the credit is 10 points of the 15, which is what makes the effective
+        // rate 5% rather than the 15% the rate table shows
+        seeded: lt.selfEmployed.creditRate,
+        published: 0.1,
+        source: "GPMĮ 18-2 str. 1 d.",
+        url: "https://www.vmi.lt/evmi/pajamu-apmokestinimas-deklaravimas",
+      },
+      {
+        parameter: "Riba, nuo kurios kreditas pradeda mažėti",
+        seeded: lt.selfEmployed.creditFrom,
+        published: 20000,
+        source: "GPMĮ 18-2 str. 2 d.",
+        url: "https://www.vmi.lt/evmi/pajamu-apmokestinimas-deklaravimas",
+      },
+      {
+        parameter: "Riba, ties kuria kreditas lygus nuliui",
+        // 2/300 000 for each euro over 20,000 spends ten points in exactly
+        // 15,000 euros, which is where the statute's coefficient is checked
+        seeded: lt.selfEmployed.creditTo,
+        published: 35000,
+        source: "GPMĮ 18-2 str. 2 d. — koeficientas 2/300 000",
+        url: "https://www.vmi.lt/evmi/pajamu-apmokestinimas-deklaravimas",
+      },
+      {
+        parameter: "Įmokų bazė — 90 procentų apmokestinamųjų pajamų",
+        seeded: lt.selfEmployed.contributionShare,
+        published: 0.9,
+        source: "Valstybinio socialinio draudimo įstatymas — individualios veiklos įmokų bazė",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      {
+        parameter: "Metinė VSD įmokų bazės riba — 43 VDU",
+        seeded: lt.selfEmployed.socialCeiling,
+        published: 90681.84,
+        source: "Sodra — 43 × 2 108,88 Eur VDU, 2025 m.",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      {
+        parameter: "Minimali mėnesinė alga, nuo kurios PSD mokama bet kokiu atveju",
+        seeded: lt.selfEmployed.minimumHealthBaseMonthly,
+        published: 1038,
+        source: "LRV 2024 m. nutarimas dėl MMA nuo 2025 m. sausio 1 d.",
+        url: "https://socmin.lrv.lt/",
+      },
+      {
+        parameter: "Valstybinio socialinio draudimo įmoka (VSD)",
+        // the same rate the employee pays, which is why it sits here once
+        seeded: lt.pensionRate,
+        published: 0.1252,
+        source: "Sodra — 2025 m. įmokų tarifai",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      {
+        parameter: "Privalomojo sveikatos draudimo įmoka (PSD)",
+        seeded: lt.healthRate,
+        published: 0.0698,
+        source: "Sveikatos draudimo įstatymas 17 str. — 6,98 proc.",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      {
+        parameter: "Darbuotojo VSD įmokų „lubos“ — 60 VDU",
+        seeded: lt.socialCeiling,
+        published: 126532.8,
+        source: "Sodra — 60 × 2 108,88 Eur VDU, 2025 m.",
+        url: "https://sodra.lt/",
+      },
+      {
+        parameter: "Darbdavio įmokos pagal neterminuotą sutartį",
+        seeded: lt.employerRate,
+        published: 0.0177,
+        source: "Sodra — 2025 m. įmokų tarifai draudėjams",
+        url: "https://sodra.lt/",
+      },
+      {
+        parameter: "Neapmokestinamasis pajamų dydis — didžiausias mėnesio dydis",
+        seeded: lt.exemption.max,
+        published: 747,
+        source: "GPMĮ 20 str. 1 d., 2025 m.",
+        url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokestis2",
+      },
+      {
+        parameter: "NPD formulės koeficientai — 0,49 nuo MMA ir 0,18 nuo 642 Eur",
+        seeded: [lt.exemption.taper, lt.exemption.upperTaper, lt.exemption.upperOffset],
+        published: [0.49, 0.18, 642],
+        source: "GPMĮ 20 str. 2–3 d., 2025 m. redakcija",
+        url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokestis2",
+      },
+    ],
+  },
   {
     code: "CZ",
     section: "selfEmployed",

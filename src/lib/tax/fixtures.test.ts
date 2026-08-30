@@ -1231,6 +1231,522 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "чл. 22в ЗДДФЛ (данъчно облекчение за деца, 12 000 лв. за две)",
   },
+  // Lithuania's three corners: the band where the tax-exempt amount is still
+  // shrinking, the income where it has gone, and the point past both ceilings
+  // — where the 12.52% social insurance has stopped and the 6.98% health
+  // contribution has not, which is the asymmetry a single 19.5% rate hides.
+  {
+    code: "LT",
+    gross: 18000,
+    // NPD = 747 - 0.49 x (1,500 - 1,038) = 520.62 a month, so 6,247.44 of the
+    // year is exempt and 11,752.56 meets the 20% rate
+    expectedNet: 12139,
+    expectedTax: 2351,
+    expectedContributions: 3510,
+    tolerance: 0.6,
+    source: "GPMĮ 20 str. (NPD formulė 2025 m.) + Sodra 2025 m. tarifai",
+  },
+  {
+    code: "LT",
+    gross: 60000,
+    // €5,000 a month is past €2,864.22, so there is no exempt amount left and
+    // the whole 19.5% and 20% fall on the gross
+    expectedNet: 36300,
+    expectedTax: 12000,
+    expectedContributions: 11700,
+    expectedEmployerCost: 61062,
+    tolerance: 0.6,
+    source: "GPMĮ 6 str. 1 d. + Sodra 2025 m. tarifai (VSD 12,52%, PSD 6,98%, darbdavio 1,77%)",
+  },
+  {
+    code: "LT",
+    gross: 150000,
+    // 60 VDU is €126,532.80: VSD stops there at 15,841.91 while PSD runs on the
+    // whole 150,000, and the 23,467.20 above the same threshold meets 32%
+    expectedNet: 90872,
+    expectedTax: 32816,
+    expectedContributions: 26312,
+    tolerance: 0.6,
+    source: "GPMĮ 6 str. 1 d. (32% virš 60 VDU) + Sodra 2025 m. įmokų „lubos“",
+  },
+  // Latvia on both sides of a ceiling that only the employer feels. The 2025
+  // reform is what these pin: one flat non-taxable minimum instead of a taper,
+  // two rates instead of three, and 10.5% withheld from the employee all the
+  // way up.
+  {
+    code: "LV",
+    gross: 60000,
+    // 6,300 of contributions and 6,120 of non-taxable minimum leave 47,580 at
+    // 25.5%
+    expectedNet: 41567,
+    expectedTax: 12133,
+    expectedContributions: 6300,
+    expectedEmployerCost: 74154,
+    tolerance: 0.6,
+    source: "IIN likums 15. p. (25,5%) + VSAOI 10,5% + neapliekamais minimums 510 EUR/mēn.",
+  },
+  {
+    code: "LV",
+    gross: 30000,
+    household: TWO_CHILDREN,
+    // two dependants are €6,000 a year on top of the €6,120, so €12,120 of the
+    // base is gone before the rate touches it
+    expectedNet: 23094,
+    expectedTax: 3756,
+    expectedContributions: 3150,
+    tolerance: 0.6,
+    source: "IIN likums 13. p. 1. d. 1) apakšp. — 250 EUR mēnesī par apgādājamo",
+  },
+  {
+    code: "LV",
+    gross: 150000,
+    // past €105,300: the employee's 10.5% carries on as solidarity tax on the
+    // whole 150,000, while the employer's 23.59% stops and the 14.5% left of
+    // the 25% solidarity rate takes over
+    expectedNet: 99865,
+    expectedTax: 34385,
+    expectedContributions: 15750,
+    expectedEmployerCost: 181322,
+    tolerance: 0.6,
+    source: "Solidaritātes nodokļa likums 6. p. (25%) + IIN 33% virš 105 300 EUR",
+  },
+  // Slovakia's two tapers and its one ceiling. The allowance and the child
+  // bonus both start shrinking within €314 of each other, so the middle of the
+  // Slovak curve is where three of these four sit.
+  {
+    code: "SK",
+    gross: 30000,
+    // tax base 25,980 is €554 past the threshold, so the allowance is
+    // 12,110.36 - 6,495 = 5,615.36 rather than the full 5,753.79
+    expectedNet: 22111,
+    expectedTax: 3869,
+    expectedContributions: 4020,
+    tolerance: 0.6,
+    source: "§11 ods. 2 písm. b) zákona č. 595/2003 Z. z. — 12 110,36 − (ZD / 4)",
+  },
+  {
+    code: "SK",
+    gross: 30000,
+    household: TWO_CHILDREN,
+    // €2,400 of bonus less a tenth of the €240 by which the base passes
+    // €25,740, so €2,376 — and well under the 36% of base two children cap it at
+    expectedNet: 24487,
+    expectedTax: 1493,
+    expectedContributions: 4020,
+    tolerance: 0.6,
+    source: "§33 ods. 8 zákona č. 595/2003 Z. z. — zníženie o 1/10 zo základu dane nad 25 740 €",
+  },
+  {
+    code: "SK",
+    gross: 60000,
+    // past €48,441.43 of tax base: no allowance left and 3,518.57 of it at 25%
+    expectedNet: 41876,
+    expectedTax: 10084,
+    expectedContributions: 8040,
+    expectedEmployerCost: 81720,
+    tolerance: 0.6,
+    source: "§15 zákona č. 595/2003 Z. z. (19/25%) + sadzby poistného 2025",
+  },
+  {
+    code: "SK",
+    gross: 250000,
+    // above eleven average wages the 9.4% social contribution has stopped at
+    // 17,743.44 while the 4% health contribution runs on the whole 250,000 —
+    // and the employer's 24.4% stops where its 11.8% does not
+    expectedNet: 169599,
+    expectedTax: 52658,
+    expectedContributions: 27743,
+    expectedEmployerCost: 325557,
+    tolerance: 0.6,
+    source: "Sociálna poisťovňa — maximálny vymeriavací základ 15 730 € mesačne v roku 2025",
+  },
+  // Slovenia through all five bands and both of its flat health charges. The
+  // low-income fixture is the one that matters most: the increased general
+  // allowance is the steepest thing in the Slovenian curve and nothing else
+  // here would catch a mistranscribed coefficient.
+  {
+    code: "SI",
+    gross: 15000,
+    // €15,000 is under €16,832, so the allowance is 5,260 + (19,736.99 −
+    // 1.17259 × 15,000) = 7,408.14 and only 4,126.86 meets the 16% band
+    expectedNet: 10429,
+    expectedTax: 660,
+    expectedContributions: 3911,
+    tolerance: 0.6,
+    source: "Pravilnik (Ur. l. RS 108/24) — povečana splošna olajšava za leto 2025",
+  },
+  {
+    code: "SI",
+    gross: 30000,
+    household: TWO_CHILDREN,
+    // the first two children are worth 2,838.30 and 3,085.52 — added, not
+    // averaged, which is what the statute's per-child table means
+    expectedNet: 20455,
+    expectedTax: 2169,
+    expectedContributions: 7376,
+    tolerance: 0.6,
+    source: "ZDoh-2 114. člen — posebna olajšava za vzdrževane otroke, zneski za 2025",
+  },
+  {
+    code: "SI",
+    gross: 60000,
+    // 23.1% of contributions and a flat €5,260 leave 40,880, which reaches the
+    // third band; the €446.04 health charge comes off the net after the tax
+    expectedNet: 35021,
+    expectedTax: 10673,
+    expectedContributions: 14306,
+    expectedEmployerCost: 70260,
+    tolerance: 0.6,
+    source: "FURS — lestvica za odmero dohodnine za leto 2025 + stopnje prispevkov od 1. 7. 2025",
+  },
+  {
+    code: "SI",
+    gross: 120000,
+    // into the 50% band, which starts at €78,016.32 of tax base — there is no
+    // ceiling on the contributions on the way there
+    expectedNet: 62974,
+    expectedTax: 28860,
+    expectedContributions: 28166,
+    expectedEmployerCost: 140520,
+    tolerance: 0.6,
+    source: "FURS — lestvica za odmero dohodnine za leto 2025, peti razred",
+  },
+  // Croatia with the surtax gone and the rates local: the same household under
+  // the statutory pair and under Zagreb's, then the low-pay relief and the
+  // children's coefficients, then both ceilings at once.
+  {
+    code: "HR",
+    gross: 60000,
+    // €40,800 of base at the statutory 20%, since no local decision was taken
+    // in most of the country
+    expectedNet: 39840,
+    expectedTax: 8160,
+    expectedContributions: 12000,
+    expectedEmployerCost: 69900,
+    tolerance: 0.6,
+    source: "Zakon o porezu na dohodak čl. 19 — zadane stope 20% i 30%",
+  },
+  {
+    code: "HR",
+    gross: 60000,
+    household: { region: "ZG" },
+    // the same base in Zagreb, which set its rates at the top of the band the
+    // statute allows a city of its size
+    expectedNet: 38616,
+    expectedTax: 9384,
+    expectedContributions: 12000,
+    tolerance: 0.6,
+    source: "NN 28/2025 — Odluka o visini poreznih stopa Grada Zagreba (23% / 33%)",
+  },
+  {
+    code: "HR",
+    gross: 12000,
+    // €1,000 a month: the first-pillar base is cut by €150 a month, so the
+    // pension contribution is 2,130 rather than the flat 2,400
+    expectedNet: 9336,
+    expectedTax: 534,
+    expectedContributions: 2130,
+    tolerance: 0.6,
+    source: "Zakon o doprinosima — umanjenje mjesečne osnovice za I. stup, do 300 € do 1.300 € plaće",
+  },
+  {
+    code: "HR",
+    gross: 24000,
+    household: TWO_CHILDREN,
+    // coefficients 0.5 and 0.7 on top of the basic 1.0 make the allowance
+    // €1,320 a month — more than half of this salary
+    expectedNet: 18528,
+    expectedTax: 672,
+    expectedContributions: 4800,
+    tolerance: 0.6,
+    source: "Zakon o porezu na dohodak čl. 14 — koeficijenti osobnog odbitka za djecu",
+  },
+  {
+    code: "HR",
+    gross: 150000,
+    // past both: the pension base stops at €129,456 while the €60,000 threshold
+    // puts the rest of the base on the higher rate
+    expectedNet: 95036,
+    expectedTax: 29073,
+    expectedContributions: 25891,
+    expectedEmployerCost: 174750,
+    tolerance: 0.6,
+    source: "Naredba NN 137/2024 — najviša godišnja osnovica 129.456,00 €",
+  },
+  // Hungary, where the only progressive thing in the system is the family
+  // allowance. The third of these is the one worth having: three children on an
+  // ordinary wage pay neither income tax nor social insurance, because the
+  // allowance the tax base could not absorb is spent against the contribution.
+  {
+    code: "HU",
+    gross: 12000000,
+    // one flat 15% on the gross and 18.5% beside it, with nothing taken off
+    // either
+    expectedNet: 7980000,
+    expectedTax: 1800000,
+    expectedContributions: 2220000,
+    expectedEmployerCost: 13560000,
+    tolerance: 0.6,
+    source: "1995. évi CXVII. tv. 8. § (szja 15%) + 2019. évi CXXII. tv. (tb-járulék 18,5%)",
+  },
+  {
+    code: "HU",
+    gross: 12000000,
+    household: TWO_CHILDREN,
+    // 200,000 Ft a month for each of two children is 4,800,000 off the base,
+    // worth exactly 30,000 Ft of tax a month each
+    expectedNet: 8700000,
+    expectedTax: 1080000,
+    expectedContributions: 2220000,
+    tolerance: 0.6,
+    source: "1995. évi CXVII. tv. 29/A. § — családi kedvezmény 2025. július 1-től",
+  },
+  {
+    code: "HU",
+    gross: 3600000,
+    household: { children: 3 },
+    // 11,880,000 Ft of allowance against 3,600,000 Ft of pay: the tax base is
+    // gone and the 8,280,000 left over is worth more against the contribution
+    // than the contribution itself, so this household pays nothing
+    expectedNet: 3600000,
+    expectedTax: 0,
+    expectedContributions: 0,
+    tolerance: 0.6,
+    source: "2019. évi CXXII. tv. 34. § — családi járulékkedvezmény, a járulék erejéig",
+  },
+  // Greece: the credit while it is still shrinking, the children that raise it,
+  // the income where it has run out, and the ceiling above that.
+  {
+    code: "GR",
+    gross: 30000,
+    // taxable 25,989.90 is 13,989.90 past €12,000, so €279.80 of the €777 is
+    // gone and €497.20 is set against a €4,777.17 bill
+    expectedNet: 21710,
+    expectedTax: 4280,
+    expectedContributions: 4010,
+    expectedEmployerCost: 36537,
+    tolerance: 0.6,
+    source: "άρθρα 15 και 16 ν. 4172/2013 — κλίμακα και μείωση φόρου",
+  },
+  {
+    code: "GR",
+    gross: 30000,
+    household: TWO_CHILDREN,
+    // two children raise the credit to €1,120 before the same €279.80 comes
+    // off it — the reduction is on income, not on the number of children
+    expectedNet: 22053,
+    expectedTax: 3937,
+    expectedContributions: 4010,
+    tolerance: 0.6,
+    source: "άρθρο 16 ν. 4172/2013 — μείωση φόρου με δύο εξαρτώμενα τέκνα",
+  },
+  {
+    code: "GR",
+    gross: 60000,
+    // the credit is exhausted before this income: €777 less €799.60 is nothing
+    // rather than a negative, and the whole 44% band bill stands
+    expectedNet: 37209,
+    expectedTax: 14771,
+    expectedContributions: 8020,
+    expectedEmployerCost: 73074,
+    tolerance: 0.6,
+    source: "άρθρο 16 ν. 4172/2013 — εξάντληση της μείωσης φόρου",
+  },
+  {
+    code: "GR",
+    gross: 120000,
+    // above €7,572.62 a month both contributions stop, so the employee's
+    // 13.367% is charged on 90,871.44 and not on the other 29,128.56
+    expectedNet: 68498,
+    expectedTax: 39355,
+    expectedContributions: 12147,
+    expectedEmployerCost: 139801,
+    tolerance: 0.6,
+    source: "e-ΕΦΚΑ — ανώτατο όριο ασφαλιστέων αποδοχών 7.572,62 € για το 2025",
+  },
+  // Finland at four points on the credit's path: still whole, unwinding at the
+  // first rate, unwinding at the second, and with church tax added on top of
+  // the same base. Each is worked from the state scale, the average municipal
+  // rate and the four contributions, in that order.
+  {
+    code: "FI",
+    gross: 25000,
+    // net earned income of 22,105 is below €24,250, so the whole €3,225 stands
+    // and nearly wipes out the 4,510.66 of tax and medical care contribution
+    expectedNet: 21409,
+    expectedTax: 1221,
+    expectedContributions: 2370,
+    tolerance: 0.6,
+    source: "TVL 125 § (työtulovähennys) + valtion tuloveroasteikko 2025",
+  },
+  {
+    code: "FI",
+    gross: 60000,
+    // 2.22% of the 18,300 between the thresholds and 3.44% of the 11,552 above
+    // the second take €803.65 off the credit, leaving €2,421.35
+    expectedNet: 40912,
+    expectedTax: 13367,
+    expectedContributions: 5721,
+    expectedEmployerCost: 72030,
+    tolerance: 0.6,
+    source: "TVL 125 § — vähennyksen pieneneminen 2,22% ja 3,44%",
+  },
+  {
+    code: "FI",
+    gross: 60000,
+    household: { region: "AVGC" },
+    // the same household in a church: 1.38% of the same 54,102 taxable income,
+    // and the credit is already spent so none of it comes back
+    expectedNet: 40165,
+    expectedTax: 14113,
+    expectedContributions: 5721,
+    tolerance: 0.6,
+    source: "Kirkollisveroprosentti keskimäärin 1,38 (Veronmaksajain Keskusliitto 2025)",
+  },
+  {
+    code: "FI",
+    gross: 120000,
+    // into the 41.75% band with the credit almost gone — €534.44 of it left —
+    // and the broadcasting tax flat at its €160 ceiling
+    expectedNet: 68901,
+    expectedTax: 39648,
+    expectedContributions: 11451,
+    expectedEmployerCost: 144060,
+    tolerance: 0.6,
+    source: "valtion tuloveroasteikko 2025 + yle-vero 2,5% enintään 160 €",
+  },
+  // Cyprus: the zero band, the ordinary case, and the point above the insurable
+  // ceiling where one contribution has stopped and the other has not.
+  {
+    code: "CY",
+    gross: 25000,
+    // only €2,637.50 of this salary is past €19,500 once contributions come off
+    expectedNet: 21610,
+    expectedTax: 528,
+    expectedContributions: 2863,
+    tolerance: 0.6,
+    source: "s.5 Income Tax Law 118(I)/2002 — bands and rates for 2025",
+  },
+  {
+    code: "CY",
+    gross: 60000,
+    expectedNet: 44306,
+    expectedTax: 8824,
+    expectedContributions: 6870,
+    expectedEmployerCost: 69240,
+    tolerance: 0.6,
+    source: "Social Insurance Law — 8.8% employee, 2.65% GHS, employer 15.4%",
+  },
+  {
+    code: "CY",
+    gross: 120000,
+    // social insurance stops at €66,612 of pay while GHS runs on the whole
+    // 120,000 — and on the employer's side the 2% cohesion fund does too
+    expectedNet: 82238,
+    expectedTax: 28720,
+    expectedContributions: 9042,
+    expectedEmployerCost: 132874,
+    tolerance: 0.6,
+    source: "Social Insurance Services — maximum insurable emoluments €66,612 for 2025",
+  },
+  // Malta on all three of its tables, and on both sides of the Class 1 ceiling.
+  {
+    code: "MT",
+    gross: 20000,
+    // single rates: 25% of the whole 20,000 less the €3,400 subtraction
+    expectedNet: 16400,
+    expectedTax: 1600,
+    expectedContributions: 2000,
+    tolerance: 0.6,
+    source: "Art. 56 Income Tax Act — single rates, basis year 2025",
+  },
+  {
+    code: "MT",
+    gross: 20000,
+    household: TWO_CHILDREN,
+    // the same income under the parent rates, where the subtraction is €3,700
+    expectedNet: 16700,
+    expectedTax: 1300,
+    expectedContributions: 2000,
+    tolerance: 0.6,
+    source: "Art. 56(1)(c) Income Tax Act — parent rates, basis year 2025",
+  },
+  {
+    code: "MT",
+    gross: 60000,
+    // the Class 1 contribution has stopped at €2,830.36, which 10% of this
+    // salary would have passed twice over
+    expectedNet: 45570,
+    expectedTax: 11600,
+    expectedContributions: 2830,
+    expectedEmployerCost: 62830,
+    tolerance: 0.6,
+    source: "Department of Social Security — Class 1 maximum for those born after 1962",
+  },
+  {
+    code: "MT",
+    gross: 60000,
+    household: { maritalStatus: "married", spouseGrossAnnual: 20000 },
+    // a joint assessment on €80,000 under the married table, while the two
+    // contributions are capped separately — 2,830.36 and 2,000
+    expectedNet: 57720,
+    expectedTax: 17450,
+    expectedContributions: 4830,
+    tolerance: 0.6,
+    source: "Art. 49 and 56 Income Tax Act — joint computation at married rates",
+  },
+  // Luxembourg through the narrow steps, the credit's withdrawal, the splitting
+  // of class 2, and the point past both the contribution ceiling and the
+  // surcharge threshold.
+  {
+    code: "LU",
+    gross: 30000,
+    // still inside the flat part of both credits, which together are worth
+    // €792 against a €1,390.89 bill
+    expectedNet: 25780,
+    expectedTax: 599,
+    expectedContributions: 3621,
+    tolerance: 0.6,
+    source: "Tarif de base 2025 (art. 118 LIR) + CIS et CI-CO2 salarié 2025",
+  },
+  {
+    code: "LU",
+    gross: 60000,
+    // €52,350 of taxable income reaches the 38% step, and the credits are
+    // half withdrawn — €300 and €96 rather than €600 and €192
+    expectedNet: 44267,
+    expectedTax: 8376,
+    expectedContributions: 7356,
+    expectedEmployerCost: 67176,
+    tolerance: 0.6,
+    source: "Tarif de base 2025 + contribution au fonds pour l'emploi 7%",
+  },
+  {
+    code: "LU",
+    gross: 60000,
+    household: { maritalStatus: "married", spouseGrossAnnual: 40000 },
+    // class 2: €86,910 of taxable income is halved, taxed at €5,210.10 and
+    // doubled — where class 1 on the same total would have taken far more
+    expectedNet: 77815,
+    expectedTax: 9962,
+    expectedContributions: 12223,
+    expectedEmployerCost: 111960,
+    tolerance: 0.6,
+    source: "art. 119 et 121 LIR — imposition collective, classe 2",
+  },
+  {
+    code: "LU",
+    gross: 200000,
+    // past €162,224.40 the pension and sickness contributions stop while the
+    // long-term care contribution runs on the whole 200,000, and the surcharge
+    // is 9% of the tax rather than 7%
+    expectedNet: 115012,
+    expectedTax: 64376,
+    expectedContributions: 20612,
+    expectedEmployerCost: 219402,
+    tolerance: 0.6,
+    source: "Plafond cotisable 5 × SSM + contribution au fonds pour l'emploi 9% au-delà de 150 000 €",
+  },
 ];
 
 checkAgainstSources(
@@ -1251,6 +1767,270 @@ checkAgainstSources(
 // change, not calculator noise.
 
 const selfEmployedFixtures: Fixture[] = [
+  // Lithuania across all three parts of the credit: flat at 5%, unwinding, and
+  // spent. The contribution base is 90% of the profit each time, which is what
+  // separates the three figures from a plain percentage of revenue.
+  {
+    code: "LT",
+    gross: 20000,
+    // 14,000 of profit is under €20,000, so the credit is the full 10 points
+    // and the tax is 5% of it; contributions run on 12,600
+    expectedNet: 16843,
+    expectedTax: 700,
+    expectedContributions: 2457,
+    tolerance: 0.6,
+    source: "GPMĮ 18-2 str. (pajamų mokesčio kreditas) + Sodra: 90% bazė, VSD 12,52%, PSD 6,98%",
+  },
+  {
+    code: "LT",
+    gross: 40000,
+    // 28,000 of profit is 8,000 into the unwinding, so the credit is worth
+    // 4.667 points and the effective rate 10.33%
+    expectedNet: 32193,
+    expectedTax: 2893,
+    expectedContributions: 4914,
+    tolerance: 0.6,
+    source: "GPMĮ 18-2 str. — kreditas mažėja 2/300 000 už kiekvieną eurą virš 20 000",
+  },
+  {
+    code: "LT",
+    gross: 60000,
+    // 42,000 of profit is past €35,000, where the credit is gone and the
+    // statutory 15% is what is actually paid
+    expectedNet: 46329,
+    expectedTax: 6300,
+    expectedContributions: 7371,
+    tolerance: 0.6,
+    source: "GPMĮ 6 str. (15% individualiai veiklai) + 30% išlaidų atskaitymas, GPMĮ 18 str. 12 d.",
+  },
+  {
+    code: "LV",
+    gross: 60000,
+    // 31.07% of the €8,880 minimum base is 2,759.02, and the 51,120 above it
+    // meets pension insurance alone at 10% — 7,871.02 in all, which is 13% of
+    // the income rather than the 31% the headline rate suggests
+    expectedNet: 40397,
+    expectedTax: 11732,
+    expectedContributions: 7871,
+    tolerance: 0.6,
+    source: "Par valsts sociālo apdrošināšanu 14. p. — 31,07% no minimālā objekta, 10% no pārsnieguma",
+  },
+  {
+    code: "LV",
+    gross: 6000,
+    // under twelve minimum wages nothing but the 10% pension contribution is
+    // owed, and the non-taxable minimum swallows the rest of the base
+    expectedNet: 5400,
+    expectedTax: 0,
+    expectedContributions: 600,
+    tolerance: 0.6,
+    source: "Par valsts sociālo apdrošināšanu 14. p. 2. d. — tikai pensiju apdrošināšana",
+  },
+  {
+    code: "SK",
+    gross: 60000,
+    // expenses stop at the €20,000 cap rather than the 60% that would be
+    // 36,000; the 40,000 left divided by 1.486 is a contribution base of
+    // 26,917.90, and the allowance is still tapering on what remains
+    expectedNet: 42918,
+    expectedTax: 4121,
+    expectedContributions: 12961,
+    tolerance: 0.6,
+    source: "§6 ods. 10 zákona č. 595/2003 Z. z. (60%, max 20 000 €) + odvody SZČO 33,15% a 15%",
+  },
+  {
+    code: "SK",
+    gross: 12000,
+    // the profit divided by 1.486 is only 3,230, so the minimum base of
+    // €8,580 takes over and the contributions are more than a third of what
+    // the business earned
+    expectedNet: 7869,
+    expectedTax: 0,
+    expectedContributions: 4131,
+    tolerance: 0.6,
+    source: "Sociálna poisťovňa — minimálny vymeriavací základ 715 € mesačne v roku 2025",
+  },
+  {
+    code: "SI",
+    gross: 60000,
+    // 40.2% of the whole profit, since it sits between the two bounds, then the
+    // scale on the 35,880 that is left
+    expectedNet: 28147,
+    expectedTax: 7287,
+    expectedContributions: 24566,
+    tolerance: 0.6,
+    source: "ZPIZ-2 in ZZVZZ — 38,2% prispevkov samozaposlenega + 2% za dolgotrajno oskrbo",
+  },
+  {
+    code: "SI",
+    gross: 12000,
+    // under the minimum base of €17,243.40 a year the contribution stops being
+    // a rate: €6,931.85 is owed on €12,000 of profit, and the allowance then
+    // wipes out the tax entirely
+    expectedNet: 4622,
+    expectedTax: 0,
+    expectedContributions: 7378,
+    tolerance: 0.6,
+    source: "Najnižja osnova za prispevke samozaposlenih — 60% povprečne plače, 1.436,95 € mesečno",
+  },
+  {
+    code: "HR",
+    gross: 60000,
+    // 36.5% on the whole of it, since the income is above the prescribed base
+    // and below the ceiling, then the statutory 20% on what is left
+    expectedNet: 31920,
+    expectedTax: 6180,
+    expectedContributions: 21900,
+    tolerance: 0.6,
+    source: "Zakon o doprinosima — 20% MIO i 16,5% zdravstveno za samostalnu djelatnost",
+  },
+  {
+    code: "HR",
+    gross: 10000,
+    // below the prescribed €14,024.40 the contribution stops being a rate:
+    // €5,118.91 is owed whatever the trade earned, and the allowance then
+    // leaves no tax at all
+    expectedNet: 4881,
+    expectedTax: 0,
+    expectedContributions: 5119,
+    tolerance: 0.6,
+    source: "Naredba NN 137/2024 — osnovica za obrt na dohodak, koeficijent 0,65 (1.168,70 €)",
+  },
+  {
+    code: "HU",
+    gross: 12000000,
+    // 60% of revenue is income; the first 1,744,800 Ft of it is free of tax but
+    // not of the 18.5% and 13% charged on the whole 7,200,000
+    expectedNet: 8913720,
+    expectedTax: 818280,
+    expectedContributions: 2268000,
+    tolerance: 0.6,
+    source: "1995. évi CXVII. tv. 53. § (40% költséghányad) és 1. sz. melléklet 4.48. pont",
+  },
+  {
+    code: "HU",
+    gross: 4000000,
+    // 2,400,000 Ft of income is below both floors, so the contributions are
+    // charged on the minimum wage and on 112.5% of it instead — 1,155,930 Ft on
+    // a trade that earned 2.4 million
+    expectedNet: 2745790,
+    expectedTax: 98280,
+    expectedContributions: 1155930,
+    tolerance: 0.6,
+    source: "2019. évi CXXII. tv. 40. § — átalányadózó egyéni vállalkozó járulékminimuma",
+  },
+  {
+    code: "GR",
+    gross: 30000,
+    // the contribution is €3,055.80 whatever the income, and no credit is set
+    // against the tax
+    expectedNet: 21900,
+    expectedTax: 5044,
+    expectedContributions: 3056,
+    tolerance: 0.6,
+    source: "e-ΕΦΚΑ — 1η ασφαλιστική κατηγορία 244,65 € μηνιαίως συν 10 € ανεργίας",
+  },
+  {
+    code: "GR",
+    gross: 60000,
+    // the same €3,055.80 on twice the income: where an employee would have paid
+    // €8,020 the freelancer pays a flat sum, which is the whole difference
+    // between the two Greek regimes at this level
+    expectedNet: 39989,
+    expectedTax: 16955,
+    expectedContributions: 3056,
+    tolerance: 0.6,
+    source: "άρθρο 15 ν. 4172/2013 — κλίμακα χωρίς μείωση φόρου για επιχειρηματική δραστηριότητα",
+  },
+  {
+    code: "FI",
+    gross: 30000,
+    // YEL at 24.10% and the entrepreneur's own 1.04% come to 7,542 before any
+    // tax is computed — a quarter of the business income, and the single
+    // biggest difference from a Finnish payslip
+    expectedNet: 20897,
+    expectedTax: 1331,
+    expectedContributions: 7771,
+    tolerance: 0.6,
+    source: "YEL-maksu 24,10% alle 53-vuotiaalle + yrittäjän päivärahamaksu 1,04%",
+  },
+  {
+    code: "FI",
+    gross: 60000,
+    // the work income credit reaches business income too, so the only thing
+    // separating this from the employee at the same gross is which insurance
+    // was bought
+    expectedNet: 34936,
+    expectedTax: 9504,
+    expectedContributions: 15560,
+    tolerance: 0.6,
+    source: "TVL 125 § — työtulovähennys myös elinkeinotoiminnan ansiotulo-osuudesta",
+  },
+  {
+    code: "CY",
+    gross: 60000,
+    // 20.6% of contributions is €12,360, but only €12,000 of it — a fifth of
+    // income — is deductible, so €360 is taxed as though it had been kept
+    expectedNet: 40355,
+    expectedTax: 7285,
+    expectedContributions: 12360,
+    tolerance: 0.6,
+    source: "s.14 Income Tax Law 118(I)/2002 — deduction limited to one fifth of income",
+  },
+  {
+    code: "CY",
+    gross: 30000,
+    // the same cap at half the income: €6,180 paid, €6,000 allowed
+    expectedNet: 22920,
+    expectedTax: 900,
+    expectedContributions: 6180,
+    tolerance: 0.6,
+    source: "Social Insurance Services — self-employed 16.6% and GHS 4.0% for 2025",
+  },
+  {
+    code: "MT",
+    gross: 20000,
+    // Class 2 is a straight 15% while the income is under the maximum
+    expectedNet: 15400,
+    expectedTax: 1600,
+    expectedContributions: 3000,
+    tolerance: 0.6,
+    source: "Social Security Act, Class 2 — 15% of net income",
+  },
+  {
+    code: "MT",
+    gross: 60000,
+    // past €28,303.35 the contribution stops at €4,245.50, so a larger Maltese
+    // business pays no more social security than a middling one
+    expectedNet: 44155,
+    expectedTax: 11600,
+    expectedContributions: 4246,
+    tolerance: 0.6,
+    source: "Department of Social Security — Class 2 maximum income for 2025",
+  },
+  {
+    code: "LU",
+    gross: 60000,
+    // both halves of pension and sickness — 22.1% against an employee's 11.05%
+    // — and no flat-rate work expenses, since those belong to a salary
+    expectedNet: 39905,
+    expectedTax: 6108,
+    expectedContributions: 13986,
+    tolerance: 0.6,
+    source: "CCSS — cotisations de l'indépendant: pension 16%, maladie 6,1%",
+  },
+  {
+    code: "LU",
+    gross: 20000,
+    // below the minimum social wage the base stops falling: €32,444.88 is what
+    // is charged, so the contributions come to more than a third of the profit
+    // and the tax to nothing at all
+    expectedNet: 12489,
+    expectedTax: 0,
+    expectedContributions: 7511,
+    tolerance: 0.6,
+    source: "CCSS — assiette minimale égale au salaire social minimum, 2.703,74 € par mois",
+  },
   {
     code: "AT",
     gross: 60000,
