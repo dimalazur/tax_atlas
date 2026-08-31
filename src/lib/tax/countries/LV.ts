@@ -2,17 +2,36 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
 // Latvia — a ceiling the employee never actually reaches
 // ---------------------------------------------------------------------------
 
+/**
+ * What the year leaves untaxed. Since 2025 it is one figure for everyone; before
+ * that it was withdrawn as income rose, and the withdrawal is the whole
+ * difference between the two shapes — a Latvian on twice the minimum wage in
+ * 2024 kept barely half the allowance a Latvian on the minimum wage kept.
+ */
+export type LVNonTaxable =
+  | { kind: "flat"; monthly: number }
+  | {
+      kind: "differentiated";
+      /** the most the year grants, before any of it is taken back */
+      maxAnnual: number;
+      /** the annual income up to which that maximum is granted whole */
+      fullTo: number;
+      /** the annual income at which nothing is left */
+      zeroAt: number;
+      /** what each further euro costs, as the Cabinet publishes the coefficient */
+      k: number;
+    };
+
 export interface LVParams {
   brackets: Bracket[];
-  /** the same amount for everyone since 2025, whatever they earn */
-  nonTaxableMonthly: number;
+  nonTaxable: LVNonTaxable;
   dependantMonthly: number;
   employeeRate: number;
   employerRate: number;
@@ -27,6 +46,29 @@ export interface LVParams {
     pensionRate: number;
     minimumBaseMonthly: number;
   };
+}
+
+/** the flat shape's monthly figure, or null where the year had a slope instead */
+export const flatMonthlyOrNull = (n: LVNonTaxable) => (n.kind === "flat" ? n.monthly : null);
+
+/** the sloped shape, or null where the year had one figure for everyone */
+export const differentiatedOrNull = (n: LVNonTaxable) =>
+  n.kind === "differentiated" ? n : null;
+
+/**
+ * The regulation applies its formula to taxable income — pay less the mandatory
+ * contributions, before this allowance and before the dependant ones — and not
+ * to the gross wage. Ten and a half percent is the whole difference between the
+ * two readings, and it moves where the allowance runs out by about €2,000.
+ */
+function nonTaxableAt(n: LVNonTaxable, afterContributions: number): number {
+  if (n.kind === "flat") return n.monthly * 12;
+  // Both bounds are published, and rounding the coefficient to the five places
+  // the Cabinet prints leaves them seven cents apart at the far end — so where
+  // the allowance stops is read off AImax rather than inferred from the slope.
+  if (afterContributions >= n.zeroAt) return 0;
+  const withdrawn = n.k * Math.max(0, afterContributions - n.fullTo);
+  return Math.max(0, n.maxAnnual - withdrawn);
 }
 
 interface LVPerson {
@@ -65,8 +107,10 @@ function assessLV(p: LVParams, { gross, employmentType, children }: PersonContex
         ? minimumBase * se.rate + (gross - minimumBase) * se.pensionRate
         : gross * se.pensionRate;
 
-  const allowances = (p.nonTaxableMonthly + p.dependantMonthly * children) * 12;
-  const taxable = Math.max(0, gross - social - allowances);
+  const afterContributions = Math.max(0, gross - social);
+  const allowances =
+    nonTaxableAt(p.nonTaxable, afterContributions) + p.dependantMonthly * children * 12;
+  const taxable = Math.max(0, afterContributions - allowances);
   return {
     social,
     allowances,
@@ -114,7 +158,7 @@ const lvParams: LVParams = {
     // the extra three points the 2025 reform put on very high income
     { upTo: null, rate: 0.36 },
   ],
-  nonTaxableMonthly: 510,
+  nonTaxable: { kind: "flat", monthly: 510 },
   dependantMonthly: 250,
   employeeRate: 0.105,
   employerRate: 0.2359,
@@ -124,10 +168,11 @@ const lvParams: LVParams = {
 };
 
 // 2024 is the year before the reform: three rates rather than two, a ceiling of
-// €78,100, a minimum wage of €700 — and a non-taxable minimum that was
-// differentiated, running from €500 down to nothing between €500 and €1,800 a
-// month. That taper is not reconstructed here; the maximum is carried instead,
-// which overstates the allowance for anyone above €1,000 a month.
+// €78,100, a minimum wage of €700 — and a non-taxable minimum that was not one
+// number but a slope. €6,000 a year survived intact only up to €6,000 of taxable
+// income; past that the Cabinet took 0.38462 of every further euro back, and by
+// €21,600 there was nothing left to take. Carrying the maximum, as the
+// reconstruction did, handed a full allowance to incomes the law gave none.
 const lvParams2024: LVParams = {
   ...lvParams,
   brackets: [
@@ -135,7 +180,13 @@ const lvParams2024: LVParams = {
     { upTo: 78100, rate: 0.23 },
     { upTo: null, rate: 0.31 },
   ],
-  nonTaxableMonthly: 500,
+  nonTaxable: {
+    kind: "differentiated",
+    maxAnnual: 6000,
+    fullTo: 6000,
+    zeroAt: 21600,
+    k: 0.38462,
+  },
   socialCeiling: 78100,
   selfEmployed: { ...lvParams.selfEmployed, minimumBaseMonthly: 700 },
 };
@@ -185,7 +236,28 @@ const rules2025: RuleSeed[] = [
 export const LV: CountryModule = {
   country: { code: "LV", name: "Latvia", currency: "EUR", flag: "🇱🇻", active: true },
   calculator: calcLV,
-  rules: [...rules2025, ...priorYear(rules2025, { "": lvParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": lvParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://likumi.lv/ta/id/295500",
+        self_employed: "https://likumi.lv/ta/id/295500",
+      },
+      sourceName: {
+        employee: "MK noteikumi Nr. 676 (2024. gada redakcija)",
+        self_employed: "MK noteikumi Nr. 676 (2024. gada redakcija)",
+      },
+      notes: {
+        "": [
+          "The non-taxable minimum in 2024 was differentiated, not flat: €6,000 a year up to €6,000 of taxable income, withdrawn at the Cabinet's coefficient of 0.38462 per further euro, and nothing at all from €21,600.",
+          "The formula is applied to taxable income — pay after the mandatory contributions, before this allowance and before the dependant ones — rather than to the gross wage.",
+          "Three rates rather than two: 20% to €20,004, 23% to the €78,100 contribution ceiling, and 31% above it, with no further band at €200,000.",
+          "The minimum contribution base for a sole trader was the 2024 minimum wage of €700 a month.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [
@@ -206,8 +278,15 @@ export const LV: CountryModule = {
     }),
     parameters: (params, et) => {
       const p = params as LVParams;
+      const flat = flatMonthlyOrNull(p.nonTaxable);
+      const sloped = differentiatedOrNull(p.nonTaxable);
       return [
-        { label: "Non-taxable minimum", value: `${eur(p.nonTaxableMonthly)} / month` },
+        {
+          label: "Non-taxable minimum",
+          value: flat
+            ? `${eur(flat)} / month`
+            : `${eur0(sloped!.maxAnnual)} a year, gone by ${eur0(sloped!.zeroAt)}`,
+        },
         { label: "Allowance per dependant", value: `${eur(p.dependantMonthly)} / month` },
         ...(et === "employee"
           ? [

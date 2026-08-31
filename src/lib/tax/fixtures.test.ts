@@ -2234,6 +2234,238 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "Maksu- ja Tolliamet — basic exemption €7,848 for 2024, zero above €25,200",
   },
+  // Malta 2024, at each of the three computations and above each one's own
+  // rebate step — the row the 2025 tables no longer have. A single person at
+  // €30,000 is past €19,500, so the subtraction is €2,725 and not the €2,815
+  // that applies just below it.
+  {
+    code: "MT",
+    taxYear: 2024,
+    gross: 30000,
+    expectedNet: 22457.04,
+    expectedTax: 4775,
+    expectedContributions: 2767.96,
+    expectedEmployerCost: 32767.96,
+    tolerance: 0.6,
+    source: "MTCA tax rates, basis year 2024 — single rates; Class 1 capped at €53.23 a week",
+  },
+  {
+    code: "MT",
+    taxYear: 2024,
+    gross: 45000,
+    household: MARRIED,
+    // past the married step at €28,700, where the subtraction falls to €3,905
+    expectedNet: 34887.04,
+    expectedTax: 7345,
+    expectedContributions: 2767.96,
+    expectedEmployerCost: 47767.96,
+    tolerance: 0.6,
+    source: "MTCA tax rates, basis year 2024 — married rates",
+  },
+  {
+    code: "MT",
+    taxYear: 2024,
+    gross: 25000,
+    household: TWO_CHILDREN,
+    // parent rates past their own step at €21,200; 10% of this wage is under
+    // the weekly cap, so the contribution is the rate rather than the ceiling
+    expectedNet: 19300,
+    expectedTax: 3200,
+    expectedContributions: 2500,
+    expectedEmployerCost: 27500,
+    tolerance: 0.6,
+    source: "MTCA tax rates, basis year 2024 — parent rates",
+  },
+  {
+    code: "SK",
+    taxYear: 2024,
+    gross: 30000,
+    // the allowance is already tapering: 11,884.50 less a quarter of a tax base
+    // of 25,980 is 5,389.50, against 2025's larger figures
+    expectedNet: 22067.81,
+    expectedTax: 3912.2,
+    expectedContributions: 4020,
+    // 24.4% social, 0.8% accident and 11% health — the employer's health rate
+    // rose with 2024, not with 2025
+    expectedEmployerCost: 40860,
+    tolerance: 0.6,
+    source: "Finančná správa — §11 zákona č. 595/2003 Z. z. na životnom minime 268,88 € pre rok 2024",
+  },
+  {
+    code: "SK",
+    taxYear: 2024,
+    gross: 24000,
+    household: TWO_CHILDREN,
+    // €140 a month a child in 2024, held only to 27% of the tax base and to no
+    // income taper at all, so the bonus outruns the tax and is refunded
+    expectedNet: 21267.87,
+    expectedTax: -483.87,
+    expectedContributions: 3216,
+    expectedEmployerCost: 32688,
+    tolerance: 0.6,
+    source: "§33 zákona č. 595/2003 Z. z. — daňový bonus 140 € do 18 rokov, 2024",
+  },
+  {
+    code: "SI",
+    taxYear: 2024,
+    gross: 40000,
+    // the 2024 scale before the 5.2% indexation, and the compulsory health
+    // charge at €35 a month with no long-term care insurance yet
+    expectedNet: 24785.2,
+    expectedTax: 5954.8,
+    expectedContributions: 9260,
+    expectedEmployerCost: 46440,
+    tolerance: 0.6,
+    source: "ZDoh-2 lestvica za 2024; obvezni zdravstveni prispevek 35 € mesečno",
+  },
+  {
+    code: "SI",
+    taxYear: 2024,
+    gross: 35000,
+    household: TWO_CHILDREN,
+    // the 2024 child allowances — €2,698.86 and €2,934.11 — before the same
+    // 5.2% uprating that moved the scale
+    expectedNet: 23396.17,
+    expectedTax: 3448.83,
+    expectedContributions: 8155,
+    expectedEmployerCost: 40635,
+    tolerance: 0.6,
+    source: "ZDoh-2 114. člen — olajšavi za prvega in drugega otroka za leto 2024",
+  },
+  {
+    code: "HR",
+    taxYear: 2024,
+    gross: 130000,
+    household: { region: "ZG" },
+    // above the 2024 ceiling of €9,360 a month — six times the €1,560 average
+    // the Naredba names — and above the €50,400 threshold, at Zagreb's own
+    // 23.60% and 35.40%
+    expectedNet: 77794.34,
+    expectedTax: 29741.66,
+    expectedContributions: 22464,
+    expectedEmployerCost: 151450,
+    tolerance: 0.6,
+    source: "NN 150/2023 Naredba za 2024. — prosječna plaća 1.560,00 €; NN 155/2023 stope Grada Zagreba",
+  },
+  {
+    code: "HR",
+    taxYear: 2024,
+    gross: 30000,
+    household: TWO_CHILDREN,
+    // two children raise the allowance coefficient to 2.2, which is €14,784 a
+    // year off the base at 2024's smaller €560
+    expectedNet: 22156.8,
+    expectedTax: 1843.2,
+    expectedContributions: 6000,
+    expectedEmployerCost: 34950,
+    tolerance: 0.6,
+    source: "Zakon o porezu na dohodak čl. 14 — koeficijenti 0,5 i 0,7; odbitak 560 € u 2024.",
+  },
+  {
+    code: "HR",
+    taxYear: 2024,
+    gross: 12000,
+    // inside the low-pay relief: €1,000 a month takes €150 off the first-pillar
+    // base, half of the €300 that a wage at or under €700 takes
+    expectedNet: 9240,
+    expectedTax: 630,
+    expectedContributions: 2130,
+    expectedEmployerCost: 13980,
+    tolerance: 0.6,
+    source: "Zakon o doprinosima čl. 20.a — umanjenje osnovice prvog stupa između 700 i 1.300 €",
+  },
+  {
+    code: "LV",
+    taxYear: 2024,
+    gross: 18000,
+    // inside the withdrawal: taxable income of €16,110 leaves €2,111.49 of the
+    // €6,000, where carrying the maximum would have left all of it
+    expectedNet: 13310.3,
+    expectedTax: 2799.7,
+    expectedContributions: 1890,
+    expectedEmployerCost: 22246.2,
+    tolerance: 0.6,
+    source: "MK noteikumi Nr. 676 — GDNM = 6000 − 0,38462 × (AI − 6000)",
+  },
+  {
+    code: "LV",
+    taxYear: 2024,
+    gross: 30000,
+    // past €21,600 of taxable income, where the allowance is gone entirely and
+    // the second rate of 23% has started
+    expectedNet: 21274.62,
+    expectedTax: 5575.38,
+    expectedContributions: 3150,
+    expectedEmployerCost: 37077,
+    tolerance: 0.6,
+    source: "Par iedzīvotāju ienākuma nodokli 15. p. — 20 % līdz 20 004 €, 23 % virs",
+  },
+  {
+    code: "LV",
+    taxYear: 2024,
+    gross: 12000,
+    household: TWO_CHILDREN,
+    // the withdrawal reads the income before the dependant allowances, so two
+    // children take €6,000 off what is left rather than off what decides it
+    expectedNet: 10627.38,
+    expectedTax: 112.62,
+    expectedContributions: 1260,
+    expectedEmployerCost: 14830.8,
+    tolerance: 0.6,
+    source: "MK noteikumi Nr. 676 — GDNM pirms atvieglojumiem; 250 € mēnesī par apgādājamo",
+  },
+  {
+    code: "LT",
+    taxYear: 2024,
+    gross: 30000,
+    // €2,500 a month is past the 2024 crossing at €2,167, so the exemption is
+    // the second formula's €65.56 a month rather than the first formula's
+    expectedNet: 18307.34,
+    expectedTax: 5842.66,
+    expectedContributions: 5850,
+    expectedEmployerCost: 30531,
+    tolerance: 0.6,
+    source: "GPMĮ 20 str. 2024 m. — NPD = 400 − 0,18 × (alga − 642)",
+  },
+  {
+    code: "LT",
+    taxYear: 2024,
+    gross: 130000,
+    // above sixty times the 2024 average wage: the 32% rate starts at €114,162
+    // and the social insurance stops at the same figure while health does not
+    expectedNet: 78732.36,
+    expectedTax: 27900.56,
+    expectedContributions: 23367.08,
+    expectedEmployerCost: 132301,
+    tolerance: 0.6,
+    source: "GPMĮ 6 str. — 32 % virš 60 VDU (114 162 € 2024 m.)",
+  },
+  {
+    code: "GR",
+    taxYear: 2024,
+    gross: 25000,
+    // contributions a point higher on the two sides together than 2025's, the
+    // credit withdrawn by €20 for each €1,000 above €12,000
+    expectedNet: 18590.28,
+    expectedTax: 2942.98,
+    expectedContributions: 3466.75,
+    expectedEmployerCost: 30572.5,
+    tolerance: 0.6,
+    source: "e-ΕΦΚΑ εγκύκλιος 5/2024 — εισφορές 13,867 % / 22,29 %",
+  },
+  {
+    code: "GR",
+    taxYear: 2024,
+    gross: 40000,
+    household: TWO_CHILDREN,
+    // the credit for two children is €1,120 before the withdrawal takes €449
+    expectedNet: 27620.98,
+    expectedTax: 6832.22,
+    expectedContributions: 5546.8,
+    expectedEmployerCost: 48916,
+    tolerance: 0.6,
+    source: "άρθ. 16 ν. 4172/2013 — μείωση φόρου 1.120 € για δύο τέκνα",
+  },
 ];
 
 checkAgainstSources(
@@ -3150,6 +3382,91 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 3361.05,
     tolerance: 0.6,
     source: "Merkblatt 2.02 Stand 1. Januar 2023, whose bounds the BSV's 2024 sheet confirms",
+  },
+  {
+    code: "MT",
+    taxYear: 2024,
+    gross: 35000,
+    // Class 2's 15% stops at €27,679.35 of income in 2024 — €79.84 a week —
+    // and the single table's step has already passed
+    expectedNet: 24823.1,
+    expectedTax: 6025,
+    expectedContributions: 4151.9,
+    tolerance: 0.6,
+    source: "MTCA Class 2 contribution rates 2024 — SC from €27,679.36",
+  },
+  {
+    code: "SK",
+    taxYear: 2024,
+    gross: 40000,
+    // expenses stop at the €20,000 cap; the base is the €20,000 left over
+    // 1.486, and 2024's health rate for a trader is the same 15% as 2025's
+    expectedNet: 32023.64,
+    expectedTax: 1495.88,
+    expectedContributions: 6480.48,
+    tolerance: 0.6,
+    source: "§6 ods. 10 zákona č. 595/2003 Z. z.; minimálny základ SZČO 652 € mesačne 2024",
+  },
+  {
+    code: "SI",
+    taxYear: 2024,
+    gross: 120000,
+    // above the 2024 ceiling of €7,773.33 a month — three and a half times the
+    // €2,220.95 average wage of 2023, not 2024's
+    expectedNet: 58189.13,
+    expectedTax: 25757.93,
+    expectedContributions: 36052.94,
+    tolerance: 0.6,
+    source: "FURS osnove za prispevke 2024 — najvišja osnova 7.773,33 € mesečno",
+  },
+  {
+    code: "HR",
+    taxYear: 2024,
+    gross: 10000,
+    // below the prescribed base, where a Croatian trade costs a fixed sum: 65%
+    // of the €1,560 average is €1,014 a month, and the allowance swallows the
+    // rest of what is left
+    expectedNet: 5558.68,
+    expectedTax: 0,
+    expectedContributions: 4441.32,
+    tolerance: 0.6,
+    source: "NN 150/2023 Naredba za 2024. — osnovica obrtnika 1.014,00 € mjesečno",
+  },
+  {
+    code: "LV",
+    taxYear: 2024,
+    gross: 60000,
+    // 31.07% of twelve times the 2024 minimum wage of €700, then pension
+    // insurance alone above it; the allowance is long gone at this income
+    expectedNet: 40817.31,
+    expectedTax: 11412.81,
+    expectedContributions: 7769.88,
+    tolerance: 0.6,
+    source: "Par valsts sociālo apdrošināšanu 14. p.; minimālā alga 700 € 2024. gadā",
+  },
+  {
+    code: "LT",
+    taxYear: 2024,
+    gross: 50000,
+    // the credit is spent by €35,000 of profit, so the statutory 15% is what is
+    // actually paid; the contribution base is 90% of that profit
+    expectedNet: 38607.5,
+    expectedTax: 5250,
+    expectedContributions: 6142.5,
+    tolerance: 0.6,
+    source: "GPMĮ 18 str. 12 d.; VSD nuo 90 % pajamų, riba 43 VDU (81 816,10 € 2024 m.)",
+  },
+  {
+    code: "GR",
+    taxYear: 2024,
+    gross: 35000,
+    // the first insurance class was €238.22 a month in 2024 after the 3.46%
+    // price index, plus the €10 unemployment contribution that never moves
+    expectedNet: 25393.67,
+    expectedTax: 6627.69,
+    expectedContributions: 2978.64,
+    tolerance: 0.6,
+    source: "e-ΕΦΚΑ εγκύκλιος 4/2024 — 1η ασφαλιστική κατηγορία 238,22 €",
   },
 ];
 

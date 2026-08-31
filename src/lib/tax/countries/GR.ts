@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -176,7 +176,29 @@ const rules2025: RuleSeed[] = [
 export const GR: CountryModule = {
   country: { code: "GR", name: "Greece", currency: "EUR", flag: "🇬🇷", active: true },
   calculator: calcGR,
-  rules: [...rules2025, ...priorYear(rules2025, { "": grParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": grParams2024 }, {
+      verifiedAt: "2026-08-31",
+      // what moved into 2024 is entirely contributions — the scale and the credit
+      // did not — so both rules are pinned to the circulars that set them, and
+      // both are named for the agency that issued those
+      sourceUrl: {
+        employee: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrapha/egkyklios-5-31012024",
+        self_employed: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrafa/egkyklios-4-30012024",
+      },
+      sourceName: {
+        employee: "e-ΕΦΚΑ, εγκύκλιος 5/2024",
+        self_employed: "e-ΕΦΚΑ, εγκύκλιος 4/2024",
+      },
+      notes: {
+        "": [
+          "Contributions are 2024's, a point higher in total than 2025's: the half-point cut on each side is the healthcare reduction that circular 38/2024 set for 1 January 2025.",
+          "The classes and the ceiling are 2024's, both raised by the 3.46% price index that governed the year; the scale and the tax credit did not move between the two years.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

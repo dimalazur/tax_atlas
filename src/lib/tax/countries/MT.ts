@@ -1,7 +1,7 @@
 import type { CountryResult, HouseholdInput, RuleSeed, TaxRuleDoc } from "../types";
 import { COMMON_ASSUMPTIONS } from "./common";
 import { eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { BracketRow, CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -117,28 +117,41 @@ const mtParams: MTParams = {
 
 // 2024, before the widening announced in the 2025 budget — which was the
 // largest change to the Maltese tables in years, moving the single zero band
-// from €9,100 to €12,000. The contribution ceilings are the current year's,
-// carried rather than transcribed.
+// from €9,100 to €12,000.
+//
+// Each 2024 computation has five rows rather than four, and the extra one is
+// easy to miss because it does not change the rate: the 25% band is cut in two
+// and the subtraction falls at the cut — €2,815 to €2,725 for a single person
+// at €19,500. That step is the tax rebate finishing its withdrawal, and dropping
+// it understates the tax of everyone above the cut by the difference. The 2025
+// widening absorbed the step, which is why the current year has four rows.
 const mtParams2024: MTParams = {
   ...mtParams,
   single: [
     { upTo: 9100, rate: 0, subtract: 0 },
     { upTo: 14500, rate: 0.15, subtract: 1365 },
-    { upTo: 60000, rate: 0.25, subtract: 2815 },
+    { upTo: 19500, rate: 0.25, subtract: 2815 },
+    { upTo: 60000, rate: 0.25, subtract: 2725 },
     { upTo: null, rate: 0.35, subtract: 8725 },
   ],
   married: [
     { upTo: 12700, rate: 0, subtract: 0 },
     { upTo: 21200, rate: 0.15, subtract: 1905 },
-    { upTo: 60000, rate: 0.25, subtract: 4025 },
+    { upTo: 28700, rate: 0.25, subtract: 4025 },
+    { upTo: 60000, rate: 0.25, subtract: 3905 },
     { upTo: null, rate: 0.35, subtract: 9905 },
   ],
   parent: [
     { upTo: 10500, rate: 0, subtract: 0 },
     { upTo: 15800, rate: 0.15, subtract: 1575 },
-    { upTo: 60000, rate: 0.25, subtract: 3155 },
+    { upTo: 21200, rate: 0.25, subtract: 3155 },
+    { upTo: 60000, rate: 0.25, subtract: 3050 },
     { upTo: null, rate: 0.35, subtract: 9050 },
   ],
+  // €53.23 a week in 2024 rather than €54.43, and the Class 2 ceiling the
+  // income at which 15% of it reaches €79.84 a week rather than €81.64
+  classOne: { ...mtParams.classOne, maximum: 2767.96 },
+  classTwo: { ...mtParams.classTwo, maximumIncome: 27679.35 },
 };
 
 const rules2025: RuleSeed[] = [
@@ -198,7 +211,28 @@ const bandRows = (bands: MTBand[]): BracketRow[] => {
 export const MT: CountryModule = {
   country: { code: "MT", name: "Malta", currency: "EUR", flag: "🇲🇹", active: true },
   calculator: calcMT,
-  rules: [...rules2025, ...priorYear(rules2025, { "": mtParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": mtParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://mtca.gov.mt/personal-tax/tax-rates/tax-ratesindividuals/2024",
+        self_employed:
+          "https://mtca.gov.mt/personal-tax/fss/social-security-contribution-rates/class-2---social-security-contribution-rates/2024",
+      },
+      sourceName: {
+        employee: "Malta Tax and Customs Administration",
+        self_employed: "Malta Tax and Customs Administration",
+      },
+      notes: {
+        "": [
+          "The bands are 2024's, before the 2025 budget widened them: the zero band ended at €9,100 single, €12,700 married and €10,500 parent.",
+          "Each 2024 computation carries a fifth row the 2025 tables do not — the 25% band split at €19,500 single, €28,700 married and €21,200 parent, where the subtraction falls as the tax rebate finishes withdrawing.",
+          "Class 1 was capped at €53.23 a week in 2024, and Class 2's 15% stopped at €27,679.35 of income rather than €28,303.35.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

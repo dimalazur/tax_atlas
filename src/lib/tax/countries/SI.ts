@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -140,10 +140,13 @@ const siParams: SIParams = {
 };
 
 // 2024's scale and allowances, before the 5.2% indexation — and before both of
-// the health charges moved: the compulsory charge stood at €35 a month, and
-// long-term care insurance did not exist, which is why its rate is zero here
-// rather than a smaller number. The self-employed contribution bounds are the
-// current year's, carried rather than transcribed.
+// the health charges moved: the compulsory charge stood at €35 a month, its
+// first year, and long-term care insurance did not exist, which is why its rate
+// is zero here rather than a smaller number.
+//
+// The self-employed bounds follow the 2023 average gross wage of €2,220.95 — 60%
+// of it below, three and a half times it above — which is €104 and €609 a month
+// under the bounds the 2024 average wage sets for 2025.
 const siParams2024: SIParams = {
   ...siParams,
   brackets: [
@@ -162,6 +165,11 @@ const siParams2024: SIParams = {
   childAllowance: [2698.86, 2934.11, 4894.35, 6854.6, 8814.83],
   longTermCareRate: 0,
   healthLevyMonthly: 35,
+  selfEmployed: {
+    ...siParams.selfEmployed,
+    minimumBaseMonthly: 1332.57,
+    maximumBaseMonthly: 7773.33,
+  },
 };
 
 const rules2025: RuleSeed[] = [
@@ -210,7 +218,25 @@ const rules2025: RuleSeed[] = [
 export const SI: CountryModule = {
   country: { code: "SI", name: "Slovenia", currency: "EUR", flag: "🇸🇮", active: true },
   calculator: calcSI,
-  rules: [...rules2025, ...priorYear(rules2025, { "": siParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": siParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee:
+          "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+        self_employed:
+          "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/osnove_za_placilo_ter_zneski_prispevkov_za_socialno_varnost/",
+      },
+      notes: {
+        "": [
+          "Long-term care insurance did not exist in 2024 — it began on 1 July 2025 — so no part of the year carries it.",
+          "The compulsory health charge was €35 a month for the whole of 2024, its first year, rather than the €37.17 that took effect on 1 March 2025.",
+          "The self-employed contribution bounds are the ones in force from February 2024, which is eleven months of the year and so the figures the mid-year convention takes; they follow the 2023 average gross wage of €2,220.95.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

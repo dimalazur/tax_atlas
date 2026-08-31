@@ -20,7 +20,7 @@ import type { ISParams } from "./countries/IS";
 import type { LTParams } from "./countries/LT";
 import type { LUParams } from "./countries/LU";
 import type { MTParams } from "./countries/MT";
-import type { LVParams } from "./countries/LV";
+import { differentiatedOrNull, flatMonthlyOrNull, type LVParams } from "./countries/LV";
 import type { SIParams } from "./countries/SI";
 import type { SKParams } from "./countries/SK";
 import type { NLParams } from "./countries/NL";
@@ -145,6 +145,16 @@ const pl24 = selfEmployedRule("PL", undefined, 2024).params as PLParams;
 const plRyczalt24 = selfEmployedRule("PL", "ryczalt", 2024).params as PLRyczaltParams;
 const cz24 = selfEmployedRule("CZ", undefined, 2024).params as CZParams;
 const is24 = selfEmployedRule("IS", undefined, 2024).params as ISParams;
+const mt24 = selfEmployedRule("MT", undefined, 2024).params as MTParams;
+const sk24 = selfEmployedRule("SK", undefined, 2024).params as SKParams;
+const si24 = selfEmployedRule("SI", undefined, 2024).params as SIParams;
+const hr24 = selfEmployedRule("HR", undefined, 2024).params as HRParams;
+const lv24 = selfEmployedRule("LV", undefined, 2024).params as LVParams;
+const lt24 = selfEmployedRule("LT", undefined, 2024).params as LTParams;
+const gr24 = selfEmployedRule("GR", undefined, 2024).params as GRParams;
+
+/** 2024's allowance in the only shape that has a slope; null would fail the row below */
+const lv24Withdrawal = differentiatedOrNull(lv24.nonTaxable);
 
 const checks: CountryCheck[] = [
   {
@@ -961,7 +971,7 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Ar nodokli neapliekamais minimums mēnesī",
-        seeded: lv.nonTaxableMonthly,
+        seeded: flatMonthlyOrNull(lv.nonTaxable),
         published: 510,
         source: "MK noteikumi Nr. 676 — fiksētais neapliekamais minimums no 2025. gada",
         url: "https://www.vid.gov.lv/lv/neapliekamais-minimums",
@@ -3165,6 +3175,580 @@ const checks: CountryCheck[] = [
         source:
           "KRB 5931 sets 98% for both 2024 and 2025; the city held 119%; § 34 StG ZH as indexed on 1 January 2024",
         url: "https://www.zh.ch/bin/zhweb/publish/regierungsratsbeschluss-unterlagen./2023/1020/5931_Steuerfuss_2024_2025.pdf",
+      },
+    ],
+  },
+  {
+    code: "MT",
+    taxYear: 2024,
+    section: "classTwo",
+    covers: ["rate", "maximumIncome"],
+    rows: [
+      {
+        parameter: "Class 2 contribution rate, unchanged",
+        seeded: mt24.classTwo.rate,
+        published: 0.15,
+        source: "Social Security Act (Cap. 318), Class 2 contributions",
+        url: "https://mtca.gov.mt/personal-tax/fss/social-security-contribution-rates/class-2---social-security-contribution-rates/2024",
+      },
+      {
+        parameter: "Maximum annual income on which Class 2 is charged in 2024",
+        // 15% of it is €4,151.90, or the €79.84 a week the SC category charges
+        seeded: mt24.classTwo.maximumIncome,
+        published: 27679.35,
+        source: "MTCA Class 2 contribution rates 2024 — SC from €27,679.36 for those born after 1961",
+        url: "https://mtca.gov.mt/personal-tax/fss/social-security-contribution-rates/class-2---social-security-contribution-rates/2024",
+      },
+      {
+        parameter: "Class 1 rate and annual maximum for those born after 1961, 2024",
+        seeded: [mt24.classOne.rate, mt24.classOne.maximum],
+        published: [0.1, 2767.96],
+        source: "MTCA Class 1 contribution rates 2024 — Category D, €53.23 a week",
+        url: "https://mtca.gov.mt/personal-tax/fss/social-security-contribution-rates/class-1---social-security-contribution-rates/2024",
+      },
+      {
+        parameter: "Employer Class 1 rate, unchanged",
+        seeded: mt24.employerRate,
+        published: 0.1,
+        source: "Social Security Act (Cap. 318), employer share of Class 1",
+        url: "https://mtca.gov.mt/personal-tax/fss/social-security-contribution-rates/class-1---social-security-contribution-rates/2024",
+      },
+      {
+        parameter: "Single rates 2024 — band ceilings",
+        // five rows, not four: the 25% band is cut at €19,500
+        seeded: mt24.single.map((b) => b.upTo),
+        published: [9100, 14500, 19500, 60000, null],
+        source: "MTCA tax rates, basis year 2024 — single computation",
+        url: "https://mtca.gov.mt/personal-tax/tax-rates/tax-ratesindividuals/2024",
+      },
+      {
+        parameter: "Single rates 2024 — rates and subtractions",
+        seeded: [...mt24.single.map((b) => b.rate), ...mt24.single.map((b) => b.subtract)],
+        published: [0, 0.15, 0.25, 0.25, 0.35, 0, 1365, 2815, 2725, 8725],
+        source: "MTCA tax rates, basis year 2024 — single computation",
+        url: "https://mtca.gov.mt/personal-tax/tax-rates/tax-ratesindividuals/2024",
+      },
+      {
+        parameter: "Married rates 2024 — band ceilings and subtractions",
+        seeded: [...mt24.married.map((b) => b.upTo), ...mt24.married.map((b) => b.subtract)],
+        published: [12700, 21200, 28700, 60000, null, 0, 1905, 4025, 3905, 9905],
+        source: "MTCA tax rates, basis year 2024 — married computation",
+        url: "https://mtca.gov.mt/personal-tax/tax-rates/tax-ratesindividuals/2024",
+      },
+      {
+        parameter: "Parent rates 2024 — band ceilings and subtractions",
+        seeded: [...mt24.parent.map((b) => b.upTo), ...mt24.parent.map((b) => b.subtract)],
+        published: [10500, 15800, 21200, 60000, null, 0, 1575, 3155, 3050, 9050],
+        source: "MTCA tax rates, basis year 2024 — parent computation",
+        url: "https://mtca.gov.mt/personal-tax/tax-rates/tax-ratesindividuals/2024",
+      },
+    ],
+  },
+  {
+    code: "SK",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: [
+      "expenseRate",
+      "expenseCap",
+      "coefficient",
+      "socialRate",
+      "healthRate",
+      "minimumBaseMonthly",
+    ],
+    rows: [
+      {
+        parameter: "Paušálne výdavky a ich strop, nezmenené",
+        seeded: [sk24.selfEmployed.expenseRate, sk24.selfEmployed.expenseCap],
+        published: [0.6, 20000],
+        source: "§6 ods. 10 zákona č. 595/2003 Z. z. — 60 %, najviac 20 000 € ročne",
+        url: "https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/2003/595/",
+      },
+      {
+        parameter: "Koeficient na určenie vymeriavacieho základu SZČO, nezmenený",
+        seeded: sk24.selfEmployed.coefficient,
+        published: 1.486,
+        source: "§138 ods. 5 zákona č. 461/2003 Z. z. o sociálnom poistení",
+        url: "https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/2003/461/",
+      },
+      {
+        parameter: "Sadzba sociálneho poistenia SZČO v roku 2024, nezmenená",
+        seeded: sk24.selfEmployed.socialRate,
+        published: 0.3315,
+        source: "Sociálna poisťovňa — sadzby poistného SZČO od 1. januára 2024",
+        url: "https://www.socpoist.sk/news/nove-vymeriavacie-zaklady-pre-platenie-poistneho-od-1-januara-2024-su-zname-prvykrat-ich-treba",
+      },
+      {
+        parameter: "Sadzba zdravotného poistenia SZČO od 1. 1. 2024",
+        // raised from 14% with the consolidation package, and unchanged since
+        seeded: sk24.selfEmployed.healthRate,
+        published: 0.15,
+        source: "Zákon č. 530/2023 Z. z. — sadzby zdravotného poistenia od 1. 1. 2024 do 31. 12. 2027",
+        url: "https://www.vszp.sk/platitelia/platenie-poistneho/oznamenia-zmeny/zmeny-od-01-01.2024/",
+      },
+      {
+        parameter: "Minimálny vymeriavací základ SZČO v roku 2024",
+        // half the 2022 average wage of €1,304
+        seeded: sk24.selfEmployed.minimumBaseMonthly,
+        published: 652,
+        source: "Sociálna poisťovňa — minimálny vymeriavací základ 652 € od 1. januára 2024",
+        url: "https://www.socpoist.sk/news/nove-vymeriavacie-zaklady-pre-platenie-poistneho-od-1-januara-2024-su-zname-prvykrat-ich-treba",
+      },
+      {
+        parameter: "Hranica 25 % sadzby v roku 2024",
+        // 176.8 times the subsistence minimum of €268.88
+        seeded: sk24.brackets.map((b) => b.upTo),
+        published: [47537.98, null],
+        source:
+          "§15 zákona č. 595/2003 Z. z. — 176,8-násobok životného minima, ktoré opatrenie č. 220/2023 Z. z. určilo na 268,88 €",
+        url: "https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/2003/595/",
+      },
+      {
+        parameter: "Nezdaniteľná časť základu dane v roku 2024",
+        // 21×, 92.8× and 44.2× the same subsistence minimum
+        seeded: [sk24.allowance.max, sk24.allowance.from, sk24.allowance.base],
+        published: [5646.48, 24952.06, 11884.5],
+        source: "§11 zákona č. 595/2003 Z. z. — 21-, 92,8- a 44,2-násobok životného minima 268,88 €",
+        url: "https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/2003/595/",
+      },
+      {
+        parameter: "Maximálny vymeriavací základ sociálneho poistenia v roku 2024",
+        // seven times the 2022 average wage, not the eleven times of 2025
+        seeded: sk24.socialCeilingMonthly,
+        published: 9128,
+        source: "Sociálna poisťovňa — maximálny vymeriavací základ 9 128 € mesačne v roku 2024",
+        url: "https://www.socpoist.sk/news/nove-vymeriavacie-zaklady-pre-platenie-poistneho-od-1-januara-2024-su-zname-prvykrat-ich-treba",
+      },
+      {
+        parameter: "Odvody zamestnanca v roku 2024, nezmenené",
+        seeded: [sk24.employeeSocialRate, sk24.healthRate],
+        published: [0.094, 0.04],
+        source: "Zákon č. 461/2003 Z. z. (9,4 %) a zákon č. 580/2004 Z. z. (4 %) — sadzby zamestnanca",
+        url: "https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/2003/461/",
+      },
+      {
+        parameter: "Sadzby poistného zamestnávateľa v roku 2024",
+        // the health rate rose to 11% on 1 January 2024, a year earlier than
+        // the reconstruction had it
+        seeded: [sk24.employer.social, sk24.employer.accident, sk24.employer.health],
+        published: [0.244, 0.008, 0.11],
+        source: "Zákon č. 530/2023 Z. z. — zdravotné zamestnávateľa z 10 % na 11 % od 1. 1. 2024",
+        url: "https://www.vszp.sk/platitelia/platenie-poistneho/oznamenia-zmeny/zmeny-od-01-01.2024/",
+      },
+      {
+        parameter: "Daňový bonus na dieťa v roku 2024 a jeho percentuálne limity",
+        seeded: [sk24.childBonus.perChildMonthly, ...sk24.childBonus.limits],
+        published: [140, 0.2, 0.27, 0.34, 0.41, 0.48, 0.55],
+        source: "§33 zákona č. 595/2003 Z. z. — 140 € na dieťa do 18 rokov, limit 20 % až 55 %",
+        url: "https://podpora.financnasprava.sk/763429-N%C3%A1rok-na-da%C5%88ov%C3%BD-bonus-v-roku-2024",
+      },
+      {
+        parameter: "Zníženie bonusu podľa základu dane — v roku 2024 žiadne",
+        seeded: sk24.childBonus.reduceFrom,
+        published: null,
+        source: "§33 zákona č. 595/2003 Z. z. — zníženie podľa príjmu platí až od roku 2025",
+        url: "https://podpora.financnasprava.sk/763429-N%C3%A1rok-na-da%C5%88ov%C3%BD-bonus-v-roku-2024",
+      },
+    ],
+  },
+  {
+    code: "SI",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["rate", "minimumBaseMonthly", "maximumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Skupna stopnja prispevkov samozaposlene osebe, nespremenjena",
+        seeded: si24.selfEmployed.rate,
+        published: 0.382,
+        source: "ZPIZ-2 in ZZVZZ — 15,50 % zavarovanca in 22,70 % delodajalca",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+      {
+        parameter: "Najnižja osnova za prispevke samozaposlenih v letu 2024",
+        // 60% of the €2,220.95 average gross wage of 2023
+        seeded: si24.selfEmployed.minimumBaseMonthly,
+        published: 1332.57,
+        source: "FURS — osnove za plačilo prispevkov 2024, 60 % povprečne plače 2023",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/osnove_za_placilo_ter_zneski_prispevkov_za_socialno_varnost/",
+      },
+      {
+        parameter: "Najvišja osnova za prispevke samozaposlenih v letu 2024",
+        // three and a half times the same average
+        seeded: si24.selfEmployed.maximumBaseMonthly,
+        published: 7773.33,
+        source: "FURS — osnove za plačilo prispevkov 2024, 3,5-kratnik povprečne plače 2023",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/osnove_za_placilo_ter_zneski_prispevkov_za_socialno_varnost/",
+      },
+      {
+        parameter: "Dohodninska lestvica 2024 — meje",
+        seeded: si24.brackets.map((b) => b.upTo),
+        published: [8755, 25750, 51500, 74160, null],
+        source: "ZDoh-2 122. člen — lestvica za odmerno leto 2024, pred 5,2 % uskladitvijo",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Splošna olajšava 2024",
+        seeded: [
+          si24.generalAllowance.flat,
+          si24.generalAllowance.threshold,
+          si24.generalAllowance.extraBase,
+          si24.generalAllowance.extraSlope,
+        ],
+        published: [5000, 16000, 18761.4, 1.17259],
+        source: "ZDoh-2 111. člen — splošna olajšava 5.000 € in povečana olajšava za leto 2024",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Dohodninska lestvica 2024 — stopnje, nespremenjene",
+        seeded: si24.brackets.map((b) => b.rate),
+        published: [0.16, 0.26, 0.33, 0.39, 0.5],
+        source: "ZDoh-2 122. člen — stopnje 16 %, 26 %, 33 %, 39 % in 50 %",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Olajšave za vzdrževane otroke 2024",
+        // the 2024 amounts, before the same 5.2% uprating the scale got
+        seeded: si24.childAllowance,
+        published: [2698.86, 2934.11, 4894.35, 6854.6, 8814.83],
+        source: "ZDoh-2 114. člen — olajšave za prvega do petega otroka za leto 2024",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+      },
+      {
+        parameter: "Stopnji prispevkov zaposlenega in delodajalca 2024, nespremenjeni",
+        seeded: [si24.employeeRate, si24.employerRate],
+        published: [0.221, 0.161],
+        source: "ZPIZ-2, ZZVZZ in ZUTD — 22,10 % zavarovanca in 16,10 % delodajalca",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+      {
+        parameter: "Obvezni zdravstveni prispevek v letu 2024",
+        // its first year, at a flat €35 a month for the whole of it
+        seeded: si24.healthLevyMonthly,
+        published: 35,
+        source: "ZZVZZ-T — obvezni zdravstveni prispevek 35 € mesečno od 1. januara 2024",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+      {
+        parameter: "Prispevek za dolgotrajno oskrbo v letu 2024 — še ni obstajal",
+        seeded: si24.longTermCareRate,
+        published: 0,
+        source: "ZDOsk-1 — prispevek za dolgotrajno oskrbo velja šele od 1. julija 2025",
+        url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/",
+      },
+    ],
+  },
+  {
+    code: "HR",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["baseMonthly", "healthRate"],
+    rows: [
+      {
+        parameter: "Mjesečna osnovica obrtnika koji plaća porez na dohodak, 2024.",
+        // 0.65 of the €1,560 average gross wage of January to August 2023
+        seeded: hr24.selfEmployed.baseMonthly,
+        published: 1014,
+        source: "NN 150/2023, Naredba o iznosima osnovica za 2024. — koeficijent 0,65",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
+      },
+      {
+        parameter: "Stopa doprinosa za zdravstveno osiguranje, nepromijenjena",
+        seeded: hr24.selfEmployed.healthRate,
+        published: 0.165,
+        source: "Zakon o doprinosima čl. 14 — 16,5 % za obvezno zdravstveno osiguranje",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
+      },
+      {
+        parameter: "Najviša mjesečna osnovica za obračun doprinosa, 2024.",
+        // six times the same average
+        seeded: hr24.socialCeilingMonthly,
+        published: 9360,
+        source: "NN 150/2023, Naredba o iznosima osnovica za 2024. — koeficijent 6,00",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
+      },
+      {
+        parameter: "Prag više porezne stope i osobni odbitak, 2024.",
+        seeded: [hr24.threshold, hr24.allowanceBase],
+        published: [50400, 560],
+        source: "Porezna uprava — porezne promjene 2024.: prag 50.400 € i odbitak 560 €",
+        url: "https://porezna-uprava.gov.hr/hr/porezne-promjene-2023-2024/4751",
+      },
+      {
+        parameter: "Porezne stope Grada Zagreba za 2024.",
+        seeded: [hr24.regions[1].lowerRate, hr24.regions[1].higherRate],
+        published: [0.236, 0.354],
+        source: "NN 155/2023, Odluka o visini poreznih stopa Grada Zagreba — 23,60 % i 35,40 %",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_155_2381.html",
+      },
+      {
+        parameter: "Stope mirovinskog osiguranja i prvog stupa, nepromijenjene",
+        seeded: [hr24.pensionRate, hr24.pillarOneRate],
+        published: [0.2, 0.15],
+        source: "Zakon o doprinosima čl. 14 — 20 % ukupno, od čega 15 % za prvi stup",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
+      },
+      {
+        parameter: "Olakšica za niske plaće 2024. — iznos i raspon",
+        seeded: [hr24.pensionRelief.max, hr24.pensionRelief.from, hr24.pensionRelief.to],
+        published: [300, 700, 1300],
+        source: "Zakon o doprinosima čl. 20.a — umanjenje osnovice do 300 € između 700 i 1.300 €",
+        url: "https://porezna-uprava.gov.hr/hr/porezne-promjene-2023-2024/4751",
+      },
+      {
+        parameter: "Koeficijenti osobnog odbitka za djecu, nepromijenjeni",
+        seeded: hr24.childCoefficients,
+        published: [0.5, 0.7, 1.0, 1.4, 1.9],
+        source: "Zakon o porezu na dohodak čl. 14 — koeficijenti za prvo do peto dijete",
+        url: "https://porezna-uprava.gov.hr/hr/porezne-promjene-2023-2024/4751",
+      },
+      {
+        parameter: "Stopa zdravstvenog osiguranja na teret poslodavca, nepromijenjena",
+        seeded: hr24.employerHealthRate,
+        published: 0.165,
+        source: "Zakon o doprinosima čl. 14 — 16,5 % na osnovicu, u cijelosti na teret poslodavca",
+        url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
+      },
+      {
+        parameter: "Zakonske stope tamo gdje jedinica nije donijela odluku, nepromijenjene",
+        seeded: [hr24.regions[0].lowerRate, hr24.regions[0].higherRate],
+        published: [0.2, 0.3],
+        source: "Zakon o porezu na dohodak čl. 19 — 20 % i 30 % ako odluka nije donesena",
+        url: "https://porezna-uprava.gov.hr/hr/porezne-promjene-2023-2024/4751",
+      },
+    ],
+  },
+  {
+    code: "LV",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["rate", "pensionRate", "minimumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Pašnodarbinātā VSAOI likme, nemainīta",
+        seeded: lv24.selfEmployed.rate,
+        published: 0.3107,
+        source: "Likums „Par valsts sociālo apdrošināšanu“ 18. p. — 2024. gada likme",
+        url: "https://likumi.lv/ta/id/45466",
+      },
+      {
+        parameter: "VSAOI pensiju apdrošināšanai virs minimālā objekta, nemainīta",
+        seeded: lv24.selfEmployed.pensionRate,
+        published: 0.1,
+        source: "Likums „Par valsts sociālo apdrošināšanu“ 14. p. — 10 % pensiju apdrošināšanai",
+        url: "https://likumi.lv/ta/id/45466",
+      },
+      {
+        parameter: "Minimālā mēneša darba alga 2024. gadā",
+        seeded: lv24.selfEmployed.minimumBaseMonthly,
+        published: 700,
+        source: "MK noteikumi Nr. 656 — minimālā mēneša darba alga 700 EUR no 2024. gada 1. janvāra",
+        url: "https://likumi.lv/ta/id/278067",
+      },
+      {
+        parameter: "IIN likmes un sliekšņi 2024. gadā",
+        seeded: [...lv24.brackets.map((b) => b.rate), ...lv24.brackets.map((b) => b.upTo)],
+        published: [0.2, 0.23, 0.31, 20004, 78100, null],
+        source: "Likums „Par iedzīvotāju ienākuma nodokli“ 15. p. — 20 %, 23 % un 31 % 2024. gadā",
+        url: "https://likumi.lv/ta/id/56880",
+      },
+      {
+        parameter: "Gada diferencētā neapliekamā minimuma parametri 2024. gadā",
+        // the maximum, the income it survives whole to, the income it is gone
+        // at, and the Cabinet's own withdrawal coefficient
+        seeded: lv24Withdrawal && [
+          lv24Withdrawal.maxAnnual,
+          lv24Withdrawal.fullTo,
+          lv24Withdrawal.zeroAt,
+          lv24Withdrawal.k,
+        ],
+        published: [6000, 6000, 21600, 0.38462],
+        source:
+          "MK noteikumi Nr. 676, 2.-3. p. — GNMmax 6000, AImin 6000, AImax 21600, K 0,38462; AI ir gada apliekamais ienākums, nevis bruto alga",
+        url: "https://likumi.lv/ta/id/295500",
+      },
+      {
+        parameter: "Atvieglojums par apgādājamo mēnesī 2024. gadā, nemainīts",
+        seeded: lv24.dependantMonthly,
+        published: 250,
+        source: "Likums „Par iedzīvotāju ienākuma nodokli“ 13. p. — 250 EUR mēnesī",
+        url: "https://www.fm.gov.lv/lv/neapliekamais-minimums-un-nodokla-atvieglojumi-0",
+      },
+      {
+        parameter: "Darba ņēmēja un darba devēja VSAOI likmes 2024. gadā, nemainītas",
+        seeded: [lv24.employeeRate, lv24.employerRate],
+        published: [0.105, 0.2359],
+        source: "Likums „Par valsts sociālo apdrošināšanu“ 18. p. — 10,50 % un 23,59 %",
+        url: "https://likumi.lv/ta/id/45466",
+      },
+      {
+        parameter: "Obligāto iemaksu objekta maksimālais apmērs 2024. gadā",
+        seeded: lv24.socialCeiling,
+        published: 78100,
+        source: "MK noteikumi Nr. 786 — obligāto iemaksu objekta maksimālais apmērs 2024. gadā",
+        url: "https://likumi.lv/ta/id/325468",
+      },
+      {
+        parameter: "Solidaritātes nodokļa likme, nemainīta",
+        seeded: lv24.solidarityRate,
+        published: 0.25,
+        source: "Solidaritātes nodokļa likums 6. pants",
+        url: "https://likumi.lv/ta/id/287716",
+      },
+    ],
+  },
+  {
+    code: "LT",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: [
+      "expenseRate",
+      "rate",
+      "contributionShare",
+      "socialCeiling",
+      "minimumHealthBaseMonthly",
+      "creditRate",
+      "creditFrom",
+      "creditTo",
+    ],
+    rows: [
+      {
+        parameter: "Individualios veiklos išlaidų norma ir GPM tarifas, nepakitę",
+        seeded: [lt24.selfEmployed.expenseRate, lt24.selfEmployed.rate],
+        published: [0.3, 0.15],
+        source: "GPMĮ 18 str. 12 d. (30 % išlaidų) ir 6 str. 1 d. (15 %)",
+        url: "https://www.e-tar.lt/portal/lt/legalAct/TAR.C677663D2202",
+      },
+      {
+        parameter: "Įmokų bazė — 90 % apmokestinamųjų pajamų, nepakitusi",
+        seeded: lt24.selfEmployed.contributionShare,
+        published: 0.9,
+        source: "Sodra — VSD ir PSD nuo 90 % individualios veiklos apmokestinamųjų pajamų",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      {
+        parameter: "Metinė VSD įmokų riba 2024 m. — 43 VDU",
+        // 43 times the €1,902.70 average wage announced for 2024
+        seeded: lt24.selfEmployed.socialCeiling,
+        published: 81816.1,
+        source: "Sodra — 2024 m. VDU 1 902,70 €, riba 43 VDU individualiai veiklai",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      {
+        parameter: "Minimali PSD bazė 2024 m. — MMA",
+        seeded: lt24.selfEmployed.minimumHealthBaseMonthly,
+        published: 924,
+        source: "LR Vyriausybės nutarimas — MMA 924 € nuo 2024 m. sausio 1 d.",
+        url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokescio-pakeitimai-nuo-2024-m.",
+      },
+      {
+        parameter: "GPM kredito parametrai, nepakitę",
+        seeded: [
+          lt24.selfEmployed.creditRate,
+          lt24.selfEmployed.creditFrom,
+          lt24.selfEmployed.creditTo,
+        ],
+        published: [0.1, 20000, 35000],
+        source: "GPMĮ 18-1 str. — kreditas iki 20 000 €, išnyksta ties 35 000 €",
+        url: "https://www.e-tar.lt/portal/lt/legalAct/TAR.C677663D2202",
+      },
+      {
+        parameter: "GPM tarifai ir 32 % riba 2024 m. — 60 VDU",
+        seeded: [...lt24.brackets.map((b) => b.rate), ...lt24.brackets.map((b) => b.upTo)],
+        published: [0.2, 0.32, 114162, null],
+        source: "GPMĮ 6 str. — 32 % virš 60 VDU, 2024 m. 114 162 €",
+        url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokescio-pakeitimai-nuo-2024-m.",
+      },
+      {
+        parameter: "NPD formulė 2024 m.",
+        // €747 to the minimum wage, then half a euro per euro to €2,167, then
+        // the second formula: 400 − 0.18 × (pay − 642)
+        seeded: [
+          lt24.exemption.max,
+          lt24.exemption.mma,
+          lt24.exemption.taper,
+          lt24.exemption.upperFrom,
+          lt24.exemption.upperBase,
+          lt24.exemption.upperOffset,
+          lt24.exemption.upperTaper,
+        ],
+        published: [747, 924, 0.5, 2167, 400, 642, 0.18],
+        source: "GPMĮ 20 str. 2024 m. redakcija — NPD 747 €, 0,5 ir 0,18 koeficientai",
+        url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokescio-pakeitimai-nuo-2024-m.",
+      },
+      {
+        parameter: "VSD ir PSD tarifai bei darbdavio įmoka 2024 m., nepakitę",
+        seeded: [lt24.pensionRate, lt24.healthRate, lt24.employerRate],
+        published: [0.1252, 0.0698, 0.0177],
+        source: "Sodra — 12,52 % VSD, 6,98 % PSD, 1,77 % darbdavio įmoka",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      {
+        parameter: "Darbuotojo VSD riba 2024 m. — 60 VDU",
+        seeded: lt24.socialCeiling,
+        published: 114162,
+        source: "Sodra — 2024 m. VDU 1 902,70 €, riba 60 VDU",
+        url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+    ],
+  },
+  {
+    code: "GR",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["contributionMonthly", "unemploymentMonthly"],
+    rows: [
+      {
+        parameter: "1η ασφαλιστική κατηγορία μη μισθωτών, 2024",
+        // 2023's €230.25 raised by the 3.46% price index the circular applies
+        seeded: gr24.selfEmployed.contributionMonthly,
+        published: 238.22,
+        source: "e-ΕΦΚΑ εγκύκλιος 4/2024 — 1η κατηγορία, αύξηση 3,46 %",
+        url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrafa/egkyklios-4-30012024",
+      },
+      {
+        parameter: "Εισφορά υπέρ ανεργίας μη μισθωτών, αμετάβλητη",
+        seeded: gr24.selfEmployed.unemploymentMonthly,
+        published: 10,
+        source: "e-ΕΦΚΑ εγκύκλιος 4/2024 — εισφορά υπέρ του κλάδου ανεργίας 10 € μηνιαίως",
+        url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrafa/egkyklios-4-30012024",
+      },
+      {
+        parameter: "Εισφορές μισθωτού και εργοδότη, 2024",
+        // a point higher in total than 2025's, the half point on each side
+        // being the healthcare cut that took effect on 1 January 2025
+        seeded: [gr24.employeeRate, gr24.employerRate],
+        published: [0.13867, 0.2229],
+        source: "e-ΕΦΚΑ εγκύκλιος 38/2024 — μείωση κλάδου υγείας 0,5 % ανά πλευρά από 01.01.2025",
+        url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrapha/egkyklios-38-24122024",
+      },
+      {
+        parameter: "Ανώτατο όριο ασφαλιστέων αποδοχών, 2024",
+        seeded: gr24.socialCeilingMonthly,
+        published: 7373.53,
+        source: "e-ΕΦΚΑ εγκύκλιος 5/2024 — πλαφόν 7.373,53 € μηνιαίως από 01.01.2024",
+        url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrapha/egkyklios-5-31012024",
+      },
+      {
+        parameter: "Κλίμακα φορολογίας εισοδήματος 2024, αμετάβλητη",
+        seeded: [...gr24.brackets.map((b) => b.upTo), ...gr24.brackets.map((b) => b.rate)],
+        published: [10000, 20000, 30000, 40000, null, 0.09, 0.22, 0.28, 0.36, 0.44],
+        source: "άρθρο 15 παρ. 1 ν. 4172/2013 — κλίμακα αμετάβλητη για το 2024",
+        url: "https://www.aade.gr/",
+      },
+      {
+        parameter: "Μείωση φόρου κατά αριθμό τέκνων και η απομείωσή της, 2024",
+        seeded: [
+          ...gr24.credit.amounts,
+          gr24.credit.reduceFrom,
+          gr24.credit.reducePer,
+          gr24.credit.reduceBy,
+          gr24.credit.exemptFromChildren,
+        ],
+        published: [777, 900, 1120, 1340, 1580, 1780, 12000, 1000, 20, 5],
+        source:
+          "άρθρο 16 ν. 4172/2013 όπως ισχύει με ν. 5045/2023 — μείωση φόρου κατά τέκνα, απομείωση 20 € ανά 1.000 €",
+        url: "https://www.aade.gr/",
       },
     ],
   },

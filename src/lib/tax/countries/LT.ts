@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -237,7 +237,25 @@ const rules2025: RuleSeed[] = [
 export const LT: CountryModule = {
   country: { code: "LT", name: "Lithuania", currency: "EUR", flag: "🇱🇹", active: true },
   calculator: calcLT,
-  rules: [...rules2025, ...priorYear(rules2025, { "": ltParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": ltParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokescio-pakeitimai-nuo-2024-m.",
+        self_employed: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+      },
+      // the contribution ceilings and bases are Sodra's to publish, not the tax
+      // inspectorate's, and the 2024 rule links where they are
+      sourceName: { self_employed: "Valstybinio socialinio draudimo fondo valdyba (Sodra)" },
+      notes: {
+        "": [
+          "Both ceilings follow the €1,902.70 average wage announced for 2024 — the 32% rate and the employee's contributions at sixty times it, a trade's at forty-three.",
+          "The exemption fell half a euro per euro of pay above the 2024 minimum wage of €924, and the second formula took over at €2,167 rather than €2,387.29.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

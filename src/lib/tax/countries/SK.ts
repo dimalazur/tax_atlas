@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -186,10 +186,15 @@ const skParams: SKParams = {
   },
 };
 
-// 2024 ran on the subsistence minimum set in July 2023, a contribution ceiling
-// of seven average wages rather than eleven, employer health at 10% rather than
-// 11%, and a child bonus of €140 a month with no income taper on it at all —
-// the taper is a 2025 invention, which is why the prior year carries none.
+// 2024 ran on the subsistence minimum set in July 2023 — €268.88, from which
+// every allowance and the 25% threshold are struck as multiples — a contribution
+// ceiling of seven average wages rather than eleven, and a child bonus of €140 a
+// month with no income taper on it at all; the taper is a 2025 invention, which
+// is why the prior year carries none.
+//
+// The employer's health rate is *not* one of the differences. It went to 11% on
+// 1 January 2024 with the consolidation package, not a year later, so both years
+// carry the same figure.
 const skParams2024: SKParams = {
   ...skParams,
   brackets: [
@@ -198,7 +203,6 @@ const skParams2024: SKParams = {
   ],
   allowance: { max: 5646.48, from: 24952.06, base: 11884.5 },
   socialCeilingMonthly: 9128,
-  employer: { ...skParams.employer, health: 0.1 },
   childBonus: {
     perChildMonthly: 140,
     limits: [0.2, 0.27, 0.34, 0.41, 0.48, 0.55],
@@ -253,7 +257,23 @@ const rules2025: RuleSeed[] = [
 export const SK: CountryModule = {
   country: { code: "SK", name: "Slovakia", currency: "EUR", flag: "🇸🇰", active: true },
   calculator: calcSK,
-  rules: [...rules2025, ...priorYear(rules2025, { "": skParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": skParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://podpora.financnasprava.sk/763429-N%C3%A1rok-na-da%C5%88ov%C3%BD-bonus-v-roku-2024",
+        self_employed:
+          "https://www.socpoist.sk/news/nove-vymeriavacie-zaklady-pre-platenie-poistneho-od-1-januara-2024-su-zname-prvykrat-ich-treba",
+      },
+      notes: {
+        "": [
+          "Every child is taken to be under 18, which was the single €140 rate in 2024; the split into €100 under 15 and €50 above it is a 2025 change.",
+          "The 2024 bonus is held to the statutory share of the tax base and to nothing else — the reduction of a tenth of the base above €25,740 came in with 2025.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

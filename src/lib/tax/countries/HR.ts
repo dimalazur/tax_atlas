@@ -1,7 +1,7 @@
 import type { RegionOption, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, municipalNote, perPerson, type PersonContext } from "./common";
 import { eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -159,12 +159,17 @@ const hrParams: HRParams = {
 // 2024: a lower threshold, a smaller allowance, contribution bases derived from
 // a lower average wage — and Zagreb still charging the maxima of the old bands,
 // 23.60% and 35.40%, before the 2025 decision brought both down.
+//
+// The average the 2024 bases are struck from is €1,560, the January-to-August
+// 2023 figure the Naredba names; the €1,798 behind the current year's is 2024's.
+// Nothing sits between them, and a base derived from a wage in between belongs
+// to neither year.
 const hrParams2024: HRParams = {
   ...hrParams,
   threshold: 50400,
   allowanceBase: 560,
-  socialCeilingMonthly: 9918,
-  selfEmployed: { ...hrParams.selfEmployed, baseMonthly: 1074.45 },
+  socialCeilingMonthly: 9360,
+  selfEmployed: { ...hrParams.selfEmployed, baseMonthly: 1014 },
   regions: [
     hrRegions[0],
     { ...hrRegions[1], name: "Zagreb (23.60% / 35.40%)", lowerRate: 0.236, higherRate: 0.354 },
@@ -214,7 +219,25 @@ const rules2025: RuleSeed[] = [
 export const HR: CountryModule = {
   country: { code: "HR", name: "Croatia", currency: "EUR", flag: "🇭🇷", active: true },
   calculator: calcHR,
-  rules: [...rules2025, ...priorYear(rules2025, { "": hrParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": hrParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://porezna-uprava.gov.hr/hr/porezne-promjene-2023-2024/4751",
+        self_employed: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
+      },
+      sourceName: {
+        self_employed: "Narodne novine — Naredba o iznosima osnovica za obračun doprinosa za 2024.",
+      },
+      notes: {
+        "": [
+          "2024 was the first year without surtax: the local unit sets the two rates directly, and Zagreb set them at the maxima its own range allowed, 23.60% and 35.40%, which is what the 20% rate and an 18% surtax had come to between them.",
+          "The contribution bases follow the €1,560 average gross wage of January to August 2023 that the Naredba for 2024 names.",
+        ],
+      },
+    }),
+  ],
   content: {
     regionLabel: "Local income tax rates",
     mechanism: {
