@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, CountryResult, HouseholdInput, RuleSeed, TaxRuleDoc } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -26,8 +26,28 @@ export interface LUCredit {
   carbonMax: number;
 }
 
+/**
+ * Article 120bis: class 1a is the class 1 tariff read on a smaller income —
+ * the taxpayer's own, less a share of what it falls short of a fixed figure by
+ * — with the marginal rate that produces capped from a stated income so that
+ * class 1a converges on class 1 instead of overtaking it. Both the share and
+ * the figure it is a share of are set by the statute and both have moved.
+ */
+export interface LUClassOneA {
+  /** the income whose complement the reduction is a share of */
+  complementTo: number;
+  /** and the share of it: a half in 2024, a quarter now */
+  fraction: number;
+  /** the income from which the rate of increase is capped */
+  cappedFrom: number;
+  /** and the caps themselves, as a cumulative table read from zero */
+  cappedRates: Bracket[];
+}
+
 export interface LUParams {
   brackets: Bracket[];
+  /** the tariff a single person with a child is assessed on instead */
+  classOneA: LUClassOneA;
   /** the employment fund surcharge on the tax itself */
   surcharge: { rate: number; higherRate: number; from: number; fromJoint: number };
   /** the standard deductions everyone gets without proving anything */
@@ -53,6 +73,22 @@ export interface LUParams {
     /** the minimum social wage, which a trade's contribution base is never below */
     minimumBaseMonthly: number;
   };
+}
+
+/**
+ * The class 1a tax at an adjusted taxable income. Below `cappedFrom` it is
+ * simply the tariff on the reduced income; above it the reduction would start
+ * costing more than it saves, so the statute stops measuring the tariff and
+ * lets the tax grow at the capped rates instead.
+ */
+function luClassOneATax(tariff: Bracket[], c: LUClassOneA, income: number): number {
+  const reduced = (x: number) => Math.max(0, x - c.fraction * (c.complementTo - x));
+  if (income <= c.cappedFrom) return progressiveTax(tariff, reduced(income));
+  return (
+    progressiveTax(tariff, reduced(c.cappedFrom)) +
+    progressiveTax(c.cappedRates, income) -
+    progressiveTax(c.cappedRates, c.cappedFrom)
+  );
 }
 
 /** what the two credits are worth together at an income */
@@ -121,8 +157,16 @@ function calcLU(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   // Class 2 splits the household's income in two, taxes each half and doubles
   // the result — which is why a Luxembourgish single-earner couple pays so much
   // less than a single person on the same money.
+  // Class 1a is where a single parent belongs — art. 119 puts them there
+  // alongside the widowed and the over-65s — and it is a real class rather than
+  // a credit, so it replaces the tariff rather than reducing what it produces.
+  const classOneA = !married && input.children > 0;
   const taxable = total((x) => x.taxable);
-  const base = married ? 2 * progressiveTax(p.brackets, taxable / 2) : progressiveTax(p.brackets, taxable);
+  const base = married
+    ? 2 * progressiveTax(p.brackets, taxable / 2)
+    : classOneA
+      ? luClassOneATax(p.brackets, p.classOneA, taxable)
+      : progressiveTax(p.brackets, taxable);
 
   const s = p.surcharge;
   const surcharge = base * (taxable > (married ? s.fromJoint : s.from) ? s.higherRate : s.rate);
@@ -146,7 +190,10 @@ function calcLU(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       : grossTotal +
         total((x) => x.underCeiling) *
           (e.pension + e.health + e.accident + e.occupationalHealth + e.mutual),
-    notes: [...rule.assumptions, `Assessed under tax class ${married ? "2" : "1"}.`],
+    notes: [
+      ...rule.assumptions,
+      `Assessed under tax class ${married ? "2" : classOneA ? "1a" : "1"}.`,
+    ],
     steps: [
       { label: "Gross household income", amount: grossTotal },
       { label: "Social contributions", amount: sum(contributions), kind: "deduction" as const },
@@ -186,8 +233,24 @@ const luBrackets: Bracket[] = [
   { upTo: null, rate: 0.42 },
 ];
 
+// art. 120bis from the année d'imposition 2025: a quarter of the complement to
+// €79,380, which leaves the first €26,460 of a class 1a income untaxed — twice
+// the class 1 tax-free band, as the bill's own commentary says it should.
+const luClassOneA: LUClassOneA = {
+  complementTo: 79380,
+  fraction: 0.25,
+  cappedFrom: 51804,
+  cappedRates: [
+    { upTo: 117450, rate: 0.39 },
+    { upTo: 176160, rate: 0.4 },
+    { upTo: 234870, rate: 0.41 },
+    { upTo: null, rate: 0.42 },
+  ],
+};
+
 const luParams: LUParams = {
   brackets: luBrackets,
+  classOneA: luClassOneA,
   surcharge: { rate: 0.07, higherRate: 0.09, from: 150000, fromJoint: 300000 },
   deductions: { workExpenses: 540, special: 480 },
   credit: {
@@ -214,16 +277,63 @@ const luParams: LUParams = {
   selfEmployed: { pensionRate: 0.16, healthRate: 0.061, minimumBaseMonthly: 2703.74 },
 };
 
-// 2024, before the tariff was adapted by two and a half index brackets — every
-// threshold below is the 2025 figure divided by 1.0637, which is the adaptation
-// the law applied. The social parameters are the current year's, carried rather
-// than transcribed, since the minimum social wage moved twice between them.
+// 2024's own tariff, as article 118 read from the année d'imposition 2024 —
+// the barème adapted by four index brackets, 10.38% above the one that had
+// stood since 2017. The reconstruction had divided the current year's
+// thresholds by the later adaptation instead, which lands a euro or fifteen
+// away from every one of them.
+const luBrackets2024: Bracket[] = [
+  { upTo: 12438, rate: 0 },
+  { upTo: 14508, rate: 0.08 },
+  { upTo: 16578, rate: 0.09 },
+  { upTo: 18648, rate: 0.1 },
+  { upTo: 20718, rate: 0.11 },
+  { upTo: 22788, rate: 0.12 },
+  { upTo: 24939, rate: 0.14 },
+  { upTo: 27090, rate: 0.16 },
+  { upTo: 29241, rate: 0.18 },
+  { upTo: 31392, rate: 0.2 },
+  { upTo: 33543, rate: 0.22 },
+  { upTo: 35694, rate: 0.24 },
+  { upTo: 37845, rate: 0.26 },
+  { upTo: 39996, rate: 0.28 },
+  { upTo: 42147, rate: 0.3 },
+  { upTo: 44298, rate: 0.32 },
+  { upTo: 46449, rate: 0.34 },
+  { upTo: 48600, rate: 0.36 },
+  { upTo: 50751, rate: 0.38 },
+  { upTo: 110403, rate: 0.39 },
+  { upTo: 165600, rate: 0.4 },
+  { upTo: 220788, rate: 0.41 },
+  { upTo: null, rate: 0.42 },
+];
+
+// The social parameters follow the minimum social wage, which stood at
+// €2,570.93 a month for the whole of 2024 at index 944.43 and did not move
+// again until May 2025 — so the ceiling, the care abatement and the trade's
+// contribution floor are all a year behind the current ones.
 const luParams2024: LUParams = {
   ...luParams,
-  brackets: luBrackets.map((b) => ({
-    upTo: b.upTo === null ? null : Math.round((b.upTo / 1.0637) * 100) / 100,
-    rate: b.rate,
-  })),
+  brackets: luBrackets2024,
+  // half the complement to €49,752 rather than a quarter of the complement to
+  // €79,380, so 2024's class 1a starts paying at €24,876 and reaches the 39%
+  // cap ten thousand euro earlier
+  classOneA: {
+    complementTo: 49752,
+    fraction: 0.5,
+    cappedFrom: 41814,
+    cappedRates: [
+      { upTo: 110403, rate: 0.39 },
+      { upTo: 165600, rate: 0.4 },
+      { upTo: 220788, rate: 0.41 },
+      { upTo: null, rate: 0.42 },
+    ],
+  },
+  // the carbon credit's first year, when it was worth €168 rather than €192
+  credit: { ...luParams.credit, carbonMax: 168 },
+  dependency: { ...luParams.dependency, abatementMonthly: 642.73 },
+  ceilingMonthly: 12854.65,
+  selfEmployed: { ...luParams.selfEmployed, minimumBaseMonthly: 2570.93 },
 };
 
 const rules2025: RuleSeed[] = [
@@ -231,21 +341,22 @@ const rules2025: RuleSeed[] = [
     countryCode: "LU",
     taxYear: 2025,
     employmentType: "employee",
-    regimeName: "Salarié (classe 1 ou 2)",
+    regimeName: "Salarié (classe 1, 1a ou 2)",
     params: luParams,
     sourceName: "Administration des contributions directes",
     sourceUrl: "https://impotsdirects.public.lu/fr/az/t/tarif_pers.html",
     status: "verified",
-    verifiedAt: "2026-08-30",
+    verifiedAt: "2026-08-31",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "A married household is assessed under class 2, which halves the combined income, applies the tariff and doubles the result; a single person is assessed under class 1.",
-      "Class 1a, which applies to a single person with a child and is more favourable than class 1, is not modeled — nor is the single-parent tax credit — so a lone parent's tax is overstated here.",
+      "A married household is assessed under class 2, which halves the combined income, applies the tariff and doubles the result; a single person without children is assessed under class 1.",
+      "A single person with a child is assessed under class 1a, which reads the class 1 tariff on the income less a share of what it falls short of a fixed figure by, and caps the rate of increase from a stated income so that class 1a converges on class 1 rather than overtaking it; the share, the figure and that income all moved for 2025, and what they come to is shown among the parameters.",
+      "The crédit d'impôt monoparental is a credit rather than a class and is not modeled, so a lone parent's tax is still overstated by up to that credit.",
       "The employment fund surcharge is 7% of the tax, rising to 9% on the whole of it once taxable income passes €150,000, or €300,000 for a class 2 household.",
       "The flat-rate work expenses of €540 and the minimum special expenses of €480 are deducted; itemised deductions, interest and insurance premiums are not.",
       "The employee tax credit and its carbon companion are treated as offsetting tax only, never as a payment where there is no tax to offset.",
       "The long-term care contribution is charged on the whole of pay with no ceiling, after an abatement of a quarter of the minimum social wage, and is not deductible from the tax base.",
-      "The minimum social wage rose on 1 May 2025; the figures in force from that date are carried for the whole year.",
+      "Where the minimum social wage moves during a year the figures in force for the greater part of it are carried; it rose on 1 May 2025 and stood still through 2024.",
       "The employers' mutual insurance is taken at the lowest of its four risk classes; the highest runs to 2.64%.",
     ],
   },
@@ -258,7 +369,7 @@ const rules2025: RuleSeed[] = [
     sourceName: "Centre commun de la sécurité sociale",
     sourceUrl: "https://ccss.public.lu/",
     status: "verified",
-    verifiedAt: "2026-08-30",
+    verifiedAt: "2026-08-31",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "An independent pays both halves of pension and sickness insurance — 16% and 6.1% — on a base that is never below the minimum social wage and never above five times it.",
@@ -273,7 +384,27 @@ const rules2025: RuleSeed[] = [
 export const LU: CountryModule = {
   country: { code: "LU", name: "Luxembourg", currency: "EUR", flag: "🇱🇺", active: true },
   calculator: calcLU,
-  rules: [...rules2025, ...priorYear(rules2025, { "": luParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": luParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://wdocs-pub.chd.lu/docs/compilation/docpa/pdf/8343_Dossier_Complet.pdf",
+        self_employed:
+          "https://gouvernement.lu/dam-assets/documents/actualites/2024/01/10-adaption-parametres-sociaux/paramtres-sociaux-janvier-2024.pdf",
+      },
+      sourceName: {
+        employee: "art. 118 et 120bis L.I.R. dans leur teneur de l'année d'imposition 2024 (projet de loi 8343)",
+        self_employed: "IGSS — paramètres sociaux valables au 1er janvier 2024 (indice 944,43)",
+      },
+      notes: {
+        "": [
+          "The 2024 tariff is the barème adapted by four index brackets from the année d'imposition 2024, which is 10.38% above the one in force since 2017.",
+          "The minimum social wage was €2,570.93 a month for the whole of 2024, which is what the contribution ceiling, the long-term care abatement and a trade's contribution floor are all struck from.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [
@@ -281,6 +412,7 @@ export const LU: CountryModule = {
         "That shape means Luxembourg's marginal rate rises very fast through ordinary salaries and barely moves after that.",
         "On top of the tax sits the employment fund surcharge: 7% of whatever was computed, and 9% of it once taxable income passes €150,000.",
         "A married couple is assessed under class 2, which halves the combined income before applying the tariff — worth a great deal to a single-earner household and almost nothing to two equal earners.",
+        "A single parent lands in class 1a, which reads the same tariff on a smaller income — the shortfall to a fixed figure is shared, and part of it comes off — so the first €26,460 is untaxed, twice the ordinary band. Its advantage stops growing once the marginal rate is capped, which is what keeps class 1a converging on class 1 rather than overtaking it.",
         "The employee credit of €600 and its €192 carbon companion are withdrawn between €40,000 and €80,000 of pay, adding about 1.5 points to the marginal rate through that band.",
       ],
       self_employed: [
@@ -308,6 +440,23 @@ export const LU: CountryModule = {
           value: `${eur0(p.credit.taperFrom)} and ${eur0(p.credit.taperTo)}`,
         },
         { label: "Long-term care contribution", value: pc(p.dependency.rate, 1) },
+        ...(et === "employee"
+          ? [
+              {
+                label: "Class 1a — income taxed free",
+                // where the reduced income reaches the top of the tariff's own
+                // exempt band, which is what a class 1a taxpayer pays nothing on
+                value: eur0(
+                  (p.brackets[0].upTo! + p.classOneA.fraction * p.classOneA.complementTo) /
+                    (1 + p.classOneA.fraction),
+                ),
+              },
+              {
+                label: "Class 1a — rate capped from",
+                value: `${eur0(p.classOneA.cappedFrom)}, at ${pc(p.classOneA.cappedRates[0].rate)}`,
+              },
+            ]
+          : []),
         ...(et === "employee"
           ? [
               { label: "Pension insurance (employee)", value: pc(p.pensionRate) },

@@ -2466,6 +2466,515 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "άρθ. 16 ν. 4172/2013 — μείωση φόρου 1.120 € για δύο τέκνα",
   },
+
+  // Austria 2024 either side of that year's own Freigrenze. €17,200 is the
+  // point the two years disagree about: a Jahressechstel of €2,457.14 is over
+  // 2024's €2,447 and under 2025's €2,570, so the 13th and 14th salaries are
+  // taxed here and would not have been a year later.
+  {
+    code: "AT",
+    taxYear: 2024,
+    gross: 17000,
+    // Jahressechstel €2,428.57, under the Freigrenze, so nothing at all
+    expectedNet: 14453.89,
+    expectedTax: 0,
+    expectedContributions: 2546.11,
+    tolerance: 0.6,
+    source: "§67(1) EStG — Freigrenze 2.447 € für 2024 (BMF Steuerbuch 2025)",
+  },
+  {
+    code: "AT",
+    taxYear: 2024,
+    gross: 17200,
+    expectedNet: 14534.52,
+    expectedTax: 89.41,
+    expectedContributions: 2576.07,
+    tolerance: 0.6,
+    source: "§67(1) EStG — 6 % über den 620 € Freibetrag, Freigrenze überschritten",
+  },
+  {
+    code: "AT",
+    taxYear: 2024,
+    gross: 30000,
+    household: TWO_CHILDREN,
+    // assessed income 21,336.86, inside the Zuschlag's withdrawal band, and
+    // the Familienbonus of 4,000.32 is far more than the tax there is to cancel
+    expectedNet: 24728.37,
+    expectedTax: 178.49,
+    expectedContributions: 5093.14,
+    tolerance: 0.6,
+    source: "§33(3a) EStG Familienbonus Plus + §33(5) Z 3 Zuschlag (Veranlagung 2024)",
+  },
+  {
+    code: "AT",
+    taxYear: 2024,
+    gross: 60000,
+    // both bases under 2024's lower ceilings, so the employer still pays the
+    // whole 29.57% — the same rate as the current year, on a smaller cap
+    expectedNet: 40612.35,
+    expectedTax: 8631.37,
+    expectedContributions: 10756.29,
+    expectedEmployerCost: 77699.14,
+    tolerance: 0.6,
+    source: "§33(1) EStG 2024 + Beitragsrechtliche Werte 2024 (6.060 € monatlich)",
+  },
+
+  // Belgium 2024, aanslagjaar 2025: the scale, the tax-free sum and both
+  // family reliefs one indexation step below the current year's.
+  {
+    code: "BE",
+    taxYear: 2024,
+    gross: 45000,
+    expectedNet: 29868.85,
+    expectedTax: 9249.65,
+    expectedContributions: 5881.5,
+    tolerance: 0.6,
+    source: "WIB92 art. 130, 131 en 51 — geïndexeerde bedragen aanslagjaar 2025",
+  },
+  {
+    code: "BE",
+    taxYear: 2024,
+    gross: 60000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    // the quotient moves €13,050 into the other spouse's hands — 2024's cap,
+    // €410 below the current year's — and two children add €4,950
+    expectedNet: 43577.24,
+    expectedTax: 8580.76,
+    expectedContributions: 7842,
+    tolerance: 0.6,
+    source: "WIB92 art. 88 (huwelijksquotiënt) en art. 132 — aanslagjaar 2025",
+  },
+  {
+    code: "BE",
+    taxYear: 2024,
+    gross: 25000,
+    household: { children: 1 },
+    // art. 133's supplement for a parent taxed alone, at 2024's €1,920
+    expectedNet: 21283.69,
+    expectedTax: 448.81,
+    expectedContributions: 3267.5,
+    tolerance: 0.6,
+    source: "WIB92 art. 133, 1° — toeslag alleenstaande ouder, aanslagjaar 2025",
+  },
+
+  // Denmark 2024 across the job allowance's floor, which is where the
+  // reconstruction was wrong: it counted from a round 210,000 where §20's own
+  // regulation put the 2024 floor at 216,100.
+  {
+    code: "DK",
+    taxYear: 2024,
+    gross: 235000,
+    // base after the labour market contribution is 216,200, so exactly 100
+    // kroner earns the job allowance and it is worth 4.50
+    expectedNet: 160238.24,
+    expectedTax: 55961.76,
+    expectedContributions: 18800,
+    tolerance: 0.6,
+    source: "Ligningsloven § 9 K — bundgrænse 216.100 kr. i 2024 (Skatteministeriet)",
+  },
+  {
+    code: "DK",
+    taxYear: 2024,
+    gross: 250000,
+    household: { children: 1 },
+    // the lone parent's extra employment allowance at 2024's 6.25%, less than
+    // half the 11.5% the current year grants
+    expectedNet: 173049.1,
+    expectedTax: 56950.9,
+    expectedContributions: 20000,
+    tolerance: 0.6,
+    source: "Ligningsloven § 9 J stk. 4 — 6,25 %, maks. 25.300 kr. i 2024",
+  },
+  {
+    code: "DK",
+    taxYear: 2024,
+    gross: 700000,
+    // past 2024's top-tax threshold of 588,900, which is 22,900 kroner below
+    // the current year's
+    expectedNet: 427392.43,
+    expectedTax: 216607.57,
+    expectedContributions: 56000,
+    expectedEmployerCost: 702376,
+    tolerance: 0.6,
+    source: "Personskatteloven § 7 — topskattegrænse 588.900 kr. i 2024",
+  },
+
+  // Finland 2024, the last year of the earned income deduction. Each of these
+  // sits at a different place on it: full, half withdrawn, and long gone.
+  {
+    code: "FI",
+    taxYear: 2024,
+    gross: 15000,
+    // the deduction is worth its full €3,570 less the 4.5 % taken off the
+    // €13,809 of net that is over €14,000 — nothing, so all of it stands
+    expectedNet: 13809,
+    expectedTax: 0,
+    expectedContributions: 1191,
+    tolerance: 0.6,
+    source: "TVL 105 a § — ansiotulovähennys 3.570 €, tuloveroasteikko 2024",
+  },
+  {
+    code: "FI",
+    taxYear: 2024,
+    gross: 30000,
+    expectedNet: 24300.56,
+    expectedTax: 2896.6,
+    expectedContributions: 2802.83,
+    tolerance: 0.6,
+    source: "TVL 105 a §, 106 § ja 125 § — verovuosi 2024; kunnallisvero 7,46 %",
+  },
+  {
+    code: "FI",
+    taxYear: 2024,
+    gross: 60000,
+    // past €93,333 of net the deduction would be gone; here it is worth €503
+    // and the work income credit is unwinding at 2.03 %
+    expectedNet: 40745.41,
+    expectedTax: 13618.86,
+    expectedContributions: 5635.73,
+    expectedEmployerCost: 71718,
+    tolerance: 0.6,
+    source: "Laki vuoden 2024 tuloveroasteikosta 1193/2023 + TyEL 17,34 % (ETK)",
+  },
+
+  // Ireland 2024, one indexation step below the current year on every credit
+  // and both bands, and with the blended PRSI the year's own SW14 publishes.
+  {
+    code: "IE",
+    taxYear: 2024,
+    gross: 45000,
+    expectedNet: 36234.13,
+    expectedTax: 5850,
+    expectedContributions: 2915.87,
+    expectedEmployerCost: 49983.75,
+    tolerance: 0.6,
+    source: "Revenue tax relief chart 2024 — band 42.000 €, credits 1.875 € each",
+  },
+  {
+    code: "IE",
+    taxYear: 2024,
+    gross: 70000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    // one income, so the second-earner increase buys nothing and the Home
+    // Carer Credit — €1,800 in 2024 — is the branch that wins
+    expectedNet: 54702.88,
+    expectedTax: 10375,
+    expectedContributions: 4922.12,
+    tolerance: 0.6,
+    source: "TCA 1997 s.466A — Home Carer Credit 1.800 € (2024)",
+  },
+  {
+    code: "IE",
+    taxYear: 2024,
+    gross: 30000,
+    household: { children: 1 },
+    // s.462B's €1,750 credit and the €4,000 band that comes with it
+    expectedNet: 27787.88,
+    expectedTax: 500,
+    expectedContributions: 1712.12,
+    tolerance: 0.6,
+    source: "TCA 1997 s.462B — Single Person Child Carer Credit 1.750 € (2024)",
+  },
+
+  // Germany 2024 on the tariff the year was finally assessed on: the December
+  // 2024 law raised the Grundfreibetrag to €11,784 and the Kinderfreibetrag to
+  // €3,306 a parent, both back to 1 January, and the payroll caught up in a
+  // single December instalment.
+  {
+    code: "DE",
+    taxYear: 2024,
+    gross: 60000,
+    expectedNet: 38093,
+    expectedTax: 9637,
+    expectedContributions: 12270,
+    expectedEmployerCost: 72270,
+    tolerance: 0.6,
+    source: "§32a EStG in der Fassung des BGBl. 2024 I Nr. 386 + SVBezGrV 2024",
+  },
+  {
+    code: "DE",
+    taxYear: 2024,
+    gross: 60000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    // 9,540 per child against a split base, which is 456 more relief a child
+    // than the reconstruction's 9,312 allowed
+    expectedNet: 47120,
+    expectedTax: 610,
+    expectedContributions: 12270,
+    tolerance: 0.6,
+    source: "§32 Abs. 6 EStG — Kinderfreibetrag 3.306 € je Elternteil ab 2024",
+  },
+  {
+    code: "DE",
+    taxYear: 2024,
+    gross: 120000,
+    // past both 2024 ceilings, €90,600 and €62,100, so the contribution has
+    // gone flat and the employer's 20.45% stops with it
+    expectedNet: 71635.55,
+    expectedTax: 32644,
+    expectedContributions: 15720.45,
+    expectedEmployerCost: 138527.7,
+    tolerance: 0.6,
+    source: "Sozialversicherungsrechengrößen-Verordnung 2024 §2 und §4",
+  },
+
+  // Spain 2024: the scale and the minimums are the current year's, the
+  // contribution side is not.
+  {
+    code: "ES",
+    taxYear: 2024,
+    gross: 45000,
+    expectedNet: 32608.76,
+    expectedTax: 9479.74,
+    expectedContributions: 2911.5,
+    expectedEmployerCost: 58716,
+    tolerance: 0.6,
+    source: "Orden PJC/51/2024 — 6,47 % hasta 56.646 € + escala estatal y supletoria",
+  },
+  {
+    code: "ES",
+    taxYear: 2024,
+    gross: 80000,
+    household: TWO_CHILDREN,
+    // past the 2024 ceiling, where the contribution stops at €3,665 and the
+    // family minimum of €10,650 is relieved from the bottom of the scale
+    expectedNet: 54006.25,
+    expectedTax: 22328.75,
+    expectedContributions: 3665,
+    tolerance: 0.6,
+    source: "art. 57 y 58 Ley 35/2006 (mínimos) + base máxima 4.720,50 €/mes",
+  },
+
+  // France 2024 on the barème the loi de finances pour 2025 set for it —
+  // 1.8% above the one the reconstruction had been carrying.
+  {
+    code: "FR",
+    taxYear: 2024,
+    gross: 60000,
+    expectedNet: 41044.9,
+    expectedTax: 6451.1,
+    expectedContributions: 12504,
+    expectedEmployerCost: 85200,
+    tolerance: 0.6,
+    source: "BOI-IR-LIQ-20-10 — barème des revenus 2024 (11.497 / 29.315 / 83.823 / 180.294)",
+  },
+  {
+    code: "FR",
+    taxYear: 2024,
+    gross: 90000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    // three parts, and the 10% abatement capped at €14,426 for each spouse
+    expectedNet: 67730.92,
+    expectedTax: 3513.08,
+    expectedContributions: 18756,
+    tolerance: 0.6,
+    source: "CGI art. 197 (quotient familial) + plafond de la déduction de 10 % pour 2024",
+  },
+
+  // Italy 2024 either side of €15,000 of taxable income, which is where the
+  // trattamento integrativo stopped dead — the credit 2025 replaced with one
+  // that starts at €20,000 and tapers.
+  {
+    code: "IT",
+    taxYear: 2024,
+    gross: 16000,
+    // taxable 14,529.60, so the flat €1,200 is available and cancels what the
+    // employment credit left; only the surcharges survive
+    expectedNet: 13996.99,
+    expectedTax: 532.61,
+    expectedContributions: 1470.4,
+    tolerance: 0.6,
+    source: "art. 1 DL 3/2020 — trattamento integrativo 1.200 € fino a 15.000 € (2024)",
+  },
+  {
+    code: "IT",
+    taxYear: 2024,
+    gross: 17000,
+    // taxable 15,437.70 — a thousand euro of gross further on, past the
+    // threshold, and the whole €1,200 is gone
+    expectedNet: 14579.55,
+    expectedTax: 858.15,
+    expectedContributions: 1562.3,
+    tolerance: 0.6,
+    source: "art. 1 DL 3/2020 — soglia dei 15.000 € di reddito complessivo",
+  },
+  {
+    code: "IT",
+    taxYear: 2024,
+    gross: 35000,
+    expectedNet: 24844.35,
+    expectedTax: 6939.15,
+    expectedContributions: 3216.5,
+    expectedEmployerCost: 45500,
+    tolerance: 0.6,
+    source: "art. 11 e 13 TUIR — tre scaglioni e detrazione 1.955 € dal 2024",
+  },
+
+  // Luxembourg 2024 on its own barème, the one adapted by four index brackets
+  // — and with the carbon credit in its first year, worth €168 not €192.
+  {
+    code: "LU",
+    taxYear: 2024,
+    gross: 50000,
+    expectedNet: 38346.56,
+    expectedTax: 5536.42,
+    expectedContributions: 6117.02,
+    expectedEmployerCost: 55980,
+    tolerance: 0.6,
+    source: "art. 118 L.I.R., année d'imposition 2024 + CI-CO2 salarié 168 €",
+  },
+  {
+    code: "LU",
+    taxYear: 2024,
+    gross: 100000,
+    household: MARRIED,
+    // class 2: the tariff on half the household income, doubled, and the
+    // employment fund surcharge at 7% on top
+    expectedNet: 75083.9,
+    expectedTax: 12574.08,
+    expectedContributions: 12342.02,
+    tolerance: 0.6,
+    source: "art. 121 L.I.R. (classe 2) + contribution au fonds pour l'emploi",
+  },
+
+  // The Netherlands 2024, the last year of the two-band box 1.
+  {
+    code: "NL",
+    taxYear: 2024,
+    gross: 45000,
+    expectedNet: 35590.82,
+    expectedTax: 9409.18,
+    expectedContributions: 0,
+    expectedEmployerCost: 53100,
+    tolerance: 0.6,
+    source: "Belastingdienst 2024 — 36,97 % tot € 75.518, heffingskortingen 2024",
+  },
+  {
+    code: "NL",
+    taxYear: 2024,
+    gross: 100000,
+    // past €75,518 into the 49.5% band, and past the €71,628 ceiling the
+    // employer's contribution stops at
+    expectedNet: 61585.69,
+    expectedTax: 38414.31,
+    expectedContributions: 0,
+    expectedEmployerCost: 112893.04,
+    tolerance: 0.6,
+    source: "Belastingdienst 2024 — tweede schijf 49,5 %, maximum premieloon € 71.628",
+  },
+
+  // Portugal 2024 on the rates the year ended with, after Lei 33/2024 cut six
+  // of the nine back to 1 January.
+  {
+    code: "PT",
+    taxYear: 2024,
+    gross: 30000,
+    expectedNet: 21387.21,
+    expectedTax: 5312.79,
+    expectedContributions: 3300,
+    expectedEmployerCost: 37125,
+    tolerance: 0.6,
+    source: "art. 68.º CIRS na redação da Lei 33/2024 + dedução específica 4.349,08 €",
+  },
+  {
+    code: "PT",
+    taxYear: 2024,
+    gross: 60000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    // the quotient conjugal halves the base before the scale and doubles the
+    // tax after it, and each child is worth €600 off the result
+    expectedNet: 43303,
+    expectedTax: 10097,
+    expectedContributions: 6600,
+    tolerance: 0.6,
+    source: "art. 69.º CIRS (quociente conjugal) + art. 78.º-A dedução por dependente",
+  },
+
+  // Sweden 2024, where the jobbskatteavdrag still climbed more slowly and was
+  // still withdrawn again at the top.
+  {
+    code: "SE",
+    taxYear: 2024,
+    gross: 400000,
+    expectedNet: 317047.41,
+    expectedTax: 82952.59,
+    expectedContributions: 0,
+    expectedEmployerCost: 525680,
+    tolerance: 0.6,
+    source: "67 kap. 7 § IL (lydelse 2024) + prisbasbelopp 57.300 kr, kommunalskatt 32,37 %",
+  },
+  {
+    code: "SE",
+    taxYear: 2024,
+    gross: 800000,
+    // past the 2024 skiktgräns of 598,500 after the grundavdrag, and past
+    // 13.54 price base amounts, where that year still took the credit back
+    expectedNet: 553248.47,
+    expectedTax: 246751.53,
+    expectedContributions: 0,
+    tolerance: 0.6,
+    source: "Skatteverket — skiktgräns 598.500 kr 2024; avtrappning 3 % över 13,54 pbb",
+  },
+
+  // Luxembourg's class 1a, which a single parent belongs to and which the
+  // model used to charge as class 1. The tariff is read on the income less a
+  // quarter of what it falls short of €79,380 by, so the first €26,460 is
+  // untaxed — twice the class 1 band.
+  {
+    code: "LU",
+    gross: 40000,
+    household: { children: 1 },
+    // taxable 34,113.56, reduced to 22,795.11, which is barely into the 12%
+    // band where class 1 would have had it at 20%
+    expectedNet: 34861.44,
+    expectedTax: 272.12,
+    expectedContributions: 4866.44,
+    expectedEmployerCost: 44784,
+    tolerance: 0.6,
+    source: "art. 120bis L.I.R. — un quart du complément à 79.380 € (2025)",
+  },
+  {
+    code: "LU",
+    gross: 120000,
+    household: { children: 1 },
+    // past €51,804 of taxable income, where the statute stops measuring the
+    // tariff and lets the tax grow at 39% instead — the point class 1a starts
+    // converging on class 1 rather than pulling further away
+    expectedNet: 76632.55,
+    expectedTax: 28541.01,
+    expectedContributions: 14826.44,
+    tolerance: 0.6,
+    source: "art. 120bis L.I.R. — taux d'accroissement plafonné à 39 % dès 51.804 €",
+  },
+  {
+    code: "LU",
+    taxYear: 2024,
+    gross: 40000,
+    household: { children: 1 },
+    // below 2024's €41,814 cap, so the tariff is still being read on the
+    // reduced income — taxable 34,113.56 becomes 21,189.84, which is where the
+    // relief is largest
+    expectedNet: 34119.63,
+    expectedTax: 1008.35,
+    expectedContributions: 4872.02,
+    expectedEmployerCost: 44784,
+    tolerance: 0.6,
+    source: "art. 120bis L.I.R. 2024 — la moitié du complément à 49.752 €",
+  },
+  {
+    code: "LU",
+    taxYear: 2024,
+    gross: 60000,
+    household: { children: 1 },
+    // 2024's class 1a is the older, smaller relief: half the complement to
+    // €49,752 and the 39% cap from €41,814, worth €827.70 less tax than class
+    // 1 wherever the cap is binding
+    expectedNet: 44295.66,
+    expectedTax: 8342.32,
+    expectedContributions: 7362.02,
+    tolerance: 0.6,
+    source: "art. 120bis L.I.R. dans sa teneur de l'année d'imposition 2024",
+  },
 ];
 
 checkAgainstSources(
@@ -3468,6 +3977,164 @@ const selfEmployedFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "e-ΕΦΚΑ εγκύκλιος 4/2024 — 1η ασφαλιστική κατηγορία 238,22 €",
   },
+  {
+    code: "AT",
+    taxYear: 2024,
+    gross: 50000,
+    // GSVG on the whole of it — 2024's ceiling is 84,840 — and the
+    // Grundfreibetrag at 15 % of the 36,585 left, under its 4,950 cap
+    expectedNet: 31739.5,
+    expectedTax: 4845.5,
+    expectedContributions: 13415,
+    tolerance: 0.6,
+    source: "Beitragsrechtliche Werte 2024 — GSVG 26,83 % bis 7.070 € monatlich",
+  },
+  {
+    code: "BE",
+    taxYear: 2024,
+    gross: 40000,
+    // under 2024's first threshold of €72,810.95, so the whole base meets
+    // 20.5 % and the lower rate above it never applies
+    expectedNet: 25990.16,
+    expectedTax: 5809.84,
+    expectedContributions: 8200,
+    tolerance: 0.6,
+    source: "RSVZ barema 2024 — 20,5 % tot 72.810,95 €",
+  },
+  {
+    code: "FI",
+    taxYear: 2024,
+    gross: 40000,
+    // YEL at 24.10 % plus the entrepreneur's own 1.23 % daily allowance rate,
+    // which is 2024's 1.01 % with that year's 0.22-point supplement
+    expectedNet: 25732.75,
+    expectedTax: 3997.49,
+    expectedContributions: 10269.76,
+    tolerance: 0.6,
+    source: "YEL 24,10 % (ETK 2024) + vakuutetun päivärahamaksu 1,23 %",
+  },
+  {
+    code: "IE",
+    taxYear: 2024,
+    gross: 60000,
+    // Class S at the year's blended 4.025 %, well over the €537.50 minimum,
+    // and the 3 % USC surcharge not yet reached
+    expectedNet: 44030.38,
+    expectedTax: 11850,
+    expectedContributions: 4119.62,
+    tolerance: 0.6,
+    source: "SW14 2024 — Class S 4,025 %, minimum 537,50 €",
+  },
+  {
+    code: "DE",
+    taxYear: 2024,
+    gross: 60000,
+    // 19.7% of the €62,100 ceiling's worth of profit — 14.6 plus 2024's 1.7%
+    // average Zusatzbeitrag plus 3.4% Pflege, all of it the member's own
+    expectedNet: 37956,
+    expectedTax: 10224,
+    expectedContributions: 11820,
+    tolerance: 0.6,
+    source: "§241 SGB V + §242a-Bekanntmachung für 2024 (1,7 %) + Pflege 3,4 %",
+  },
+  {
+    code: "DK",
+    taxYear: 2024,
+    gross: 350000,
+    // a sole trader outside the virksomhedsordning meets exactly the employee's
+    // figures, which is the finding rather than an omission: the labour market
+    // contribution, the employment allowance and the job allowance all apply to
+    // profit as they do to salary
+    expectedNet: 230335.08,
+    expectedTax: 91664.92,
+    expectedContributions: 28000,
+    tolerance: 0.6,
+    source: "Ligningsloven § 9 J og § 9 K — samme grundlag for overskud som for løn, satser 2024",
+  },
+  {
+    code: "ES",
+    taxYear: 2024,
+    gross: 40000,
+    // LGSS net of €3,100 a month lands in the €2,760–3,190 tramo, whose 2024
+    // minimum base is €1,176.47 — where the 2025 table puts €1,437.91
+    expectedNet: 28329.54,
+    expectedTax: 7251.64,
+    expectedContributions: 4418.82,
+    tolerance: 0.6,
+    source: "Orden PJC/51/2024, art. 16.1 — tabla general de bases mínimas 2024",
+  },
+  {
+    code: "FR",
+    taxYear: 2024,
+    gross: 50000,
+    // the micro-entrepreneur's 23.1%, and the 34% abattement before the
+    // barème of the revenus 2024
+    expectedNet: 35384.52,
+    expectedTax: 3065.48,
+    expectedContributions: 11550,
+    tolerance: 0.6,
+    source: "Décret n° 2024-484 (23,1 % au 1er juillet 2024) + CGI art. 102 ter",
+  },
+  {
+    code: "IT",
+    taxYear: 2024,
+    gross: 60000,
+    // gestione separata at 26.07% on the whole of it, 2024's massimale being
+    // €119,650 and far above
+    expectedNet: 31136.98,
+    expectedTax: 13221.02,
+    expectedContributions: 15642,
+    tolerance: 0.6,
+    source: "INPS circolare 24/2024 — aliquota 26,07 %, massimale 119.650 €",
+  },
+  {
+    code: "LU",
+    taxYear: 2024,
+    gross: 60000,
+    // both halves of the pension and sickness contributions, on a base under
+    // 2024's ceiling of €12,854.65 a month
+    expectedNet: 39277.14,
+    expectedTax: 6730.84,
+    expectedContributions: 13992.02,
+    tolerance: 0.6,
+    source: "Paramètres sociaux au 1er janvier 2024 — SSM 2.570,93 €, plafond 5×",
+  },
+  {
+    code: "NL",
+    taxYear: 2024,
+    gross: 60000,
+    // zelfstandigenaftrek €3,750 and a 13.31% mkb-winstvrijstelling, both
+    // larger than the current year's, and Zvw at 5.32%
+    expectedNet: 46110.92,
+    expectedTax: 11294.88,
+    expectedContributions: 2594.2,
+    tolerance: 0.6,
+    source: "Belastingdienst 2024 — zelfstandigenaftrek, mkb-winstvrijstelling, Zvw 5,32 %",
+  },
+  {
+    code: "PT",
+    taxYear: 2024,
+    gross: 40000,
+    // the simplified regime taxes 75% of turnover and the contribution is
+    // 21.4% of 70% of it, neither of which moved between the years
+    expectedNet: 27203.61,
+    expectedTax: 6804.39,
+    expectedContributions: 5992,
+    tolerance: 0.6,
+    source: "art. 31.º CIRS + art. 68.º na redação da Lei 33/2024",
+  },
+  {
+    code: "SE",
+    taxYear: 2024,
+    gross: 500000,
+    // egenavgifter at 28.97% first, and everything downstream read off what
+    // is left of the profit
+    expectedNet: 284330.05,
+    expectedTax: 70819.95,
+    expectedContributions: 144850,
+    tolerance: 0.6,
+    source: "Skatteverket — egenavgifter 28,97 % inkomstår 2024",
+  },
 ];
 
 checkAgainstSources(
@@ -3534,6 +4201,46 @@ const regimeFixtures: Fixture[] = [
     expectedEmployerCost: 70800,
     tolerance: 0.6,
     source: "Belastingdienst 30%-regeling 2025",
+  },
+  {
+    code: "ES",
+    regime: "beckham",
+    taxYear: 2024,
+    gross: 60000,
+    // the regime's own rates did not move; what 2024 held differently is the
+    // contribution base, which stops at €56,646 rather than €58,914
+    expectedNet: 41935,
+    expectedTax: 14400,
+    expectedContributions: 3665,
+    tolerance: 0.6,
+    source: "art. 25.1.f TRLIRNR (24 %) + Orden PJC/51/2024 (base máxima 4.720,50 €/mes)",
+  },
+  {
+    code: "PT",
+    regime: "ifici",
+    taxYear: 2024,
+    gross: 60000,
+    // the flat 20% is unchanged; the dedução específica it is charged after is
+    // 2024's €4,349.08, so the base is €55,650 and not €55,538
+    expectedNet: 42720,
+    expectedTax: 10680,
+    expectedContributions: 6600,
+    tolerance: 0.6,
+    source: "art. 58.º-A EBF + art. 25.º CIRS — dedução específica de 2024",
+  },
+  {
+    code: "NL",
+    regime: "ruling30",
+    taxYear: 2024,
+    gross: 60000,
+    // €18,000 free and €42,000 through 2024's two-band box 1, where the first
+    // band ran to €75,518 at 36.97%
+    expectedNet: 52094.12,
+    expectedTax: 7905.88,
+    expectedContributions: 0,
+    expectedEmployerCost: 70800,
+    tolerance: 0.6,
+    source: "Belastingdienst 2024 — 30%-regeling, WNT-norm € 233.000",
   },
   {
     code: "NL",

@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { eur, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { BracketRow, CountryModule, ParamKinds } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -109,17 +109,24 @@ const params2024: DEParams = {
     { type: "lin", upTo: null, rate: 0.45, minus: 18971.06 },
   ],
   employeeAllowance: 1230,
-  childAllowancePerChild: 9312,
+  // 3.306 Kinderfreibetrag per parent plus 1.464 for the Betreuungsbedarf,
+  // both parents' halves together. The first of those was raised from 3.192
+  // in December 2024 with effect from the start of the year, so 2024's child
+  // allowance is 9.540 and not the 9.312 the reconstruction carried.
+  childAllowancePerChild: 9540,
   social: {
     pensionRate: 0.093,
     pensionCeiling: 90600,
     unemploymentRate: 0.013,
+    // 7.3 allgemeiner Beitragssatz plus half of 2024's 1.7% average Zusatzbeitrag
     healthRate: 0.0815,
     healthCeiling: 62100,
     careRate: 0.017,
   },
-  employerSocialRate: 0.2065,
-  selfEmployed: { healthCareRate: 0.204, healthCeiling: 62100 },
+  // 9.3 + 1.3 + 8.15 + 1.7, the employer's half of each of the four
+  employerSocialRate: 0.2045,
+  // 14.6 + 1.7 average Zusatzbeitrag + 3.4 Pflege, all of it the member's own
+  selfEmployed: { healthCareRate: 0.197, healthCeiling: 62100 },
   regions: deChurchRegions,
 };
 
@@ -304,8 +311,8 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://www.bundesgesundheitsministerium.de/beitraege",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "No mandatory pension/unemployment insurance; voluntary statutory health + care at full self-paid rate (20.7%) modeled.",
-      "Health insurance at the statutory average additional rate (2.5% for 2025) on top of the general 14.6%; a member's own fund may charge more or less.",
+      "No mandatory pension or unemployment insurance; voluntary statutory health and care insurance is modeled at the full rate, both halves of which the member pays alone.",
+      "Health insurance at the general 14.6% plus the year's statutory average Zusatzbeitrag; a member's own fund may charge more or less.",
       "Contributions charged on income up to the assessment ceiling; the minimum assessment base for voluntary members is not modeled.",
       "No trade tax (Gewerbesteuer) — assumes liberal profession, not trade business.",
       "Care insurance at the with-children rate; the childless surcharge (Kinderlosenzuschlag) is not modeled.",
@@ -348,7 +355,27 @@ const paramKinds: ParamKinds = {
 export const DE: CountryModule = {
   country: { code: "DE", name: "Germany", currency: "EUR", flag: "🇩🇪", active: true },
   calculator: calcDE,
-  rules: [...rules2025, ...priorYear(rules2025, { "": params2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": params2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://www.recht.bund.de/bgbl/1/2024/386/regelungstext.pdf",
+        self_employed: "https://www.gesetze-im-internet.de/svbezgrv_2024/",
+      },
+      sourceName: {
+        employee:
+          "Gesetz zur steuerlichen Freistellung des Existenzminimums 2024, BGBl. 2024 I Nr. 386",
+        self_employed: "Sozialversicherungsrechengrößen-Verordnung 2024 / §241, §242a SGB V",
+      },
+      notes: {
+        "": [
+          "The 2024 tariff is the one legislated in December 2024 with effect from 1 January: a Grundfreibetrag of €11,784 rather than the €11,604 the year began with, and a Kinderfreibetrag of €3,306 a parent rather than €3,192.",
+          "The average Zusatzbeitrag was 1.7% in 2024 against 2.5% now, and long-term care insurance stood at 3.4% rather than 3.6% — which is the whole of the difference between the two years' contribution rates.",
+        ],
+      },
+    }),
+  ],
   paramKinds,
   content: {
     regionLabel: "Church tax",

@@ -2,7 +2,7 @@ import { progressiveTax, rateAt } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -251,6 +251,12 @@ const atParams: ATParams = {
 };
 
 // §33(1) EStG as it read for 2024, before the 2025 indexation of every band.
+// What did not move is every contribution rate but the graded unemployment
+// bands: the Angestellte table for 2024 already reads 15.12% on the employee
+// and 20.98% on the employer, so both years carry the same figures for once —
+// 2024's Unfallversicherung at 1.10% and IESG-Zuschlag at 0.10% come to the
+// same total as the current year's pair the other way round. What 2024 held
+// differently is the two ceilings and the bands beneath them.
 const atParams2024: ATParams = {
   ...atParams,
   brackets: [
@@ -314,7 +320,7 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "GSVG contributions at the standard combined rate — 18.5% pension, 6.8% health, 1.53% Selbständigenvorsorge — up to the annual maximum base.",
-      "The fixed monthly accident-insurance contribution and the minimum contribution base are not modeled; no 2025 SVS table stating either could be reached.",
+      "The fixed monthly accident-insurance contribution and the minimum contribution base are not modeled; no SVS table stating either could be reached.",
       "Basic Gewinnfreibetrag applied at 15% up to its cap; the investment-linked part is not modeled.",
       "No 13th/14th salary treatment — the 6% rate applies to employment income only.",
     ],
@@ -324,7 +330,31 @@ const rules2025: RuleSeed[] = [
 export const AT: CountryModule = {
   country: { code: "AT", name: "Austria", currency: "EUR", flag: "🇦🇹", active: true },
   calculator: calcAT,
-  rules: [...rules2025, ...priorYear(rules2025, { "": atParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": atParams2024 }, {
+      verifiedAt: "2026-08-31",
+      // the BMF's calculator answers for the current year only; the Steuerbuch
+      // it publishes alongside is the book for the 2024 assessment, and holds
+      // every income-tax figure this rule carries
+      sourceUrl: {
+        employee:
+          "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
+        self_employed: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
+      },
+      sourceName: {
+        employee: "Bundesministerium für Finanzen — Das Steuerbuch 2025, Veranlagung 2024",
+        self_employed:
+          "Dachverband der Sozialversicherungsträger — Beitragsrechtliche Werte 2024 / §10 EStG 1988",
+      },
+      notes: {
+        "": [
+          "The 2024 Freigrenze of €2,447 was legislated in March 2024 with effect from the start of it, so it is the figure the whole year is assessed on.",
+          "The employee's and employer's contribution rates are the same in both years; what 2024 held differently is the two ceilings, €6,060 a month under the ASVG and €7,070 under the GSVG, and the graded unemployment bands beneath them.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

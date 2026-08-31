@@ -16,6 +16,7 @@ import type { FIParams } from "./countries/FI";
 import type { GRParams } from "./countries/GR";
 import type { HRParams } from "./countries/HR";
 import type { HUParams } from "./countries/HU";
+import type { ITParams } from "./countries/IT";
 import type { ISParams } from "./countries/IS";
 import type { LTParams } from "./countries/LT";
 import type { LUParams } from "./countries/LU";
@@ -152,11 +153,1026 @@ const hr24 = selfEmployedRule("HR", undefined, 2024).params as HRParams;
 const lv24 = selfEmployedRule("LV", undefined, 2024).params as LVParams;
 const lt24 = selfEmployedRule("LT", undefined, 2024).params as LTParams;
 const gr24 = selfEmployedRule("GR", undefined, 2024).params as GRParams;
+const at24 = selfEmployedRule("AT", undefined, 2024).params as ATParams;
+const be24 = selfEmployedRule("BE", undefined, 2024).params as BEParams;
+const dk24 = selfEmployedRule("DK", undefined, 2024).params as DKParams;
+const fi24 = selfEmployedRule("FI", undefined, 2024).params as FIParams;
+const ie24 = selfEmployedRule("IE", undefined, 2024).params as IEParams;
+const de24 = selfEmployedRule("DE", undefined, 2024).params as DEParams;
+const es24 = selfEmployedRule("ES", undefined, 2024).params as ESParams;
+const fr24 = selfEmployedRule("FR", undefined, 2024).params as FRParams;
+const it24 = selfEmployedRule("IT", undefined, 2024).params as ITParams;
+const lu24 = selfEmployedRule("LU", undefined, 2024).params as LUParams;
+const nl24 = selfEmployedRule("NL", undefined, 2024).params as NLParams;
+const pt24 = selfEmployedRule("PT", undefined, 2024).params as PTParams;
+const se24 = selfEmployedRule("SE", undefined, 2024).params as SEParams;
+
+/** 2024's earned income deduction in the only shape that has one; null would fail the rows below */
+const fi24Earned = fi24.earnedIncomeDeduction;
 
 /** 2024's allowance in the only shape that has a slope; null would fail the row below */
 const lv24Withdrawal = differentiatedOrNull(lv24.nonTaxable);
 
 const checks: CountryCheck[] = [
+  {
+    code: "DE",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["healthCareRate", "healthCeiling"],
+    rows: [
+      {
+        parameter: "Health + care insurance paid in full by the member, 2024",
+        // 14.6 allgemeiner Beitragssatz + 1.7 average Zusatzbeitrag + 3.4 Pflege
+        seeded: de24.selfEmployed.healthCareRate,
+        published: 0.197,
+        source: "§241 SGB V (14,6 %), BMG-Bekanntmachung nach §242a SGB V für 2024 (1,7 %), Pflege 3,4 %",
+        url: "https://www.gesetze-im-internet.de/sgb_5/__241.html",
+      },
+      {
+        parameter: "Beitragsbemessungsgrenze Kranken- und Pflegeversicherung 2024",
+        seeded: de24.selfEmployed.healthCeiling,
+        published: 62100,
+        source: "Sozialversicherungsrechengrößen-Verordnung 2024, §2 Absatz 2",
+        url: "https://www.gesetze-im-internet.de/svbezgrv_2024/__2.html",
+      },
+      {
+        parameter: "Beitragsbemessungsgrenze der allgemeinen Rentenversicherung 2024",
+        seeded: de24.social.pensionCeiling,
+        published: 90600,
+        source: "Sozialversicherungsrechengrößen-Verordnung 2024, §4 Absatz 1 Nummer 1",
+        url: "https://www.gesetze-im-internet.de/svbezgrv_2024/__4.html",
+      },
+      {
+        parameter: "Einkommensteuertarif 2024 — Zonengrenzen",
+        seeded: de24.zones.map((z) => z.upTo),
+        published: [11784, 17005, 66760, 277825, null],
+        source: "§32a Abs. 1 EStG in der Fassung des Gesetzes vom 2. Dezember 2024",
+        url: "https://www.recht.bund.de/bgbl/1/2024/386/regelungstext.pdf",
+      },
+      {
+        parameter: "Einkommensteuertarif 2024 — Konstanten der beiden Progressionszonen",
+        seeded: de24.zones.flatMap((z) =>
+          z.type === "quad" ? [z.a, z.b, z.c] : z.type === "lin" ? [z.rate, z.minus] : [],
+        ),
+        published: [954.8, 1400, 0, 181.19, 2397, 991.21, 0.42, 10636.31, 0.45, 18971.06],
+        source: "§32a Abs. 1 Nr. 2 bis 5 EStG, Fassung vom 2. Dezember 2024",
+        url: "https://www.recht.bund.de/bgbl/1/2024/386/regelungstext.pdf",
+      },
+      {
+        parameter: "Kinder- und Betreuungsfreibetrag je Kind, beide Elternteile 2024",
+        // 3.306 + 1.464 per parent; the first of the two was raised from 3.192
+        seeded: de24.childAllowancePerChild,
+        published: 9540,
+        source: "§32 Abs. 6 Satz 1 EStG, Fassung vom 2. Dezember 2024",
+        url: "https://www.recht.bund.de/bgbl/1/2024/386/regelungstext.pdf",
+      },
+      {
+        parameter: "Beitragssätze des Arbeitnehmers 2024 und Arbeitnehmer-Pauschbetrag",
+        seeded: [
+          de24.social.pensionRate,
+          de24.social.unemploymentRate,
+          de24.social.healthRate,
+          de24.social.careRate,
+          de24.employeeAllowance,
+        ],
+        published: [0.093, 0.013, 0.0815, 0.017, 1230],
+        source: "§158 SGB VI, §341 SGB III, §241 SGB V + 1,7 % Zusatzbeitrag zur Hälfte, §55 SGB XI, §9a EStG",
+        url: "https://www.gesetze-im-internet.de/sgb_5/__241.html",
+      },
+      {
+        parameter: "Arbeitgeberanteil 2024, die vier Zweige zusammen",
+        seeded: de24.employerSocialRate,
+        published: 0.2045,
+        source: "§168 SGB VI, §346 SGB III, §249 SGB V und §58 SGB XI — je die Arbeitgeberhälfte",
+        url: "https://www.gesetze-im-internet.de/sgb_5/__241.html",
+      },
+    ],
+  },
+  {
+    code: "ES",
+    taxYear: 2024,
+    section: "autonomo",
+    covers: [
+      "monthlyBaseTiers",
+      "contributionRate",
+      "lgssExpenseRate",
+      "expenseRate",
+      "expenseCap",
+    ],
+    rows: [
+      {
+        parameter: "Tramos de rendimientos netos 2024, €/mes",
+        seeded: es24.autonomo.monthlyBaseTiers.map((t) => t.upToMonthlyNet),
+        published: [
+          670, 900, 1166.7, 1300, 1500, 1700, 1850, 2030, 2330, 2760, 3190, 3620, 4050, 6000, null,
+        ],
+        source: "Orden PJC/51/2024, art. 16.1",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691",
+      },
+      {
+        parameter: "Bases mínimas de cotización RETA por tramo 2024",
+        seeded: es24.autonomo.monthlyBaseTiers.map((t) => t.baseMin),
+        published: [
+          735.29, 816.99, 872.55, 950.98, 960.78, 960.78, 1045.75, 1062.09, 1078.43, 1111.11,
+          1176.47, 1241.83, 1307.19, 1454.25, 1732.03,
+        ],
+        source: "Orden PJC/51/2024, art. 16.1",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691",
+      },
+      {
+        parameter: "Tipo total de cotización RETA 2024",
+        // 28.30 comunes + 1.30 profesionales + 0.90 cese + 0.10 formación + 0.70 MEI
+        seeded: es24.autonomo.contributionRate,
+        published: 0.313,
+        source: "Orden PJC/51/2024, art. 16.2 — con el MEI al 0,70 %",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691",
+      },
+      {
+        parameter: "Deducción por gastos genéricos al fijar el tramo",
+        seeded: es24.autonomo.lgssExpenseRate,
+        published: 0.07,
+        source: "Ley General de la Seguridad Social, art. 308.1",
+        url: "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11724",
+      },
+      {
+        parameter: "Gastos de difícil justificación y su límite anual",
+        seeded: [es24.autonomo.expenseRate, es24.autonomo.expenseCap],
+        published: [0.05, 2000],
+        source: "Reglamento del IRPF, art. 30.2ª",
+        url: "https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820",
+      },
+      {
+        parameter: "Cotización del trabajador y base máxima anual 2024",
+        // 4.70 comunes + 1.55 desempleo + 0.10 formación + 0.12 MEI, hasta
+        // 4.720,50 € al mes
+        seeded: [es24.employee.rate, es24.employee.ceilingAnnual],
+        published: [0.0647, 56646],
+        source: "Orden PJC/51/2024, art. 3 y art. 9",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691",
+      },
+      {
+        parameter: "Tipo empresarial 2024, sin la tarifa de accidentes de trabajo",
+        // 23.60 + 5.50 + 0.60 + 0.20 + 0.58; AT/EP se cotiza por la tarifa de
+        // actividades y no tiene un tipo nacional
+        seeded: es24.employerRate,
+        published: 0.3048,
+        source: "Orden PJC/51/2024, art. 9 — cuotas a cargo de la empresa",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691",
+      },
+      {
+        parameter: "Escala estatal 2024 y mínimo personal, sin cambios",
+        seeded: [...es24.stateBrackets.map((b) => b.upTo), es24.personalMinimum],
+        published: [12450, 20200, 35200, 60000, 300000, null, 5550],
+        source: "art. 63 y art. 57 Ley 35/2006 — vigentes sin cambio en 2024",
+        url: "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764",
+      },
+    ],
+  },
+  {
+    code: "FR",
+    taxYear: 2024,
+    section: "micro",
+    covers: ["socialRate", "abatementRate", "abatementMin"],
+    rows: [
+      {
+        parameter: "Taux global de cotisations 2024, activité libérale non réglementée (BNC)",
+        // 21.1% jusqu'au 30 juin, 23.1% ensuite
+        seeded: fr24.micro.socialRate,
+        published: 0.231,
+        source: "Décret n° 2024-484 du 30 mai 2024, art. 1er — taux au 1er juillet 2024",
+        url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000049620955",
+      },
+      {
+        parameter: "Abattement forfaitaire micro-BNC et son plancher",
+        seeded: [fr24.micro.abatementRate, fr24.micro.abatementMin],
+        published: [0.34, 305],
+        source: "Code général des impôts, art. 102 ter",
+        url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047622381",
+      },
+      {
+        parameter: "Barème de l'impôt sur les revenus de 2024 — limites des tranches",
+        seeded: fr24.brackets.map((b) => b.upTo),
+        published: [11497, 29315, 83823, 180294, null],
+        source: "CGI art. 197, 1 du I — barème indexé de 1,8 % par la LF 2025, art. 2",
+        url: "https://bofip.impots.gouv.fr/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20250414",
+      },
+      {
+        parameter: "Barème de l'impôt sur les revenus de 2024 — taux",
+        seeded: fr24.brackets.map((b) => b.rate),
+        published: [0, 0.11, 0.3, 0.41, 0.45],
+        source: "CGI art. 197, 1 du I",
+        url: "https://bofip.impots.gouv.fr/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20250414",
+      },
+      {
+        parameter: "Plafond de la déduction forfaitaire de 10 % pour les revenus de 2024",
+        seeded: fr24.employee.abatementCap,
+        published: 14426,
+        source: "CGI art. 83, 3° — plafond indexé comme le barème",
+        url: "https://bofip.impots.gouv.fr/bofip/2287-PGP.html/identifiant=BOI-RSA-BASE-30-50-20-20190301",
+      },
+    ],
+  },
+  {
+    code: "IT",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["socialRate", "contributionCeiling"],
+    rows: [
+      {
+        parameter: "Aliquota gestione separata 2024, professionista senza altra copertura",
+        seeded: it24.selfEmployed.socialRate,
+        published: 0.2607,
+        source: "INPS, circolare 24/2024 — 25% IVS più 1,07% di aliquote aggiuntive",
+        url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2024.01.gestione-separata-le-aliquote-contributive-per-il-2024.html",
+      },
+      {
+        parameter: "Massimale annuo di reddito 2024",
+        seeded: it24.selfEmployed.contributionCeiling,
+        published: 119650,
+        source: "INPS, circolare 24/2024 — massimale 2024",
+        url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2024.01.gestione-separata-le-aliquote-contributive-per-il-2024.html",
+      },
+      {
+        parameter: "Scaglioni IRPEF 2024 e aliquote",
+        seeded: [...it24.brackets.map((b) => b.upTo), ...it24.brackets.map((b) => b.rate)],
+        published: [28000, 50000, null, 0.23, 0.35, 0.43],
+        source: "art. 11 TUIR come modificato dal d.lgs. 216/2023 per il 2024",
+        url: "https://def.finanze.it/DocTribFrontend/getAttoNormativoDetail.do?id=%7bEC163B0F-5FAA-4C88-B9D0-A5F0A5FC1BCB%7d",
+      },
+      {
+        parameter: "Detrazione per lavoro dipendente 2024, primo scaglione",
+        seeded: it24.employmentCredit[0].fixed,
+        published: 1955,
+        source: "art. 13 TUIR — 1.880 € aumentati di 75 € per il 2024 dal d.lgs. 216/2023",
+        url: "https://def.finanze.it/DocTribFrontend/getAttoNormativoDetail.do?id=%7bEC163B0F-5FAA-4C88-B9D0-A5F0A5FC1BCB%7d",
+      },
+      {
+        parameter: "Trattamento integrativo 2024 — importo e soglia",
+        seeded: [it24.furtherCredit.amount, it24.furtherCredit.taperTo],
+        published: [1200, 15000],
+        source: "art. 1 del d.l. 3/2020 — 1.200 € fino a 15.000 € di reddito complessivo",
+        url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legge:2020-02-05;3",
+      },
+      {
+        parameter: "Aliquota contributiva a carico del lavoratore dipendente",
+        seeded: it24.employeeSocialRate,
+        published: 0.0919,
+        source: "INPS — aliquota IVS a carico del dipendente, invariata nel 2024",
+        url: "https://www.inps.it/",
+      },
+    ],
+  },
+  {
+    code: "LU",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["pensionRate", "healthRate", "minimumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Cotisation pension de l'indépendant 2024 — les deux parts",
+        seeded: lu24.selfEmployed.pensionRate,
+        published: 0.16,
+        source: "Code de la sécurité sociale art. 170, inchangé en 2024",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Cotisation maladie de l'indépendant 2024",
+        seeded: lu24.selfEmployed.healthRate,
+        published: 0.061,
+        source: "Code de la sécurité sociale art. 32, inchangé en 2024",
+        url: "https://ccss.public.lu/",
+      },
+      {
+        parameter: "Salaire social minimum mensuel 2024, travailleur non qualifié",
+        seeded: lu24.selfEmployed.minimumBaseMonthly,
+        published: 2570.93,
+        source: "Paramètres sociaux valables au 1er janvier 2024 (indice 944,43)",
+        url: "https://gouvernement.lu/dam-assets/documents/actualites/2024/01/10-adaption-parametres-sociaux/paramtres-sociaux-janvier-2024.pdf",
+      },
+      {
+        parameter: "Plafond cotisable mensuel 2024 et abattement de l'assurance dépendance",
+        // cinq fois le salaire social minimum, et un quart de celui-ci
+        seeded: [lu24.ceilingMonthly, lu24.dependency.abatementMonthly],
+        published: [12854.65, 642.73],
+        source: "Paramètres sociaux au 1er janvier 2024 — 5× et ¼ du SSM de 2.570,93 €",
+        url: "https://gouvernement.lu/dam-assets/documents/actualites/2024/01/10-adaption-parametres-sociaux/paramtres-sociaux-janvier-2024.pdf",
+      },
+      {
+        parameter: "Tarif de base 2024 — limites des tranches",
+        seeded: lu24.brackets.map((b) => b.upTo),
+        published: [
+          12438, 14508, 16578, 18648, 20718, 22788, 24939, 27090, 29241, 31392, 33543, 35694,
+          37845, 39996, 42147, 44298, 46449, 48600, 50751, 110403, 165600, 220788, null,
+        ],
+        source: "art. 118 L.I.R. tel qu'applicable à partir de l'année d'imposition 2024",
+        url: "https://wdocs-pub.chd.lu/docs/compilation/docpa/pdf/8343_Dossier_Complet.pdf",
+      },
+      {
+        parameter: "Tarif de base 2024 — taux",
+        seeded: lu24.brackets.map((b) => b.rate),
+        published: [
+          0, 0.08, 0.09, 0.1, 0.11, 0.12, 0.14, 0.16, 0.18, 0.2, 0.22, 0.24, 0.26, 0.28, 0.3,
+          0.32, 0.34, 0.36, 0.38, 0.39, 0.4, 0.41, 0.42,
+        ],
+        source: "art. 118 L.I.R. tel qu'applicable à partir de l'année d'imposition 2024",
+        url: "https://wdocs-pub.chd.lu/docs/compilation/docpa/pdf/8343_Dossier_Complet.pdf",
+      },
+      {
+        parameter: "Classe 1a 2024 — part du complément, montant de référence et plancher du plafonnement",
+        // la moitié du complément à 49.752 €, remplacée pour 2025 par un quart
+        // du complément à 79.380 €
+        seeded: [lu24.classOneA.fraction, lu24.classOneA.complementTo, lu24.classOneA.cappedFrom],
+        published: [0.5, 49752, 41814],
+        source: "art. 120bis L.I.R. tel qu'applicable à partir de l'année d'imposition 2024",
+        url: "https://wdocs-pub.chd.lu/docs/compilation/docpa/pdf/8343_Dossier_Complet.pdf",
+      },
+      {
+        parameter: "Classe 1a 2024 — taux d'accroissement maximaux et leurs tranches",
+        seeded: [
+          ...lu24.classOneA.cappedRates.map((b) => b.upTo),
+          ...lu24.classOneA.cappedRates.map((b) => b.rate),
+        ],
+        published: [110403, 165600, 220788, null, 0.39, 0.4, 0.41, 0.42],
+        source: "art. 120bis L.I.R., année d'imposition 2024",
+        url: "https://wdocs-pub.chd.lu/docs/compilation/docpa/pdf/8343_Dossier_Complet.pdf",
+      },
+      {
+        parameter: "CIS et CI-CO2 salarié 2024 — montants et bornes",
+        // le crédit carbone dans sa première année, à 168 € et non 192 €
+        seeded: [
+          lu24.credit.max,
+          lu24.credit.carbonMax,
+          lu24.credit.from,
+          lu24.credit.fullFrom,
+          lu24.credit.taperFrom,
+          lu24.credit.taperTo,
+        ],
+        published: [600, 168, 936, 11265, 40000, 80000],
+        source: "art. 154quater L.I.R. — CIS et CI-CO2 salarié pour l'année d'imposition 2024",
+        url: "https://impotsdirects.public.lu/fr/az/c/credit-impot-salaries/cis2024.html",
+      },
+    ],
+  },
+  {
+    code: "NL",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["entrepreneurDeduction", "profitExemptionRate", "zvwRate", "zvwCeiling"],
+    rows: [
+      {
+        parameter: "Zelfstandigenaftrek 2024",
+        seeded: nl24.selfEmployed.entrepreneurDeduction,
+        published: 3750,
+        source: "Belastingdienst — tarieven en bedragen loonheffingen 2024",
+        url: "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2024-lh2091b42fd.pdf",
+      },
+      {
+        parameter: "Mkb-winstvrijstelling 2024",
+        seeded: nl24.selfEmployed.profitExemptionRate,
+        published: 0.1331,
+        source: "Wet IB 2001 art. 3.79a — 13,31 % voor 2024",
+        url: "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2024-lh2091b42fd.pdf",
+      },
+      {
+        parameter: "Inkomensafhankelijke bijdrage Zvw 2024 en maximum bijdrage-inkomen",
+        seeded: [nl24.selfEmployed.zvwRate, nl24.selfEmployed.zvwCeiling],
+        published: [0.0532, 71628],
+        source: "Belastingdienst — percentages inkomensafhankelijke bijdrage Zvw 2024",
+        url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/werk_en_inkomen/zorgverzekeringswet/veranderingen-bijdrage-zvw/percentages-zvw",
+      },
+      {
+        parameter: "Schijven box 1 in 2024 — grens en tarieven",
+        seeded: [...nl24.brackets.map((b) => b.upTo), ...nl24.brackets.map((b) => b.rate)],
+        published: [75518, null, 0.3697, 0.495],
+        source: "Belastingdienst — tarieven loonbelasting 2024, twee schijven",
+        url: "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2024-lh2091b42fd.pdf",
+      },
+      {
+        parameter: "Algemene heffingskorting 2024 — maximum, afbouwpunt en afbouwpercentage",
+        seeded: [
+          nl24.generalCredit.max,
+          nl24.generalCredit.phaseOutFrom,
+          nl24.generalCredit.phaseOutRate,
+        ],
+        published: [3362, 24812, 0.0663],
+        source: "Belastingdienst — tabel algemene heffingskorting 2024",
+        url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/heffingskortingen/algemene_heffingskorting/tabel-algemene-heffingskorting-2024",
+      },
+      {
+        parameter: "Arbeidskorting 2024 — knikpunten en opbouwpercentages",
+        // 11.490 × 8,425 % + 13.330 × 31,433 % + 15.137 × 2,471 % is € 5.532,
+        // het maximum dat de Belastingdienst voor 2024 publiceert
+        seeded: [
+          ...nl24.labourCredit.pieces.map((x) => x.upTo),
+          ...nl24.labourCredit.pieces.map((x) => x.rate),
+        ],
+        published: [
+          11490, 24820, 39957, 124934, null, 0.08425, 0.31433, 0.02471, -0.0651, 0,
+        ],
+        source: "Belastingdienst — tabel arbeidskorting 2024",
+        url: "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2024-lh2091b42fd.pdf",
+      },
+    ],
+  },
+  {
+    code: "PT",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["taxableCoefficient", "socialEffectiveRate"],
+    rows: [
+      {
+        parameter: "Coeficiente do regime simplificado 2024, prestações de serviços",
+        seeded: pt24.selfEmployed.taxableCoefficient,
+        published: 0.75,
+        source: "Código do IRS, art. 31.º n.º 1 b), inalterado em 2024",
+        url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/Pages/irs31.aspx",
+      },
+      {
+        parameter: "Contribuição efetiva sobre a faturação 2024",
+        // 21,4 % sobre um rendimento relevante de 70 % da faturação
+        seeded: pt24.selfEmployed.socialEffectiveRate,
+        published: 0.1498,
+        source: "Código Contributivo, art. 162.º e 168.º — regime dos trabalhadores independentes",
+        url: "https://www.seg-social.pt/trabalhadores-independentes",
+      },
+      {
+        parameter: "Escalões do art. 68.º CIRS para 2024 — limites",
+        seeded: pt24.brackets.map((b) => b.upTo),
+        published: [7703, 11623, 16472, 21321, 27146, 39791, 43000, 80000, null],
+        source: "art. 68.º CIRS na redação da Lei n.º 33/2024, de 7 de agosto",
+        url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202412.aspx",
+      },
+      {
+        parameter: "Escalões do art. 68.º CIRS para 2024 — taxas normais",
+        // seis das nove desceram em agosto de 2024, com efeitos a 1 de janeiro
+        seeded: pt24.brackets.map((b) => b.rate),
+        published: [0.13, 0.165, 0.22, 0.25, 0.32, 0.355, 0.435, 0.45, 0.48],
+        source: "art. 68.º CIRS na redação da Lei n.º 33/2024, de 7 de agosto",
+        url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202412.aspx",
+      },
+      {
+        parameter: "Dedução específica 2024 e dedução por dependente",
+        // 8,54 × o IAS de 509,26 €, que excede o piso de 4.104 € do artigo
+        seeded: [pt24.specificDeduction, pt24.childCredit],
+        published: [4349.08, 600],
+        source: "art. 25.º n.º 1 a) e art. 78.º-A CIRS — IAS de 509,26 € em 2024",
+        url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/Pages/irs25.aspx",
+      },
+      {
+        parameter: "Taxa contributiva do trabalhador e da entidade empregadora",
+        seeded: [pt24.employeeSocialRate, pt24.employerRate],
+        published: [0.11, 0.2375],
+        source: "Código Contributivo, art. 53.º — inalteradas em 2024",
+        url: "https://www.seg-social.pt/",
+      },
+    ],
+  },
+  {
+    code: "SE",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["socialRate"],
+    rows: [
+      {
+        parameter: "Egenavgifter 2024, född 1958 eller senare",
+        seeded: se24.selfEmployed.socialRate,
+        published: 0.2897,
+        source: "Skatteverket — belopp och procent, inkomstår 2024",
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
+      },
+      {
+        parameter: "Prisbasbelopp 2024",
+        seeded: se24.priceBase,
+        published: 57300,
+        source: "Skatteverket — belopp och procent, inkomstår 2024",
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
+      },
+      {
+        parameter: "Skiktgräns för statlig inkomstskatt 2024 och skattesatsen",
+        seeded: [se24.stateThreshold, se24.stateRate],
+        published: [598500, 0.2],
+        source: "Skatteverket — belopp och procent, inkomstår 2024",
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
+      },
+      {
+        parameter: "Genomsnittlig kommunalskatt 2024",
+        seeded: se24.regions.find((r) => r.default)!.municipalRate,
+        published: 0.3237,
+        source: "Skatteverket — belopp och procent, inkomstår 2024",
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
+      },
+      {
+        parameter: "Kommunalskatt i Stockholm och Göteborg 2024, inklusive regionskatten",
+        // Stockholm 17,98 + 12,38 och Göteborg 21,12 + 11,48; Stockholm höjde
+        // sin egen sats med 24 öre till 2025, Göteborg står stilla
+        seeded: [
+          se24.regions.find((r) => r.code === "STO")!.municipalRate,
+          se24.regions.find((r) => r.code === "GOT")!.municipalRate,
+        ],
+        published: [0.3036, 0.326],
+        source: "Stockholms stad och Göteborgs Stad — kommunalskatten 2024",
+        url: "https://start.stockholm/om-stockholms-stad/sa-anvands-dina-skattepengar/kommunalskatten/",
+      },
+      {
+        parameter: "Arbetsgivaravgifter 2024",
+        seeded: se24.employerRate,
+        published: 0.3142,
+        source: "Skatteverket — belopp och procent, inkomstår 2024",
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
+      },
+      {
+        parameter: "Jobbskatteavdragets underlag 2024, 67 kap. 7 § IL, i prisbasbelopp",
+        // 0,91 + 0,3874 × 2,33 är 1,813, och 1,813 + 0,1643 × 4,84 är 2,608 —
+        // tabellen kontrollerar sig själv
+        seeded: se24.jobTaxCredit.bands.flatMap((b) => [b.upTo, b.base, b.rate]),
+        published: [0.91, 0, 1, 3.24, 0.91, 0.3874, 8.08, 1.813, 0.1643, null, 2.608, 0],
+        source: "67 kap. 7 § inkomstskattelagen i sin lydelse för inkomståret 2024",
+        url: "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/inkomstskattelag-19991229_sfs-1999-1229/",
+      },
+      {
+        parameter: "Avtrappning av jobbskatteavdraget 2024",
+        // avskaffad från 2025, vilket är hela skillnaden i toppen
+        seeded: [se24.jobTaxCredit.taper?.fromPbb ?? null, se24.jobTaxCredit.taper?.rate ?? null],
+        published: [13.54, 0.03],
+        source: "67 kap. 7 § IL i sin lydelse för inkomståret 2024 — 3 % över 13,54 prisbasbelopp",
+        url: "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/inkomstskattelag-19991229_sfs-1999-1229/",
+      },
+      {
+        parameter: "Grundavdraget 2024, 63 kap. 3 § IL, i prisbasbelopp",
+        seeded: se24.basicAllowance.bands.flatMap((b) => [b.upTo, b.base, b.rate]),
+        published: [
+          0.99, 0.423, 0, 2.72, 0.423, 0.2, 3.11, 0.77, 0, 7.88, 0.77, -0.1, null, 0.293, 0,
+        ],
+        source: "63 kap. 3 § inkomstskattelagen (1999:1229) — samma band i båda åren",
+        url: "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/inkomstskattelag-19991229_sfs-1999-1229/",
+      },
+    ],
+  },
+  {
+    code: "AT",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["socialRate", "ceilingAnnual", "profitAllowanceRate", "profitAllowanceCap"],
+    rows: [
+      {
+        parameter: "GSVG-Beitragssatz 2024, Anteil des Pflichtversicherten",
+        // 6.8 health + 18.5 pension + 1.53 provision, exactly as in 2025
+        seeded: at24.selfEmployed.socialRate,
+        published: 0.2683,
+        source: "Beitragsrechtliche Werte 2024, Abschnitt D — KV 6,80 %, PV 18,50 %, BV 1,53 %",
+        url: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
+      },
+      {
+        parameter: "Höchstbeitragsgrundlage GSVG 2024, auf das Jahr gerechnet",
+        // €7,070 a month, twelve times over
+        seeded: at24.selfEmployed.ceilingAnnual,
+        published: 84840,
+        source: "Beitragsrechtliche Werte 2024, Abschnitt D — Höchstbeitragsgrundlage 7.070,00 €",
+        url: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
+      },
+      {
+        parameter: "Grundfreibetrag 2024 — Satz und Höchstbetrag",
+        seeded: [at24.selfEmployed.profitAllowanceRate, at24.selfEmployed.profitAllowanceCap],
+        published: [0.15, 4950],
+        source: "§10 Abs. 1 Z 2 und Z 3 EStG 1988, unverändert gegenüber 2025",
+        url: "https://ris.bka.gv.at/eli/bgbl/1988/400/P10/NOR40257623",
+      },
+      {
+        parameter: "Einkommensteuertarif 2024 — Tarifstufen",
+        seeded: at24.brackets.map((b) => b.upTo),
+        published: [12816, 20818, 34513, 66612, 99266, 1000000, null],
+        source: "§33 Abs. 1 EStG 1988 in der Fassung 2024 — Steuerbuch 2025, Seite 34",
+        url: "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
+      },
+      {
+        parameter: "Einkommensteuertarif 2024 — Grenzsteuersätze",
+        seeded: at24.brackets.map((b) => b.rate),
+        published: [0, 0.2, 0.3, 0.4, 0.48, 0.5, 0.55],
+        source: "§33 Abs. 1 EStG 1988 in der Fassung 2024 — Steuerbuch 2025, Seite 34",
+        url: "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
+      },
+      {
+        parameter: "Verkehrsabsetzbetrag 2024 und sein Zuschlag mit der Einschleifregelung",
+        seeded: [
+          at24.trafficCredit,
+          at24.trafficSupplement.amount,
+          at24.trafficSupplement.upTo,
+          at24.trafficSupplement.goneAt,
+        ],
+        published: [463, 752, 18499, 28326],
+        source: "§33 Abs. 5 EStG 1988 — Steuerbuch 2025, Veranlagung 2024, Seite 31",
+        url: "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
+      },
+      {
+        parameter: "Freigrenze für sonstige Bezüge 2024",
+        // raised from €2,100 in March 2024 with effect from the start of it
+        seeded: at24.specialPaymentExemptUpTo,
+        published: 2447,
+        source: "§67 Abs. 1 EStG 1988 — Steuerbuch 2025, Seite 67",
+        url: "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
+      },
+      {
+        parameter: "Familienbonus Plus je Kind unter 18, 2024",
+        seeded: at24.familyBonusPerChild,
+        published: 2000.16,
+        source: "§33 Abs. 3a EStG 1988 — 166,68 € monatlich, Steuerbuch 2025",
+        url: "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
+      },
+      {
+        parameter: "Höchstbeitragsgrundlagen ASVG 2024 — laufende Bezüge und Sonderzahlungen",
+        seeded: [at24.socialCeilingRegular, at24.socialCeilingSpecial],
+        published: [72720, 12120],
+        source: "Beitragsrechtliche Werte 2024, A.1 — 6.060,00 € monatlich, 12.120,00 € jährlich",
+        url: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
+      },
+      {
+        parameter: "Dienstnehmer- und Dienstgeberanteil, Angestellte 2024",
+        // 3,87 + 10,25 + 0,50 + 0,50 on one side and 3,78 + 1,10 + 12,55 +
+        // 2,95 + 0,10 + 0,50 on the other, the graded unemployment share apart
+        seeded: [at24.socialRate, at24.employer.socialRate],
+        published: [0.1512, 0.2098],
+        source: "Beitragsrechtliche Werte 2024, A.3 d) Angestellte — 18,07 % / 20,98 % insgesamt",
+        url: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
+      },
+      {
+        parameter: "Gestaffelter Arbeitslosenversicherungsbeitrag 2024 — Grenzen und Sätze",
+        seeded: [
+          ...at24.unemploymentBands.map((b) => b.upTo),
+          ...at24.unemploymentBands.map((b) => b.rate),
+        ],
+        published: [1951, 2128, 2306, null, 0, 0.01, 0.02, 0.0295],
+        source: "§2a AMPFG — Fußnote 2 zur Angestellten-Tabelle, Beitragsrechtliche Werte 2024",
+        url: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
+      },
+    ],
+  },
+  {
+    code: "BE",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["socialRate", "upperRate", "rateThreshold", "ceilingAnnual", "minimumBase"],
+    rows: [
+      {
+        parameter: "Bijdragevoeten 2024, boven en onder het tussenplafond",
+        seeded: [be24.selfEmployed.socialRate, be24.selfEmployed.upperRate],
+        published: [0.205, 0.1416],
+        source: "KB nr. 38 art. 12 §1 — de twee voeten liggen vast en wijzigden niet in 2024",
+        url: "https://www.rsvz.be/nl/faq/hoeveel-sociale-bijdragen-moet-ik-betalen",
+      },
+      {
+        parameter: "Tussenplafond, maximumplafond en minimumdrempel 2024",
+        seeded: [
+          be24.selfEmployed.rateThreshold,
+          be24.selfEmployed.ceilingAnnual,
+          be24.selfEmployed.minimumBase,
+        ],
+        published: [72810.95, 107300.3, 16861.46],
+        source: "RSVZ — geïndexeerde grensbedragen voor de bijdragen van 2024",
+        url: "https://www.rsvz.be/nl/faq/hoeveel-sociale-bijdragen-moet-ik-betalen",
+      },
+      {
+        parameter: "Belastingschijven aanslagjaar 2025 — bovengrenzen",
+        seeded: be24.brackets.map((b) => b.upTo),
+        published: [15820, 27920, 48320, null],
+        source: "WIB92 art. 130 — bericht automatische indexering, aanslagjaar 2025",
+        url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+      },
+      {
+        parameter: "Basisbedrag van de belastingvrije som, aanslagjaar 2025",
+        seeded: be24.taxFreeAllowance,
+        published: 10570,
+        source: "WIB92 art. 131 — geïndexeerd bedrag aanslagjaar 2025",
+        url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+      },
+      {
+        parameter: "Verhoging voor 1, 2, 3 en 4 kinderen ten laste, aanslagjaar 2025",
+        seeded: be24.childAllowance,
+        published: [1920, 4950, 11090, 17940],
+        source: "WIB92 art. 132 — geïndexeerde bedragen aanslagjaar 2025",
+        url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+      },
+      {
+        parameter: "Toeslag voor een alleen belaste ouder, aanslagjaar 2025",
+        seeded: be24.loneParentAllowance,
+        published: 1920,
+        source: "WIB92 art. 133, 1° — geïndexeerd bedrag aanslagjaar 2025",
+        url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+      },
+      {
+        parameter: "Forfaitaire beroepskosten en huwelijksquotiënt, aanslagjaar 2025",
+        seeded: [
+          be24.professionalExpenses.rate,
+          be24.professionalExpenses.cap,
+          be24.maritalQuotient.rate,
+          be24.maritalQuotient.cap,
+        ],
+        published: [0.3, 5750, 0.3, 13050],
+        source: "WIB92 art. 51 en art. 88 — geïndexeerde bedragen aanslagjaar 2025",
+        url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+      },
+      {
+        parameter: "Belastingkrediet per kind ten laste, aanslagjaar 2025",
+        // the same €550 in both years: the indexation of this one was frozen,
+        // which is why the current year's figure carries back unchanged
+        seeded: be24.childTaxCredit,
+        published: 550,
+        source: "WIB92 art. 134 §3 — bedrag aanslagjaar 2025",
+        url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+      },
+      {
+        parameter: "Werknemersbijdrage sociale zekerheid en basisvoet van de werkgever",
+        seeded: [be24.socialRate, be24.employerRate],
+        published: [0.1307, 0.25],
+        source: "RSZ — 13,07 % werknemersbijdrage en de basiswerkgeversbijdrage, ongewijzigd in 2024",
+        url: "https://www.socialsecurity.be/",
+      },
+    ],
+  },
+  {
+    code: "DK",
+    taxYear: 2024,
+    section: "employmentAllowance",
+    covers: ["rate", "cap"],
+    rows: [
+      {
+        parameter: "Personfradrag 2024",
+        seeded: dk24.personalAllowance,
+        published: 49700,
+        source: "Personskatteloven § 10 — beløbsgrænser reguleret efter § 20, 2024",
+        url: "https://skm.dk/tal-og-metode/satser/regulering-af-beloebsgraenser/beloebsgraenser-i-skattelovgivningen-der-reguleres-efter-personskattelovens-20-2023-2024",
+      },
+      {
+        parameter: "Topskattegrænse 2024, efter AM-bidrag",
+        seeded: dk24.topThreshold,
+        published: 588900,
+        source: "Personskatteloven § 7 — beløbsgrænser reguleret efter § 20, 2024",
+        url: "https://skm.dk/tal-og-metode/satser/regulering-af-beloebsgraenser/beloebsgraenser-i-skattelovgivningen-der-reguleres-efter-personskattelovens-20-2023-2024",
+      },
+      {
+        parameter: "Beskæftigelsesfradrag 2024, procent og maksimum",
+        seeded: [dk24.employmentAllowance.rate, dk24.employmentAllowance.cap],
+        published: [0.1065, 45100],
+        source: "Ligningsloven § 9 J — sats 10,65 % (skattesatser 2018-2024), maksimum 45.100 kr.",
+        url: "https://skm.dk/tal-og-metode/satser/tidsserier/centrale-skattesatser-i-skattelovgivningen-2018-2024",
+      },
+      {
+        parameter: "Ekstra beskæftigelsesfradrag til enlige forsørgere 2024",
+        seeded: [dk24.loneParentAllowance.rate, dk24.loneParentAllowance.cap],
+        published: [0.0625, 25300],
+        source: "Ligningsloven § 9 J stk. 4 — 6,25 %, maksimum 25.300 kr.",
+        url: "https://skm.dk/tal-og-metode/satser/tidsserier/centrale-skattesatser-i-skattelovgivningen-2018-2024",
+      },
+      {
+        parameter: "Jobfradrag 2024: procent, bundgrænse og maksimum",
+        // the bundgrænse the reconstruction had as a round 210,000
+        seeded: [dk24.jobAllowance.rate, dk24.jobAllowance.from ?? 0, dk24.jobAllowance.cap],
+        published: [0.045, 216100, 2800],
+        source: "Ligningsloven § 9 K stk. 1 og 2 — beløbsgrænser efter § 20, 2024",
+        url: "https://skm.dk/tal-og-metode/satser/regulering-af-beloebsgraenser/beloebsgraenser-i-skattelovgivningen-der-reguleres-efter-personskattelovens-20-2023-2024",
+      },
+      {
+        parameter: "Arbejdsmarkedsbidrag, bundskat, topskat og skatteloft 2024",
+        seeded: [dk24.labourMarketRate, dk24.bottomRate, dk24.topRate, dk24.taxCeiling],
+        published: [0.08, 0.1201, 0.15, 0.5207],
+        source: "Skatteministeriet — centrale skattesatser i skattelovgivningen 2018-2024",
+        url: "https://skm.dk/tal-og-metode/satser/tidsserier/centrale-skattesatser-i-skattelovgivningen-2018-2024",
+      },
+      {
+        parameter: "ATP-bidrag, arbejdsgiverens andel 2024, på årsbasis",
+        // 198,00 kr. a month for an employee working at least 117 hours
+        seeded: dk24.employerAnnual,
+        published: 2376,
+        source: "ATP — A-sats 297,00 kr. månedligt fra 1. januar 2024, arbejdsgiveren betaler to tredjedele",
+        url: "https://virk.dk/atp-satser/",
+      },
+    ],
+  },
+  {
+    code: "FI",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["yelRate", "yelMinimum", "yelMaximum", "dailyAllowanceRate"],
+    rows: [
+      {
+        parameter: "YEL-maksuprosentti 2024, alle 53-vuotias",
+        seeded: fi24.selfEmployed.yelRate,
+        published: 0.241,
+        source: "Eläketurvakeskus — työeläkemaksut vuonna 2024",
+        url: "https://www.etk.fi/ajankohtaista/tyoelakemaksut-vuonna-2024/",
+      },
+      {
+        parameter: "YEL-työtulon ala- ja yläraja 2024",
+        seeded: [fi24.selfEmployed.yelMinimum, fi24.selfEmployed.yelMaximum],
+        published: [9010.28, 204625],
+        source: "Eläketurvakeskus — YEL-työtulon rajat vuonna 2024",
+        url: "https://www.etk.fi/ajankohtaista/tyoelakemaksut-vuonna-2024/",
+      },
+      {
+        parameter: "Yrittäjän päivärahamaksu 2024 — 1,01 % ja 0,22 prosenttiyksikön lisärahoitusosuus",
+        seeded: fi24.selfEmployed.dailyAllowanceRate,
+        published: 0.0123,
+        source: "Verohallinto — vakuutetun sairausvakuutusmaksu, vuoden 2024 prosentit",
+        url: "https://www.vero.fi/syventavat-vero-ohjeet/ohje-hakusivu/338472/vakuutetun-sairausvakuutusmaksu2/",
+      },
+      {
+        parameter: "Valtion tuloveroasteikko 2024 — tulorajat",
+        seeded: fi24.brackets.map((b) => b.upTo),
+        published: [20500, 30500, 50400, 88200, 150000, null],
+        source: "Laki vuoden 2024 tuloveroasteikosta (1193/2023) 1 §",
+        url: "https://www.finlex.fi/fi/laki/alkup/2023/20231193",
+      },
+      {
+        parameter: "Valtion tuloveroasteikko 2024 — marginaaliprosentit",
+        seeded: fi24.brackets.map((b) => b.rate),
+        published: [0.1264, 0.19, 0.3025, 0.34, 0.42, 0.44],
+        source: "Laki vuoden 2024 tuloveroasteikosta (1193/2023) 1 §",
+        url: "https://www.finlex.fi/fi/laki/alkup/2023/20231193",
+      },
+      {
+        parameter: "Työtulovähennys 2024 — prosentti, enimmäismäärä ja lapsikorotus",
+        // there was no per-child increase in 2024; the current year's €50 is
+        // the later invention, which is why this row publishes a zero
+        seeded: [fi24.workCredit.rate, fi24.workCredit.max, fi24.workCredit.perChild],
+        published: [0.12, 2140, 0],
+        source: "TVL 125 § sellaisena kuin se on laissa 1194/2023",
+        url: "https://www.finlex.fi/fi/laki/alkup/2023/20231194",
+      },
+      {
+        parameter: "Työtulovähennyksen pienenemisrajat ja -prosentit 2024",
+        seeded: [
+          fi24.workCredit.reduceFrom,
+          fi24.workCredit.reduceRate,
+          fi24.workCredit.higherFrom,
+          fi24.workCredit.higherRate,
+        ],
+        published: [23420, 0.0203, 71900, 0.0121],
+        source: "TVL 125 § (1194/2023) — 2,03 % yli 23 420 euron, 1,21 % yli 71 900 euron",
+        url: "https://www.finlex.fi/fi/laki/alkup/2023/20231194",
+      },
+      {
+        parameter: "Perusvähennyksen enimmäismäärä ja poistumaprosentti 2024",
+        seeded: [fi24.basicDeduction.max, fi24.basicDeduction.taper],
+        published: [3980, 0.18],
+        source: "TVL 106 § sellaisena kuin se on laissa 1194/2023",
+        url: "https://www.finlex.fi/fi/laki/alkup/2023/20231194",
+      },
+      {
+        parameter: "Ansiotulovähennys 2024 — prosentit, rajat, enimmäismäärä ja poistuma",
+        seeded: [
+          fi24Earned?.rate ?? null,
+          fi24Earned?.from ?? null,
+          fi24Earned?.to ?? null,
+          fi24Earned?.upperRate ?? null,
+          fi24Earned?.max ?? null,
+          fi24Earned?.reduceFrom ?? null,
+          fi24Earned?.reduceRate ?? null,
+        ],
+        published: [0.51, 2500, 7230, 0.28, 3570, 14000, 0.045],
+        source: "TVL 105 a § sellaisena kuin se on laissa 1123/2022, voimassa vielä verovuonna 2024",
+        url: "https://www.finlex.fi/fi/laki/alkup/2022/20221123",
+      },
+      {
+        parameter: "Palkansaajan TyEL-maksu ja työttömyysvakuutusmaksu 2024",
+        seeded: [fi24.pensionRate, fi24.unemploymentRate],
+        published: [0.0715, 0.0079],
+        source: "Eläketurvakeskus — työeläkemaksut vuonna 2024; Työllisyysrahasto 0,79 %",
+        url: "https://www.etk.fi/ajankohtaista/tyoelakemaksut-vuonna-2024/",
+      },
+      {
+        parameter: "Sairaanhoitomaksu ja päivärahamaksu 2024",
+        seeded: [fi24.medicalCareRate, fi24.dailyAllowance.rate, fi24.dailyAllowance.from],
+        published: [0.0051, 0.0101, 16499],
+        source: "Verohallinto — vakuutetun sairausvakuutusmaksu 2024, päivärahamaksun alaraja 16 499 €",
+        url: "https://www.vero.fi/syventavat-vero-ohjeet/ohje-hakusivu/338472/vakuutetun-sairausvakuutusmaksu2/",
+      },
+      {
+        parameter: "Kuntien tuloveroprosentin painotettu keskiarvo 2024",
+        seeded: fi24.regions.find((r) => r.default)!.municipalRate,
+        published: 0.0746,
+        source: "Verohallinto / Kuntaliitto — kuntien veroprosentit 2024, verotettavilla tuloilla painotettu keskiarvo",
+        url: "https://www.vero.fi/syventavat-vero-ohjeet/paatokset/47465/kuntien-ja-seurakuntien-tuloveroprosentit-vuonna-2024/",
+      },
+      {
+        parameter: "Tulonhankkimisvähennys ja yleisradiovero 2024",
+        seeded: [
+          fi24.incomeAcquisition,
+          fi24.broadcastTax.rate,
+          fi24.broadcastTax.from,
+          fi24.broadcastTax.max,
+        ],
+        published: [750, 0.025, 14000, 163],
+        source: "TVL 95 § ja laki yleisradioverosta (484/2012) 2 § — verovuosi 2024",
+        url: "https://www.finlex.fi/fi/laki/ajantasa/2012/20120484",
+      },
+    ],
+  },
+  {
+    code: "IE",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: [
+      "earnedIncomeCredit",
+      "incomeFloor",
+      "minimumPrsi",
+      "uscSurchargeRate",
+      "uscSurchargeThreshold",
+    ],
+    rows: [
+      {
+        parameter: "Earned Income Tax Credit 2024",
+        seeded: ie24.selfEmployed.earnedIncomeCredit,
+        published: 1875,
+        source: "Revenue — Tax rates, bands and reliefs, 2024 column",
+        url: "https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/tax-relief-charts/index.aspx",
+      },
+      {
+        parameter: "Class S PRSI income floor 2024",
+        seeded: ie24.selfEmployed.incomeFloor,
+        published: 5000,
+        source: "SW14 2024 — Class S, no liability below €5,000 of reckonable income",
+        url: "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
+      },
+      {
+        parameter: "Class S minimum annual contribution 2024, blended across the 1 October change",
+        // €500 until 30 September and €650 after it
+        seeded: ie24.selfEmployed.minimumPrsi,
+        published: 537.5,
+        source: "SW14 2024 — proportionate minimum payment of €537.50 on 2024 self-employed income",
+        url: "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
+      },
+      {
+        parameter: "USC surcharge on self-assessed income 2024",
+        seeded: [ie24.selfEmployed.uscSurchargeRate, ie24.selfEmployed.uscSurchargeThreshold],
+        published: [0.03, 100000],
+        source: "s.531AN(2) Taxes Consolidation Act 1997, unchanged",
+        url: "https://www.revenue.ie/en/jobs-and-pensions/usc/standard-rates-thresholds.aspx",
+      },
+      {
+        parameter: "Class S PRSI rate 2024, blended across the 1 October change",
+        seeded: ie24.prsi.rate,
+        published: 0.04025,
+        source: "SW14 2024 — 4% until 30 September, 4.1% after it, proportionate rate 4.025%",
+        url: "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
+      },
+      {
+        parameter: "Standard rate band 2024 — single, married, second earner, lone parent",
+        seeded: [
+          ie24.band.single,
+          ie24.band.married,
+          ie24.band.secondEarnerIncrease,
+          ie24.band.childCarerIncrease,
+        ],
+        published: [42000, 51000, 33000, 4000],
+        source: "Revenue — Tax rates, bands and reliefs, 2024 column",
+        url: "https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/tax-relief-charts/index.aspx",
+      },
+      {
+        parameter: "Tax credits 2024 — personal, married, employee, child carer, home carer",
+        seeded: [
+          ie24.credits.personal,
+          ie24.credits.marriedPersonal,
+          ie24.credits.employee,
+          ie24.credits.childCarer,
+          ie24.credits.homeCarer.amount,
+          ie24.credits.homeCarer.incomeLimit,
+        ],
+        published: [1875, 3750, 1875, 1750, 1800, 7200],
+        source: "Revenue — Tax rates, bands and reliefs, 2024 column",
+        url: "https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/tax-relief-charts/index.aspx",
+      },
+      {
+        parameter: "USC 2024 — band ceilings and rates, and the exemption",
+        seeded: [
+          ...ie24.usc.map((b) => b.upTo),
+          ...ie24.usc.map((b) => b.rate),
+          ie24.uscExemption,
+        ],
+        published: [12012, 25760, 70044, null, 0.005, 0.02, 0.04, 0.08, 13000],
+        source: "Revenue — USC standard rates and thresholds, 2024",
+        url: "https://www.revenue.ie/en/jobs-and-pensions/usc/standard-rates-thresholds.aspx",
+      },
+      {
+        parameter: "Employee PRSI threshold and credit 2024",
+        seeded: [
+          ie24.prsi.weeklyThreshold,
+          ie24.prsi.credit.weekly,
+          ie24.prsi.credit.goneAtWeekly,
+        ],
+        published: [352, 12, 424],
+        source: "SW14 2024 — Class A, nothing to €352 a week and a €12 credit gone at €424",
+        url: "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
+      },
+      {
+        parameter: "Employer PRSI 2024 — blended rates and the threshold between them",
+        // 11.05% and 8.8% to 30 September, 11.15% and 8.9% after it; the
+        // threshold is the €441 of the first nine months, not the later €496
+        seeded: [ie24.employerPrsi.rate, ie24.employerPrsi.lowerRate, ie24.employerPrsi.weeklyThreshold],
+        published: [0.11075, 0.08825, 441],
+        source: "SW14 2024 — Class A1 and AL, both sides of the 1 October change",
+        url: "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
+      },
+    ],
+  },
   {
     code: "LU",
     section: "selfEmployed",
@@ -202,6 +1218,23 @@ const checks: CountryCheck[] = [
           0.32, 0.34, 0.36, 0.38, 0.39, 0.4, 0.41, 0.42,
         ],
         source: "art. 118 LIR — tarif applicable à partir de l'année d'imposition 2025",
+        url: "https://impotsdirects.public.lu/fr/az/t/tarif_pers.html",
+      },
+      {
+        parameter: "Classe 1a 2025 — part du complément, montant de référence et plancher du plafonnement",
+        seeded: [lu.classOneA.fraction, lu.classOneA.complementTo, lu.classOneA.cappedFrom],
+        published: [0.25, 79380, 51804],
+        source: "art. 120bis L.I.R. — un quart du complément à 79.380 €, plafonnement dès 51.804 €",
+        url: "https://impotsdirects.public.lu/fr/az/t/tarif_pers.html",
+      },
+      {
+        parameter: "Classe 1a 2025 — taux d'accroissement maximaux et leurs tranches",
+        seeded: [
+          ...lu.classOneA.cappedRates.map((b) => b.upTo),
+          ...lu.classOneA.cappedRates.map((b) => b.rate),
+        ],
+        published: [117450, 176160, 234870, null, 0.39, 0.4, 0.41, 0.42],
+        source: "art. 120bis L.I.R. — 39 %, 40 %, 41 % et 42 % sur les mêmes tranches que le tarif",
         url: "https://impotsdirects.public.lu/fr/az/t/tarif_pers.html",
       },
       {
@@ -1362,6 +2395,17 @@ const checks: CountryCheck[] = [
         source: "Reglamento del IRPF, art. 30.2ª",
         url: "https://sede.agenciatributaria.gob.es/Sede/irpf/empresarios-individuales-profesionales/regimenes-determinar-rendimiento-actividad/estimacion-directa-simplificada.html",
       },
+      {
+        parameter: "Tipo empresarial 2025, sin la tarifa de accidentes de trabajo",
+        // 23.60 comunes + 5.50 desempleo + 0.60 formación + 0.20 FOGASA +
+        // 0.67 MEI. AT/EP se cotiza por la tarifa de la disposición adicional
+        // cuarta de la Ley 42/2006 y no tiene un tipo nacional, de modo que la
+        // cifra publicada aquí lo excluye en vez de estimarlo
+        seeded: es.employerRate,
+        published: 0.3057,
+        source: "Orden PJC/178/2025, art. 9 — cuotas a cargo de la empresa",
+        url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-3780",
+      },
     ],
   },
   {
@@ -1537,6 +2581,16 @@ const checks: CountryCheck[] = [
         published: 100000,
         source: "s.531AN(2) TCA 1997",
         url: "https://www.revenue.ie/en/jobs-and-pensions/usc/standard-rates-thresholds.aspx",
+      },
+      {
+        parameter: "Employer PRSI threshold 2025, the figure in force for the first nine months",
+        // €496 from January to September and €527 after it; a weekly threshold
+        // between two published figures is a rule nobody applies, so the year
+        // carries the earlier one rather than a blend
+        seeded: ie.employerPrsi.weeklyThreshold,
+        published: 496,
+        source: "PRSI advance notice of 2025 changes — higher employer rate above €496, €527 from 1 October",
+        url: "https://www.gov.ie/en/department-of-social-protection/publications/prsi-class-a-rates/",
       },
       {
         parameter: "Class S PRSI rate 2025, blended across the 1 October change",

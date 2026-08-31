@@ -2,7 +2,7 @@ import { progressiveTax, selectRegion } from "../brackets";
 import type { Bracket, RegionOption, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule, ParamKinds, ParameterRow } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -253,8 +253,8 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "IRPEF is assessed individually; there is no joint filing, so a couple is two separate assessments.",
-      "Both detrazioni for employment income are modeled: the art. 13 credit and the further credit the 2025 budget law added between €20,000 and €40,000.",
-      "The somma paid through payroll to employees under €20,000 (7.1%, 5.3% or 4.8% of employment income) is not modeled, nor is the trattamento integrativo.",
+      "Two detrazioni for employment income are modeled: the art. 13 credit, and beside it whichever extra payment the year had — the further credit between €20,000 and €40,000 from 2025, and the trattamento integrativo of €1,200 up to €15,000 before it.",
+      "The somma paid through payroll to employees under €20,000 (7.1%, 5.3% or 4.8% of employment income) is not modeled.",
       "Assegno Unico Universale for children is a benefit paid outside the tax system and is not counted.",
       "INPS employee contribution applied at the standard rate; the extra percentage point charged above the first pensionable band, and the massimale for those first insured from 1996, are not modeled.",
       "Regional and municipal surcharges default to a national middle that no region charges; picking a region applies that region's own published scale.",
@@ -313,16 +313,25 @@ export const IT: CountryModule = {
   calculator: calcIT,
   rules: [
     ...rules2025,
-    ...priorYear(
-      rules2025,
-      { "": itParams2024 },
-      {},
-      {
+    ...priorYearVerified(rules2025, { "": itParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-12-30;216",
+        self_employed:
+          "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2024.01.gestione-separata-le-aliquote-contributive-per-il-2024.html",
+      },
+      sourceName: {
+        employee: "d.lgs. 216/2023 — scaglioni e detrazione di lavoro dipendente per il 2024",
+        self_employed: "INPS, circolare 24/2024 — gestione separata, aliquote e massimale 2024",
+      },
+      notes: {
         "": [
-          "Regional and municipal surcharges are carried over from the current year rather than transcribed for 2024.",
+          "2024 was the first year of the three-band scale and of the €1,955 employment credit, both of which the current year inherited unchanged; what it did not have is the bonus, the extra payment then being the trattamento integrativo — a flat €1,200 that stopped dead at €15,000 of income.",
+          "Regional and municipal surcharges are carried over from the current year rather than transcribed for 2024; each region and comune sets its own and they move independently of the national scale — and the current year's rule they are carried from is itself still a draft.",
+          "The trattamento integrativo is modeled as a detrazione bounded by whatever tax is left, where the law pays it as a sum of €1,200 on a condition; between about €9,000 and €15,100 of gross the two part company, and the model is the smaller of them.",
         ],
       },
-    ),
+    }),
   ],
   paramKinds,
   content: {

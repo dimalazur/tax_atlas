@@ -11,7 +11,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { bracketRows, eur, pc } from "./format";
-import { priorYear } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule, ParameterRow } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -126,7 +126,11 @@ const params2025: ESParams = {
   otherExpensesDeduction: 2000,
   jointReduction: 3400,
   employee: { rate: 0.0648, ceilingAnnual: 58914 },
-  employerRate: 0.313,
+  // 23.60 comunes + 5.50 desempleo + 0.60 formación + 0.20 FOGASA + 0.67 MEI.
+  // Accidentes de trabajo y enfermedades profesionales is charged on the
+  // tariff of activities in the disposición adicional cuarta of Ley 42/2006
+  // and has no national rate, so it is excluded rather than guessed at.
+  employerRate: 0.3057,
   employerCeilingAnnual: 58914,
   autonomo: {
     // Orden PJC/178/2025, art. 18.1 — tabla reducida then tabla general
@@ -158,7 +162,9 @@ const params2025: ESParams = {
 const params2024: ESParams = {
   ...params2025,
   employee: { rate: 0.0647, ceilingAnnual: 56646 },
-  employerRate: 0.3098,
+  // the same five components, with the MEI at the 0.58% the employer carried
+  // of its 0.70% in 2024
+  employerRate: 0.3048,
   employerCeilingAnnual: 56646,
   autonomo: {
     // Orden PJC/51/2024, art. 16.1
@@ -385,9 +391,10 @@ const rules2025: RuleSeed[] = [
       "State scale plus the chosen community's autonomic scale; the default is the supplementary scale used where a community sets none.",
       "Basque Country and Navarre run their own foral IRPF systems and are not modeled; regional personal minimums, deductions and credits are not modeled either.",
       "Reduction for low salaries (rendimientos del trabajo) not modeled.",
+      "Employer cost excludes the contribution for accidents at work and occupational illness, which is charged on a tariff of activities rather than at one national rate.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-18",
+    verifiedAt: "2026-08-31",
   },
   {
     countryCode: "ES",
@@ -399,12 +406,12 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://portal.seg-social.gob.es/",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "RETA quota charged at the tramo's minimum base times 31.40% (common and professional contingencies, cese de actividad, formación profesional and the MEI); the tramo is fixed for the year rather than regularised against actual income.",
+      "RETA quota charged at the tramo's minimum base times the year's total rate (common and professional contingencies, cese de actividad, formación profesional and the MEI); the tramo is fixed for the year rather than regularised against actual income.",
       "Gastos de difícil justificación at 5% of the net after the quota, capped at €2,000 (art. 30.2.4ª LIRPF; the 7% rate applied to 2023 alone); no other business expenses are deducted.",
       "State scale plus the chosen community's autonomic scale; Basque Country and Navarre run their own foral systems and are not modeled.",
     ],
     status: "verified",
-    verifiedAt: "2026-08-19",
+    verifiedAt: "2026-08-31",
   },
   {
     countryCode: "ES",
@@ -417,7 +424,7 @@ const rules2025: RuleSeed[] = [
     sourceName: "Agencia Tributaria — art. 93 Ley 35/2006",
     sourceUrl: "https://sede.agenciatributaria.gob.es/",
     status: "verified",
-    verifiedAt: "2026-08-28",
+    verifiedAt: "2026-08-31",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Applies for the year of the move plus the five following tax years (6 years total).",
@@ -434,7 +441,25 @@ export const ES: CountryModule = {
   calculator: calcES,
   rules: [
     ...rules2025,
-    ...priorYear(rules2025, { "": params2024, beckham: beckhamParams2024 }),
+    ...priorYearVerified(rules2025, { "": params2024, beckham: beckhamParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: bothTypes("https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691"),
+      sourceName: bothTypes(
+        "Orden PJC/51/2024 — bases y tipos de cotización 2024 / Ley 35/2006",
+      ),
+      // the impatriate regime's own rates did not move; what 2024 held
+      // differently is only the bases the same Orden fixes
+      regimeSource: {
+        beckham: {
+          name: "Orden PJC/51/2024 — bases de cotización 2024; los tipos del art. 25.1.f TRLIRNR no variaron",
+        },
+      },
+      notes: {
+        "": [
+          "The state and autonomic scales, the personal and family minimums and the €2,000 other-expenses deduction were the same in 2024 as now; what moved was the contribution side — the maximum base of €4,720.50 a month, the employee's 6.47% and the MEI at 0.70% between the two sides rather than 0.80%.",
+        ],
+      },
+    }),
   ],
   content: {
     regionLabel: "Autonomous community",

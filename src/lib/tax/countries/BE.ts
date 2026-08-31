@@ -10,7 +10,7 @@ import type {
 import { COMMON_ASSUMPTIONS } from "./common";
 import { municipalNote } from "./common";
 import { bracketRows, eur, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -194,7 +194,10 @@ const beParams: BEParams = {
   regions: beRegions,
 };
 
-// And income year 2024, assessed as aanslagjaar 2025.
+// And income year 2024, assessed as aanslagjaar 2025. The refundable child
+// credit is not among the differences: art. 134 §3's €550 is the figure of both
+// assessment years, frozen rather than indexed, which is why the current year's
+// carries through unchanged.
 const beParams2024: BEParams = {
   ...beParams,
   brackets: [
@@ -230,7 +233,7 @@ const rules2025: RuleSeed[] = [
     verifiedAt: "2026-08-28",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Every indexed amount is that of aanslagjaar 2026, which is the assessment year for income earned in 2025.",
+      "Every indexed amount is that of the assessment year for the income the rule is labelled with — aanslagjaar 2026 for income earned in 2025, aanslagjaar 2025 for 2024.",
       "Lump-sum professional expenses at 30% up to the statutory cap; actual expenses are not modeled.",
       "The marital quotient transfers up to 30% of the higher income to a lower-earning spouse, capped.",
       "The tax-free sum is charged against the brackets from the bottom, so a large one is relieved partly at the second rate rather than wholly at the first.",
@@ -265,16 +268,23 @@ export const BE: CountryModule = {
   calculator: calcBE,
   rules: [
     ...rules2025,
-    ...priorYear(
-      rules2025,
-      { "": beParams2024 },
-      {},
-      {
+    ...priorYearVerified(rules2025, { "": beParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee:
+          "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+      },
+      sourceName: {
+        employee:
+          "Belgisch Staatsblad — bericht automatische indexering inzake inkomstenbelastingen, aanslagjaar 2025",
+      },
+      notes: {
         "": [
-          "Municipal surcharges are carried over from the current year rather than transcribed for 2024.",
+          "Municipal surcharges are carried over from the current year rather than transcribed for 2024; the rate a municipality sets moves rarely and independently of the federal scale.",
+          "The RSVZ publishes only the running year's contribution table, so the 2024 thresholds are named here: 20.5% to €72,810.95, 14.16% to €107,300.30, and never on a base below €16,861.46.",
         ],
       },
-    ),
+    }),
   ],
   content: {
     regionLabel: "Municipal surcharge",

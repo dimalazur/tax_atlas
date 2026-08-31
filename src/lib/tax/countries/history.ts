@@ -51,6 +51,18 @@ export function priorYearTranscribed(
 }
 
 /**
+ * One document for both employment types, which is the usual case: a single
+ * annual publication that carries the scale and the contribution table
+ * together. Written out rather than defaulted, because the interesting case is
+ * the other one — where the two halves are two documents and only one of them
+ * reaches back a year.
+ */
+export const bothTypes = <T>(value: T): Record<EmploymentType, T> => ({
+  employee: value,
+  self_employed: value,
+});
+
+/**
  * The prior year once somebody has checked it: every figure read against a
  * source that publishes it for that year, and the arithmetic run against a
  * calculator or worked by hand as a fixture. Such a rule keeps neither the
@@ -72,6 +84,12 @@ export function priorYearVerified(
      */
     sourceUrl?: Partial<Record<EmploymentType, string>>;
     sourceName?: Partial<Record<EmploymentType, string>>;
+    /**
+     * A special regime is a separate article of a separate law and is usually
+     * published somewhere its country's general rule is not, so it gets its own
+     * source here, keyed by regime id, and that wins over the pair above.
+     */
+    regimeSource?: Record<string, { url?: string; name?: string }>;
     /** both by regime, as the other two helpers key theirs */
     eligibility?: Record<string, EligibilityCheck[]>;
     notes?: Record<string, string[]>;
@@ -83,13 +101,16 @@ export function priorYearVerified(
     checked.eligibility ?? {},
     checked.notes ?? {},
     CHECKED,
-  ).map((r) => ({
-    ...r,
-    sourceUrl: checked.sourceUrl?.[r.employmentType] ?? r.sourceUrl,
-    sourceName: checked.sourceName?.[r.employmentType] ?? r.sourceName,
-    status: "verified" as const,
-    verifiedAt: checked.verifiedAt,
-  }));
+  ).map((r) => {
+    const own = checked.regimeSource?.[r.regime ?? ""];
+    return {
+      ...r,
+      sourceUrl: own?.url ?? checked.sourceUrl?.[r.employmentType] ?? r.sourceUrl,
+      sourceName: own?.name ?? checked.sourceName?.[r.employmentType] ?? r.sourceName,
+      status: "verified" as const,
+      verifiedAt: checked.verifiedAt,
+    };
+  });
 }
 
 /** the shared derivation; `standing` is the disclaimer a checked year does not carry */

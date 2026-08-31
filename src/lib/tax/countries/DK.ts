@@ -7,7 +7,7 @@ import {
   type PersonContext,
 } from "./common";
 import { dkk, pc } from "./format";
-import { priorYear } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -175,14 +175,19 @@ const dkParams: DKParams = {
 };
 
 // 2024, before the amounts below were indexed and before the employment
-// allowance and the lone parent's were both raised outright.
+// allowance and the lone parent's were both raised outright — the rates as
+// well as the ceilings, which is why 2024 relieves a working income at 10.65%
+// and 6.25% where the current year relieves it at 12.30% and 11.50%.
 const dkParams2024: DKParams = {
   ...dkParams,
   topThreshold: 588900,
   personalAllowance: 49700,
   employmentAllowance: { rate: 0.1065, cap: 45100 },
   loneParentAllowance: { rate: 0.0625, cap: 25300 },
-  jobAllowance: { rate: 0.045, cap: 2800, from: 210000 },
+  // the floor the job allowance is counted from is 216,100 in 2024, not the
+  // round 210,000 the reconstruction carried: §20 regulates it like any other
+  // threshold and it has never been a round number
+  jobAllowance: { rate: 0.045, cap: 2800, from: 216100 },
 };
 
 const rules2025: RuleSeed[] = [
@@ -232,16 +237,21 @@ export const DK: CountryModule = {
   calculator: calcDK,
   rules: [
     ...rules2025,
-    ...priorYear(
-      rules2025,
-      { "": dkParams2024 },
-      {},
-      {
+    ...priorYearVerified(rules2025, { "": dkParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: bothTypes(
+        "https://skm.dk/tal-og-metode/satser/regulering-af-beloebsgraenser/beloebsgraenser-i-skattelovgivningen-der-reguleres-efter-personskattelovens-20-2023-2024",
+      ),
+      sourceName: bothTypes(
+        "Skatteministeriet — beløbsgrænser reguleret efter personskattelovens § 20, 2023-2024",
+      ),
+      notes: {
         "": [
-          "Municipal and church rates are carried over from the current year rather than transcribed for 2024.",
+          "Municipal and church rates are carried over from the current year rather than transcribed for 2024; what the state charges beside them — 12.01% bottom tax, 15% top tax and the 52.07% ceiling on the two together — is 2024's own and unchanged.",
+          "The ATP contribution the employer pays had already reached 198 kroner a month in 2024, so the same 2,376 a year stands in both years.",
         ],
       },
-    ),
+    }),
   ],
   content: {
     regionLabel: "Municipality & church",

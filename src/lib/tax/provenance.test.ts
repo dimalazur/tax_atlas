@@ -8,7 +8,7 @@ import {
   toRuleDocs,
 } from "./provenance";
 import { RULES_TRANSCRIBED_AT, costOfLiving, countries, exchangeRates, rules } from "./data";
-import { PRIOR_TAX_YEAR } from "./countries/history";
+import { PRIOR_TAX_YEAR, priorYear } from "./countries/history";
 import type { RuleSeed, TaxRuleDoc } from "./types";
 
 // Provenance is the product's differentiator, so the defaults have to run the
@@ -71,6 +71,26 @@ describe("verification dates", () => {
   });
 });
 
+// A prior year is transcribed from the same country's published tables, so it
+// is spread from the rule it derives from — which would carry that rule's check
+// across to a year nobody has run a calculator against. Every country's 2024
+// has since been checked, so this is asserted against a rule made for the
+// purpose: the helper is still what the next prior year will be built with.
+describe("a reconstructed prior year", () => {
+  it("is dated from the seed run, never from its source rule", () => {
+    const [reconstructed] = buildSeedDocuments({
+      countries: [],
+      rules: priorYear([seed({ status: "verified", verifiedAt: "2026-02-03" })], { "": {} }),
+      costOfLiving: [],
+      exchangeRates: [],
+      defaultVerifiedAt: RULES_TRANSCRIBED_AT,
+    }).rules;
+    expect(reconstructed.taxYear).toBe(PRIOR_TAX_YEAR);
+    expect(reconstructed.status).toBe("draft");
+    expect(reconstructed.verifiedAt).toBe(RULES_TRANSCRIBED_AT);
+  });
+});
+
 describe("buildSeedDocuments over the real seed data", () => {
   const docs = buildSeedDocuments({
     countries,
@@ -103,15 +123,10 @@ describe("buildSeedDocuments over the real seed data", () => {
     }
   });
 
-  // A prior year is transcribed from the same country's published tables, so it
-  // is spread from the rule it derives from — which would carry that rule's
-  // check across to a year nobody has run a calculator against.
-  it("dates a reconstructed prior year from the seed run, never from its source rule", () => {
-    const prior = docs.rules.filter((r) => r.taxYear === PRIOR_TAX_YEAR && r.status === "draft");
-    expect(prior.length).toBeGreaterThan(0);
-    for (const r of prior) {
-      expect(r.verifiedAt, `${r.countryCode} ${r.employmentType}`).toBe(RULES_TRANSCRIBED_AT);
-    }
+  it("leaves no prior year still standing as a draft", () => {
+    expect(docs.rules.filter((r) => r.taxYear === PRIOR_TAX_YEAR && r.status === "draft")).toEqual(
+      [],
+    );
   });
 
   // A checked prior year is the other half of that: it names the day its own
@@ -152,8 +167,12 @@ describe("buildSeedDocuments over the real seed data", () => {
       )
       .sort();
     expect(verified).toEqual([
+      "AT 2024 employee",
+      "AT 2024 self_employed",
       "AT 2025 employee",
       "AT 2025 self_employed",
+      "BE 2024 employee",
+      "BE 2024 self_employed",
       "BE 2025 employee",
       "BE 2025 self_employed",
       "BG 2024 employee",
@@ -172,19 +191,30 @@ describe("buildSeedDocuments over the real seed data", () => {
       "CZ 2024 self_employed",
       "CZ 2025 employee",
       "CZ 2025 self_employed",
+      "DE 2024 employee",
+      "DE 2024 self_employed",
       "DE 2025 employee",
       "DE 2025 self_employed",
+      "DK 2024 employee",
+      "DK 2024 self_employed",
       "DK 2025 employee",
       "DK 2025 self_employed",
       "EE 2024 employee",
       "EE 2024 self_employed",
       "EE 2025 employee",
       "EE 2025 self_employed",
+      "ES 2024 employee",
+      "ES 2024 self_employed",
       "ES 2025 employee",
       "ES 2025 self_employed",
+      "ES:beckham 2024 employee",
       "ES:beckham 2025 employee",
+      "FI 2024 employee",
+      "FI 2024 self_employed",
       "FI 2025 employee",
       "FI 2025 self_employed",
+      "FR 2024 employee",
+      "FR 2024 self_employed",
       "FR 2025 employee",
       "FR 2025 self_employed",
       "GB 2024 employee",
@@ -203,16 +233,22 @@ describe("buildSeedDocuments over the real seed data", () => {
       "HU 2024 self_employed",
       "HU 2025 employee",
       "HU 2025 self_employed",
+      "IE 2024 employee",
+      "IE 2024 self_employed",
       "IE 2025 employee",
       "IE 2025 self_employed",
       "IS 2024 employee",
       "IS 2024 self_employed",
       "IS 2025 employee",
       "IS 2025 self_employed",
+      "IT 2024 employee",
+      "IT 2024 self_employed",
       "LT 2024 employee",
       "LT 2024 self_employed",
       "LT 2025 employee",
       "LT 2025 self_employed",
+      "LU 2024 employee",
+      "LU 2024 self_employed",
       "LU 2025 employee",
       "LU 2025 self_employed",
       "LV 2024 employee",
@@ -223,8 +259,11 @@ describe("buildSeedDocuments over the real seed data", () => {
       "MT 2024 self_employed",
       "MT 2025 employee",
       "MT 2025 self_employed",
+      "NL 2024 employee",
+      "NL 2024 self_employed",
       "NL 2025 employee",
       "NL 2025 self_employed",
+      "NL:ruling30 2024 employee",
       "NL:ruling30 2025 employee",
       "NO 2024 employee",
       "NO 2024 self_employed",
@@ -236,13 +275,18 @@ describe("buildSeedDocuments over the real seed data", () => {
       "PL 2025 self_employed",
       "PL:ryczalt 2024 self_employed",
       "PL:ryczalt 2025 self_employed",
+      "PT 2024 employee",
+      "PT 2024 self_employed",
       "PT 2025 employee",
       "PT 2025 self_employed",
+      "PT:ifici 2024 employee",
       "PT:ifici 2025 employee",
       "RO 2024 employee",
       "RO 2024 self_employed",
       "RO 2025 employee",
       "RO 2025 self_employed",
+      "SE 2024 employee",
+      "SE 2024 self_employed",
       "SE 2025 employee",
       "SE 2025 self_employed",
       "SI 2024 employee",

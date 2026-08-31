@@ -8,7 +8,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { eur, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -209,8 +209,11 @@ const ieParams: IEParams = {
     credit: { weekly: 12, goneAtWeekly: 424 },
   },
   // and the same blend on the employer's side, where 11.15% and 8.9% each rose
-  // a tenth of a point on the same date
-  employerPrsi: { rate: 0.11175, lowerRate: 0.08925, weeklyThreshold: 527 },
+  // a tenth of a point on the same date. The threshold between them is not
+  // blended, because a weekly figure between two published ones is not a rule
+  // anybody applies: it is the €496 in force from January to September, the
+  // €527 of the last quarter being the one the convention leaves behind.
+  employerPrsi: { rate: 0.11175, lowerRate: 0.08925, weeklyThreshold: 496 },
   selfEmployed: {
     earnedIncomeCredit: 2000,
     incomeFloor: 5000,
@@ -239,9 +242,16 @@ const ieParams2024: IEParams = {
     { upTo: 70044, rate: 0.04 },
     { upTo: null, rate: 0.08 },
   ],
-  prsi: { ...ieParams.prsi, rate: 0.04 },
-  employerPrsi: { rate: 0.1105, lowerRate: 0.088, weeklyThreshold: 441 },
-  selfEmployed: { ...ieParams.selfEmployed, earnedIncomeCredit: 1875, minimumPrsi: 500 },
+  // 4% to 30 September and 4.1% after it: the 4.025% Revenue publishes for the
+  // 2024 self-assessed, and the same quarter-weighted blend on the employer's
+  // 11.05%/11.15% and 8.8%/8.9%. The threshold between the employer's two
+  // rates is the €441 that held for nine of the year's twelve months, not the
+  // €496 of the last three.
+  prsi: { ...ieParams.prsi, rate: 0.04025 },
+  employerPrsi: { rate: 0.11075, lowerRate: 0.08825, weeklyThreshold: 441 },
+  // and the minimum Class S contribution the same way: €500 until 30 September
+  // and €650 after it come to the €537.50 the year's own guide names
+  selfEmployed: { ...ieParams.selfEmployed, earnedIncomeCredit: 1875, minimumPrsi: 537.5 },
 };
 
 const rules2025: RuleSeed[] = [
@@ -255,11 +265,12 @@ const rules2025: RuleSeed[] = [
     sourceUrl:
       "https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/tax-relief-charts/index.aspx",
     status: "verified",
-    verifiedAt: "2026-08-28",
+    verifiedAt: "2026-08-31",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Joint assessment for married couples, with the standard rate band widened by the lower income up to the transferable limit.",
-      "PRSI rose 0.1 points on 1 October 2025, for employee and employer alike; the rate carried is the year's blend of the two, which is the 4.125% Revenue publishes for the self-assessed.",
+      "PRSI rose a tenth of a point on 1 October in each of 2024 and 2025, for employee and employer alike; the rate carried is the year's blend of the two, which is what Revenue publishes for the self-assessed.",
+      "The weekly earnings above which the employer pays the higher rate moved on the same date; a threshold has no blend, so the rule carries the one that held for nine of the year's twelve months.",
       "PRSI is charged by the week, so an annual salary is assumed paid evenly across the year; a salary earned unevenly meets the weekly threshold and the tapered credit differently.",
       "A lone parent is assumed to be the primary claimant of the Single Person Child Carer Credit, which only one parent may hold.",
       "The Home Carer Credit assumes the lower earner is the one caring for a child; the couple is given whichever is worth more, that credit or the band the second income buys, as the law allows only one of them.",
@@ -293,16 +304,21 @@ export const IE: CountryModule = {
   calculator: calcIE,
   rules: [
     ...rules2025,
-    ...priorYear(
-      rules2025,
-      { "": ieParams2024 },
-      {},
-      {
+    ...priorYearVerified(rules2025, { "": ieParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        self_employed:
+          "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
+      },
+      sourceName: {
+        self_employed: "Department of Social Protection — PRSI contribution rates and user guide (SW14) 2024",
+      },
+      notes: {
         "": [
-          "PRSI rose 0.1 points on 1 October 2024, for employee and employer alike, and the employer's weekly threshold moved with it; a rule that holds one figure for the year carries the one in force for the first nine months of it.",
+          "2024's blend is the 4.025% its own SW14 publishes for the self-assessed, and its minimum Class S contribution the €537.50 that guide names; the employer's threshold that year is the €441 that held until 1 October, when it rose to €496.",
         ],
       },
-    ),
+    }),
   ],
   content: {
     mechanism: {

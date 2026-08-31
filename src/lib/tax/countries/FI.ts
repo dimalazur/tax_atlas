@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RegionOption, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -30,12 +30,33 @@ export interface FIWorkCredit {
   higherRate: number;
 }
 
+/**
+ * TVL 105 a §'s earned income deduction: a share of what the work itself paid,
+ * withdrawn against everything the person earned. It was abolished from 2025
+ * and folded into the work income credit, so a year that never had it carries
+ * null rather than a row of zeroes pretending to be a rule.
+ */
+export interface FIEarnedIncomeDeduction {
+  /** on the income between `from` and `to` */
+  rate: number;
+  from: number;
+  to: number;
+  /** and on whatever is above `to` */
+  upperRate: number;
+  max: number;
+  /** withdrawn at `reduceRate` of net earned income above this */
+  reduceFrom: number;
+  reduceRate: number;
+}
+
 export interface FIParams {
   brackets: Bracket[];
   /** the standard deduction against wage income for the cost of earning it */
   incomeAcquisition: number;
   /** the deduction that takes small incomes out of tax entirely */
   basicDeduction: { max: number; taper: number };
+  /** TVL 105 a §, while it existed; null once the work income credit absorbed it */
+  earnedIncomeDeduction: FIEarnedIncomeDeduction | null;
   workCredit: FIWorkCredit;
   pensionRate: number;
   unemploymentRate: number;
@@ -59,6 +80,25 @@ export interface FIParams {
 
 const basicDeductionAt = (d: FIParams["basicDeduction"], income: number) =>
   income <= d.max ? income : Math.max(0, d.max - d.taper * (income - d.max));
+
+/**
+ * `earned` is what the work paid, which is what the deduction is measured on;
+ * `net` is what is left after contributions, which is what withdraws it. The
+ * two are different numbers on purpose — the statute names both.
+ */
+function earnedIncomeDeductionAt(
+  d: FIEarnedIncomeDeduction | null,
+  earned: number,
+  net: number,
+): number {
+  if (!d) return 0;
+  const granted = Math.min(
+    d.rate * Math.max(0, Math.min(earned, d.to) - d.from) +
+      d.upperRate * Math.max(0, earned - d.to),
+    d.max,
+  );
+  return Math.max(0, granted - d.reduceRate * Math.max(0, net - d.reduceFrom));
+}
 
 function workCreditAt(c: FIWorkCredit, earned: number, net: number, children: number): number {
   const ceiling = c.max + c.perChild * children;
@@ -112,8 +152,13 @@ function assessFI(
   }
 
   const net = gross - acquisition - insurance;
-  const basic = basicDeductionAt(p.basicDeduction, net);
-  const taxable = Math.max(0, net - basic);
+  // Two deductions in the order the statute sets them out: the earned income
+  // deduction comes off first, and the basic deduction is then measured on
+  // what is left of the net rather than on the net itself.
+  const earnedDeduction = earnedIncomeDeductionAt(p.earnedIncomeDeduction, gross, net);
+  const afterEarned = Math.max(0, net - earnedDeduction);
+  const basic = basicDeductionAt(p.basicDeduction, afterEarned);
+  const taxable = Math.max(0, afterEarned - basic);
 
   const state = progressiveTax(p.brackets, taxable);
   const local = taxable * ((region?.municipalRate ?? 0) + (region?.churchRate ?? 0));
@@ -133,7 +178,7 @@ function assessFI(
     taxable,
     tax: state + local - againstTax,
     broadcast: Math.min(b.max, b.rate * Math.max(0, net - b.from)),
-    deductions: acquisition + basic,
+    deductions: acquisition + earnedDeduction + basic,
   };
 }
 
@@ -195,6 +240,8 @@ const fiParams: FIParams = {
   ],
   incomeAcquisition: 750,
   basicDeduction: { max: 4115, taper: 0.18 },
+  // abolished from 2025, its relief folded into the work income credit
+  earnedIncomeDeduction: null,
   workCredit: {
     rate: 0.18,
     max: 3225,
@@ -220,20 +267,64 @@ const fiParams: FIParams = {
   regions: fiRegions,
 };
 
-// 2024, before the work income credit absorbed the abolished municipal earned
-// income deduction and grew from €2,140 to €3,225, and before the medical care
-// contribution doubled. The earned income deduction that existed alongside it
-// that year is not reconstructed, so 2024 understates the relief at low
-// incomes; the brackets and the basic deduction are the 2025 figures carried,
-// since the prior year's table was not transcribed.
+// 2024's municipal rates: the weighted average was 7.46%, eight hundredths of
+// a point below the current year's, the first ordinary year after the 12.64
+// points the wellbeing-services reform took off every one of them in 2023.
+const fiRegions2024: FIRegion[] = [
+  { ...fiRegions[0], name: "National average (7.46%, no church tax)", municipalRate: 0.0746 },
+  { ...fiRegions[1], name: "National average, church member (+1.38%)", municipalRate: 0.0746 },
+];
+
+// 2024, the last year of the earned income deduction and the last of the small
+// medical care contribution. Almost nothing carries: the scale had its own six
+// bands and its own 42% and 44% at the top, the work income credit ran on
+// entirely different tapers, and the deduction that made low pay bearable was
+// a separate one rather than part of the credit.
 const fiParams2024: FIParams = {
   ...fiParams,
-  workCredit: { ...fiParams.workCredit, max: 2140, perChild: 0 },
-  dailyAllowance: { ...fiParams.dailyAllowance, rate: 0.0101 },
-  medicalCareRate: 0.0051,
+  brackets: [
+    { upTo: 20500, rate: 0.1264 },
+    { upTo: 30500, rate: 0.19 },
+    { upTo: 50400, rate: 0.3025 },
+    { upTo: 88200, rate: 0.34 },
+    { upTo: 150000, rate: 0.42 },
+    { upTo: null, rate: 0.44 },
+  ],
+  basicDeduction: { max: 3980, taper: 0.18 },
+  earnedIncomeDeduction: {
+    rate: 0.51,
+    from: 2500,
+    to: 7230,
+    upperRate: 0.28,
+    max: 3570,
+    reduceFrom: 14000,
+    reduceRate: 0.045,
+  },
+  // 12% and €2,140, unwound at 2.03% from €23,420 and then more gently, at
+  // 1.21%, above €71,900 — the reverse of the shape the credit has now
+  workCredit: {
+    rate: 0.12,
+    max: 2140,
+    perChild: 0,
+    reduceFrom: 23420,
+    reduceRate: 0.0203,
+    higherFrom: 71900,
+    higherRate: 0.0121,
+  },
   unemploymentRate: 0.0079,
+  dailyAllowance: { rate: 0.0101, from: 16499 },
+  medicalCareRate: 0.0051,
   broadcastTax: { rate: 0.025, from: 14000, max: 163 },
-  employerRate: 0.1936,
+  // TyEL 17.34 + health 1.16 + unemployment 0.27 + group life 0.06 + accident 0.70
+  employerRate: 0.1953,
+  selfEmployed: {
+    ...fiParams.selfEmployed,
+    yelMinimum: 9010.28,
+    yelMaximum: 204625,
+    // the entrepreneur's own 1.01% plus the 0.22-point supplement of that year
+    dailyAllowanceRate: 0.0123,
+  },
+  regions: fiRegions2024,
 };
 
 const rules2025: RuleSeed[] = [
@@ -249,11 +340,11 @@ const rules2025: RuleSeed[] = [
     verifiedAt: "2026-08-30",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "The municipal rate is the national average weighted by taxable income, 7.54%; actual rates run from 4.7% to 10.9% and the choice is offered as a region.",
+      "The municipal rate is the year's national average weighted by taxable income; actual rates run from about 4.7% to 10.9% and the choice is offered as a region.",
       "The work income credit is set against state tax, municipal tax, church tax and the medical care contribution together, which is why the contribution is shown net of whatever the credit reached.",
       "Each minor child raises the credit's ceiling by €50; the doubled amount for a lone parent is not modeled.",
       "The employee's pension contribution is the 7.15% rate for someone under 53 or over 63; those aged 53 to 62 pay 8.65%.",
-      "The employer's contribution is the average TyEL rate with health insurance, group life and accident cover, and the 0.20% unemployment rate for a payroll under €2,455,500.",
+      "The employer's contribution is the year's average TyEL rate with health insurance, group life and accident cover, and the lower unemployment rate, which applies to a payroll under the statutory threshold.",
       "The public broadcasting tax is applied to net earned income; capital income, which also counts towards it, is not modeled.",
     ],
   },
@@ -270,8 +361,8 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "The confirmed YEL income is taken to equal the business income, bounded by the statutory minimum and maximum; in practice an entrepreneur sets it themselves and many set it lower.",
-      "Below the €9,208.43 lower limit there is no YEL obligation at all, so a very small business pays no pension contribution and insures nothing.",
-      "The entrepreneur's daily allowance contribution carries the 0.20-point supplement, giving 1.04%.",
+      "Below the year's YEL lower limit there is no obligation at all, so a very small business pays no pension contribution and insures nothing.",
+      "The entrepreneur's daily allowance contribution carries the year's supplement over the rate an employee pays.",
       "The whole of the business result is treated as earned income; the capital-income share a sole trader may allocate against net assets is not modeled.",
       "Income entered is business income: expenses other than the contributions are assumed already deducted.",
     ],
@@ -281,7 +372,27 @@ const rules2025: RuleSeed[] = [
 export const FI: CountryModule = {
   country: { code: "FI", name: "Finland", currency: "EUR", flag: "🇫🇮", active: true },
   calculator: calcFI,
-  rules: [...rules2025, ...priorYear(rules2025, { "": fiParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": fiParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://finlex.fi/fi/laki/alkup/2023/20231193",
+        self_employed: "https://www.etk.fi/ajankohtaista/tyoelakemaksut-vuonna-2024/",
+      },
+      sourceName: {
+        employee: "Laki vuoden 2024 tuloveroasteikosta (1193/2023) ja tuloverolaki 105 a, 106 ja 125 §",
+        self_employed: "Eläketurvakeskus — työeläkemaksut vuonna 2024 / YEL-työtulon rajat",
+      },
+      notes: {
+        "": [
+          "2024 still had the earned income deduction of TVL 105 a §: 51% of what the work paid between €2,500 and €7,230 and 28% above it, at most €3,570, withdrawn at 4.5% of net earned income over €14,000. It was abolished from 2025 and its relief folded into the work income credit, which is why the credit is so much larger in the current year.",
+          "The municipal rate is 2024's own weighted average of 7.46%; the church rate offered beside it is the current year's, parish rates for 2024 not having been transcribed.",
+          "The employer's total is 2024's own components — 17.34% TyEL, 1.16% health, 0.27% unemployment, 0.06% group life and 0.70% accident cover — and the last two of those are market averages rather than statutory rates.",
+        ],
+      },
+    }),
+  ],
   content: {
     regionLabel: "Municipality and church tax",
     mechanism: {
@@ -321,6 +432,17 @@ export const FI: CountryModule = {
           value: `${eur0(p.workCredit.reduceFrom)}, then ${eur0(p.workCredit.higherFrom)}`,
         },
         { label: "Basic deduction", value: eur(p.basicDeduction.max) },
+        ...(p.earnedIncomeDeduction
+          ? [
+              {
+                label: "Earned income deduction (maximum)",
+                value: `${eur(p.earnedIncomeDeduction.max)}, gone by ${eur0(
+                  p.earnedIncomeDeduction.reduceFrom +
+                    p.earnedIncomeDeduction.max / p.earnedIncomeDeduction.reduceRate,
+                )}`,
+              },
+            ]
+          : []),
         {
           label: "Broadcasting tax",
           value: `${pc(p.broadcastTax.rate, 1)} above ${eur0(p.broadcastTax.from)}, max ${eur(p.broadcastTax.max)}`,

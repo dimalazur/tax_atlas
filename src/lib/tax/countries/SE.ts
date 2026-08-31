@@ -7,7 +7,7 @@ import {
   type PersonContext,
 } from "./common";
 import { pc, sek } from "./format";
-import { priorYear } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -189,9 +189,14 @@ const seParams: SEParams = {
   regions: seRegions,
 };
 
-const seRegions2024: SERegion[] = seRegions.map((r) =>
-  r.code === "AVG" ? { ...r, name: "National average (32.37%)", municipalRate: 0.3237 } : r,
-);
+// Two of the three moved between the years: the national average by four
+// hundredths of a point, and Stockholm by the 24 öre the city added to its own
+// rate in 2025. Gothenburg's 32.60% is the same figure in both.
+const seRegions2024: SERegion[] = seRegions.map((r) => {
+  if (r.code === "AVG") return { ...r, name: "National average (32.37%)", municipalRate: 0.3237 };
+  if (r.code === "STO") return { ...r, name: "Stockholm (30.36%)", municipalRate: 0.3036 };
+  return r;
+});
 
 // 2024: a smaller price base amount, a lower skiktgräns, a jobbskatteavdrag
 // that climbed more slowly above 3.24 price base amounts and stopped lower —
@@ -256,16 +261,19 @@ export const SE: CountryModule = {
   calculator: calcSE,
   rules: [
     ...rules2025,
-    ...priorYear(
-      rules2025,
-      { "": seParams2024 },
-      {},
-      {
+    ...priorYearVerified(rules2025, { "": seParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: bothTypes(
+        "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
+      ),
+      sourceName: bothTypes("Skatteverket — belopp och procent, inkomstår 2024"),
+      notes: {
         "": [
-          "Only the national average municipal rate was transcribed for 2024; the two city rates and the jobbskatteavdrag build-up are carried over from the current year.",
+          "The jobbskatteavdrag climbed at 16.43% rather than 19.9% above 3.24 price base amounts in 2024, stopped at 2.608 rather than 2.776, and was still withdrawn again at 3% of income over 13.54 price base amounts — a taper abolished from 2025.",
+          "Every krona figure follows the price base amount, which was 57,300 in 2024; the grundavdrag's own bands, written in multiples of it, are the same in both years.",
         ],
       },
-    ),
+    }),
   ],
   content: {
     regionLabel: "Municipality",

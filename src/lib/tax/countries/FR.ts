@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { bracketRows, eur, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -116,12 +116,16 @@ const frBase: FRParams = {
   halfPartCapPerChild: null,
 };
 
+// The barème a year carries is the one its own income is assessed on, which is
+// legislated the following winter: for 2024 income that is article 2 of the loi
+// de finances pour 2025, indexing every limit by 1.8%. The reconstruction had
+// carried the barème for 2023 income instead, a whole year behind.
 const frBase2024: FRParams = {
   brackets: [
-    { upTo: 11294, rate: 0 },
-    { upTo: 28797, rate: 0.11 },
-    { upTo: 82341, rate: 0.3 },
-    { upTo: 177106, rate: 0.41 },
+    { upTo: 11497, rate: 0 },
+    { upTo: 29315, rate: 0.11 },
+    { upTo: 83823, rate: 0.3 },
+    { upTo: 180294, rate: 0.41 },
     { upTo: null, rate: 0.45 },
   ],
   employee: {
@@ -131,9 +135,13 @@ const frBase2024: FRParams = {
     ],
     deductibleRate: 0.1799,
     abatementRate: 0.1,
-    abatementCap: 14171,
+    // indexed with the barème, so this moved by the same 1.8%
+    abatementCap: 14426,
   },
   employerRate: 0.42,
+  // 21.1% to 30 June and 23.1% after it. The year carries the later figure:
+  // it holds for the second half of 2024, and for six of the nine months the
+  // ratified convention weighs.
   micro: { socialRate: 0.231, abatementRate: 0.34, abatementMin: 305 },
   halfPartCapPerChild: null,
 };
@@ -149,7 +157,7 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://www.impots.gouv.fr/simulateurs",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Barème for 2025 income (declared 2026); employee contributions approximated at aggregate non-cadre rates (~20.8%, URSSAF computes 21.2%).",
+      "Barème for the income year the rule is labelled with, which France legislates the following winter; employee contributions approximated at aggregate non-cadre rates (~20.8%, URSSAF computes 21.2%).",
       "Quotient familial cap (plafonnement) not modeled.",
       "Employer cost approximated at flat 42% (varies with salary level and reductions).",
     ],
@@ -167,7 +175,7 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Micro-BNC regime: 34% flat expense abatement, turnover cap not enforced in calculator.",
-      "Contributions at the rate for unregulated liberal activities affiliated to the régime général (24.6% from 1 January 2025); regulated professions affiliated to the CIPAV contribute at their own rate, which is not modeled.",
+      "Contributions at the year's rate for unregulated liberal activities affiliated to the régime général, which rose on 1 July 2024 and again on 1 January 2025; regulated professions affiliated to the CIPAV contribute at their own rate, which is not modeled.",
       "Versement libératoire not modeled; the 0.2% contribution à la formation professionnelle is not charged.",
     ],
     status: "verified",
@@ -178,7 +186,26 @@ const rules2025: RuleSeed[] = [
 export const FR: CountryModule = {
   country: { code: "FR", name: "France", currency: "EUR", flag: "🇫🇷", active: true },
   calculator: calcFR,
-  rules: [...rules2025, ...priorYear(rules2025, { "": frBase2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": frBase2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://bofip.impots.gouv.fr/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20250414",
+        self_employed: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000049620955",
+      },
+      sourceName: {
+        employee: "BOI-IR-LIQ-20-10 — barème pour l'imposition des revenus de l'année 2024",
+        self_employed: "Décret n° 2024-484 du 30 mai 2024 — cotisations du micro-entrepreneur",
+      },
+      notes: {
+        "": [
+          "The micro-entrepreneur's rate for an unregulated liberal activity rose from 21.1% to 23.1% on 1 July 2024 and to 24.6% a year later; 2024 carries the second of the three, which held for the second half of the year and for six of the nine months the convention weighs.",
+          "Social contribution rates on a salary, and the employer's share, are the current year's carried rather than transcribed for 2024.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

@@ -10,7 +10,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule, ParameterRow } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -317,7 +317,7 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://www.belastingdienst.nl/",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Entrepreneur deduction €2,470 + 12.7% profit exemption; hours criterion assumed met.",
+      "The year's zelfstandigenaftrek and mkb-winstvrijstelling are applied; the hours criterion is assumed met.",
       "Starter's deduction and the FOR are not modeled; the Zvw contribution is charged on taxable profit and is not itself deductible.",
     ],
     status: "verified",
@@ -338,9 +338,9 @@ const rules2025: RuleSeed[] = [
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Applies for a maximum of five years from the start of the employment.",
-      "Requires recruitment from abroad (more than 150 km from the Dutch border for two of the preceding two years) and a taxable salary of at least €46,660 in 2025.",
-      "30% of salary paid tax-free, capped at the €246,000 WNT norm; the reduction to 27% from 2027 is not modeled.",
-      "The lower salary threshold for someone under 30 holding a master's degree — €35,468 in 2025 — is not modeled; the general threshold is applied to everyone.",
+      "Requires recruitment from abroad (more than 150 km from the Dutch border for two of the preceding two years) and a taxable salary of at least the year's threshold.",
+      "30% of salary paid tax-free, capped at the year's WNT norm; the reduction to 27% from 2027 is not modeled.",
+      "The lower salary threshold for someone under 30 holding a master's degree is not modeled; the general threshold is applied to everyone.",
       "Employer cost is unchanged — the exemption is a reallocation of the same gross salary.",
     ],
   },
@@ -349,7 +349,29 @@ const rules2025: RuleSeed[] = [
 export const NL: CountryModule = {
   country: { code: "NL", name: "Netherlands", currency: "EUR", flag: "🇳🇱", active: true },
   calculator: calcNL,
-  rules: [...rules2025, ...priorYear(rules2025, { "": nlParams2024, ruling30: nlRuling30Params2024 }, { ruling30: ruling30Eligibility(nlRuling30Params2024) })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(
+      rules2025,
+      { "": nlParams2024, ruling30: nlRuling30Params2024 },
+      {
+        verifiedAt: "2026-08-31",
+        eligibility: { ruling30: ruling30Eligibility(nlRuling30Params2024) },
+        sourceUrl: bothTypes(
+          "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2024-lh2091b42fd.pdf",
+        ),
+        sourceName: bothTypes(
+          "Belastingdienst — tarieven, bedragen en percentages loonheffingen vanaf 1 januari 2024",
+        ),
+        notes: {
+          "": [
+            "2024 still had two bands rather than three: 36.97% to €75,518 and 49.5% above, the first of them split in two only from 2025.",
+            "The employer's 18% is the current year's rate carried; the ceiling under it is 2024's own €71,628, which is also the maximum income the Zvw contribution is charged on.",
+          ],
+        },
+      },
+    ),
+  ],
   content: {
     mechanism: {
       employee: [

@@ -10,7 +10,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { bracketRows, eur, pc } from "./format";
-import { priorYear } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -151,19 +151,26 @@ const ptParams: PTParams = {
   selfEmployed: { taxableCoefficient: 0.75, socialEffectiveRate: 0.1498 },
 };
 
+// The rates 2024 actually ended with, not the ones it began with: Lei 33/2024
+// of 7 August cut six of the nine, back to 1 January, and the withholding
+// tables of September and October caught the year up. A reconstruction from
+// the budget law alone stops a month too early.
 const ptParams2024: PTParams = {
   brackets: [
-    { upTo: 7703, rate: 0.1325 },
-    { upTo: 11623, rate: 0.18 },
-    { upTo: 16472, rate: 0.23 },
-    { upTo: 21321, rate: 0.26 },
-    { upTo: 27146, rate: 0.3275 },
-    { upTo: 39791, rate: 0.37 },
+    { upTo: 7703, rate: 0.13 },
+    { upTo: 11623, rate: 0.165 },
+    { upTo: 16472, rate: 0.22 },
+    { upTo: 21321, rate: 0.25 },
+    { upTo: 27146, rate: 0.32 },
+    { upTo: 39791, rate: 0.355 },
     { upTo: 43000, rate: 0.435 },
     { upTo: 80000, rate: 0.45 },
     { upTo: null, rate: 0.48 },
   ],
-  specificDeduction: 4104,
+  // art. 25.º: 8.54 × the IAS, which stood at €509.26 in 2024. The €4,104 the
+  // reconstruction carried is the fixed floor the article names first, and it
+  // has been the smaller of the two since 2023.
+  specificDeduction: 4349.08,
   childCredit: 600,
   employeeSocialRate: 0.11,
   employerRate: 0.2375,
@@ -220,7 +227,7 @@ const rules2025: RuleSeed[] = [
     sourceUrl: "https://www.portaldasfinancas.gov.pt/",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "Continental scale with the mid-2025 rate cuts (Lei 55-A/2025); bracket math computed progressively (parcela a abater equivalent).",
+      "Continental scale as the year finally stood, mid-year rate cuts included — Lei 33/2024 for 2024 and Lei 55-A/2025 for 2025; bracket math computed progressively (parcela a abater equivalent).",
       "Dedução específica replaced by employee SS contributions when higher (art. 25.º/2 CIRS).",
       "General family expense deductions beyond child credit not modeled.",
     ],
@@ -269,7 +276,31 @@ const rules2025: RuleSeed[] = [
 export const PT: CountryModule = {
   country: { code: "PT", name: "Portugal", currency: "EUR", flag: "🇵🇹", active: true },
   calculator: calcPT,
-  rules: [...rules2025, ...priorYear(rules2025, { "": ptParams2024, ifici: ptIficiParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": ptParams2024, ifici: ptIficiParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: bothTypes(
+        "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202412.aspx",
+      ),
+      sourceName: bothTypes("art. 68.º CIRS na redação da Lei n.º 33/2024, de 7 de agosto"),
+      // the IFICI rate replaces the scale, so Lei 33/2024 says nothing about
+      // it; the only figure that moved for that regime is the dedução
+      // específica, which art. 25.º sets
+      regimeSource: {
+        ifici: {
+          url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/Pages/irs25.aspx",
+          name: "art. 25.º CIRS — dedução específica de 2024; a taxa do art. 58.º-A EBF não variou",
+        },
+      },
+      notes: {
+        "": [
+          "Six of the nine rates were cut by Lei 33/2024 in August, with effect from the start of the year; the figures carried are the ones 2024 was finally assessed on, not the ones the budget law set in January.",
+          "The specific deduction is 8.54 times the IAS of €509.26 that year, which is what art. 25.º grants wherever it exceeds the €4,104 floor.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [
