@@ -61,3 +61,50 @@ describe("priceLevelOf", () => {
     expect(priceLevelOf(docs, "XX")).toBeUndefined();
   });
 });
+
+describe("Eurostat 2024 vintage", () => {
+  // The comparative price levels of final consumption expenditure of
+  // households (prc_ppp_ind, PLI_EU27_2020, E011), 2024 — one table, one
+  // year, transcribed whole so no country's adjustment can quietly age
+  // ahead of or behind its neighbours'.
+  const published: Record<string, number> = {
+    AT: 112.8,
+    BE: 116.5,
+    BG: 59.7,
+    CY: 92.8,
+    CZ: 88.4,
+    DE: 108.6,
+    DK: 143.1,
+    EE: 100.0,
+    ES: 90.9,
+    FI: 123.5,
+    FR: 111.2,
+    GR: 86.0,
+    HR: 76.3,
+    HU: 73.5,
+    IE: 138.1,
+    IS: 161.7,
+    IT: 97.5,
+    LT: 81.6,
+    LU: 132.8,
+    LV: 81.8,
+    MT: 91.6,
+    NL: 116.0,
+    PL: 72.2,
+    PT: 87.0,
+    RO: 63.7,
+    SE: 115.1,
+    SI: 90.2,
+    SK: 84.7,
+  };
+
+  it("every price level is the published 2024 figure", () => {
+    for (const d of docs) {
+      expect(d.priceLevel, d.countryCode).toBe(published[d.countryCode]);
+    }
+  });
+
+  it("the transcription covers exactly the ranked countries", () => {
+    expect(Object.keys(published).sort()).toEqual([...COUNTRIES].sort());
+  });
+});
