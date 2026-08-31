@@ -19,10 +19,20 @@ export const dkk = (n: number) => `${decimal(n)} kr.`;
 export const isk = (n: number) => `${decimal(n)} kr.`;
 export const bgn = (n: number) => `${decimal(n)} лв`;
 export const huf = (n: number) => `${decimal(n)} Ft`;
+export const nok = (n: number) => `${decimal(n)} kr`;
+
+export const gbp = (n: number) =>
+  new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "GBP",
+    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
+  }).format(n);
 
 /** the same amounts as `eur`/`pln`, rounded, for prose inside an assumption */
 export const eur0 = (n: number) => `€${decimal(Math.round(n))}`;
 export const pln0 = (n: number) => `${decimal(Math.round(n))} zł`;
+export const gbp0 = (n: number) => `£${decimal(Math.round(n))}`;
+export const nok0 = (n: number) => `${decimal(Math.round(n))} kr`;
 
 export const pc = (r: number, digits = 1) => `${(r * 100).toFixed(digits).replace(/\.0+$/, "")}%`;
 

@@ -278,6 +278,61 @@ describe("Iceland — municipalities", () => {
   });
 });
 
+describe("United Kingdom — Scotland", () => {
+  const rule = () => ruleFor("GB");
+
+  it("offers the rest of the UK as the default and Scotland as the alternative", () => {
+    const regions = availableRegions(rule());
+    expect(regions.map((r) => r.code)).toEqual(["RUK", "SCO"]);
+    expect(regions.find((r) => r.default)?.code).toBe("RUK");
+    expect(regions.find((r) => r.code === "SCO")?.note).toBeTruthy();
+  });
+
+  it("defaults to the rUK scale, unchanged by naming it explicitly", () => {
+    expect(calculate(rule(), single(60000, "RUK")).netAnnual).toBeCloseTo(
+      calculate(rule(), single(60000)).netAnnual,
+      6,
+    );
+  });
+
+  it("taxes £60,000 more heavily in Scotland and £30,000 less", () => {
+    // the Scottish higher rate starts at £43,662 of income, the rUK one at
+    // £50,270 — but below the crossover the 19% starter band wins
+    expect(calculate(rule(), single(60000, "SCO")).netAnnual).toBeLessThan(
+      calculate(rule(), single(60000)).netAnnual,
+    );
+    expect(calculate(rule(), single(30000, "SCO")).netAnnual).toBeGreaterThan(
+      calculate(rule(), single(30000)).netAnnual,
+    );
+  });
+
+  it("keeps National Insurance UK-wide: only income tax moves with the border", () => {
+    const ruk = calculate(rule(), single(60000));
+    const sco = calculate(rule(), single(60000, "SCO"));
+    expect(sco.contributions[0].amount).toBeCloseTo(ruk.contributions[0].amount, 6);
+    expect(sco.incomeTax).not.toBeCloseTo(ruk.incomeTax, 0);
+  });
+
+  it("applies the Scottish scale to a sole trader's profit too", () => {
+    const se = ruleFor("GB", "self_employed");
+    const sco = calculate(se, { ...single(60000, "SCO"), employmentType: "self_employed" });
+    const ruk = calculate(se, { ...single(60000), employmentType: "self_employed" });
+    expect(sco.netAnnual).toBeLessThan(ruk.netAnnual);
+  });
+
+  it("states the Scottish standing in the notes", () => {
+    expect(calculate(rule(), single(60000, "SCO")).notes.join(" ")).toMatch(/Scottish/);
+    expect(calculate(rule(), single(60000)).notes.join(" ")).not.toMatch(/transcribed from the 2025\/26 Scottish Budget/);
+  });
+
+  it("offers the same regions for the 2024 reconstruction", () => {
+    expect(availableRegions(selectRule(docs, "GB", "employee", 2024)!).map((r) => r.code)).toEqual([
+      "RUK",
+      "SCO",
+    ]);
+  });
+});
+
 describe("regions leave region-free countries alone", () => {
   for (const code of ["FR", "PT", "NL", "PL"]) {
     it(`${code}: a region code changes nothing`, () => {

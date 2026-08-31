@@ -27,6 +27,8 @@ import { FI } from "./FI";
 import { CY } from "./CY";
 import { MT } from "./MT";
 import { LU } from "./LU";
+import { GB } from "./GB";
+import { NO } from "./NO";
 import type {
   BracketTable,
   Calculator,
@@ -71,6 +73,8 @@ export const countryModules: CountryModule[] = [
   CY,
   MT,
   LU,
+  GB,
+  NO,
 ];
 
 export const countries: CountryDoc[] = countryModules.map((m) => m.country);

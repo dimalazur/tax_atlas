@@ -9,6 +9,7 @@ import type { DKParams } from "./countries/DK";
 import type { EEParams } from "./countries/EE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
+import type { GBParams } from "./countries/GB";
 import type { CYParams } from "./countries/CY";
 import type { FIParams } from "./countries/FI";
 import type { GRParams } from "./countries/GR";
@@ -22,6 +23,7 @@ import type { LVParams } from "./countries/LV";
 import type { SIParams } from "./countries/SI";
 import type { SKParams } from "./countries/SK";
 import type { NLParams } from "./countries/NL";
+import type { NOParams } from "./countries/NO";
 import type { IEParams } from "./countries/IE";
 import type { PLParams, PLRyczaltParams } from "./countries/PL";
 import type { PTParams } from "./countries/PT";
@@ -110,6 +112,8 @@ const fi = selfEmployedRule("FI").params as FIParams;
 const cy = selfEmployedRule("CY").params as CYParams;
 const mt = selfEmployedRule("MT").params as MTParams;
 const lu = selfEmployedRule("LU").params as LUParams;
+const gb = selfEmployedRule("GB").params as GBParams;
+const no = selfEmployedRule("NO").params as NOParams;
 
 const checks: CountryCheck[] = [
   {
@@ -2005,6 +2009,142 @@ const checks: CountryCheck[] = [
         published: 12900,
         source: "Obwieszczenie Ministra Finansów z 17 grudnia 2024 r. (M.P. 2024 poz. 1084)",
         url: "https://www.podatki.gov.pl/pit/",
+      },
+    ],
+  },
+  {
+    code: "GB",
+    section: "selfEmployed",
+    covers: ["lowerLimit", "upperLimit", "mainRate", "upperRate"],
+    rows: [
+      {
+        parameter: "Class 4 lower and upper profits limits",
+        seeded: [gb.selfEmployed.lowerLimit, gb.selfEmployed.upperLimit],
+        published: [12570, 50270],
+        source: "HMRC — Rates and allowances: National Insurance contributions, 2025 to 2026",
+        url: "https://www.gov.uk/self-employed-national-insurance-rates",
+      },
+      {
+        parameter: "Class 4 main and additional rates",
+        seeded: [gb.selfEmployed.mainRate, gb.selfEmployed.upperRate],
+        published: [0.06, 0.02],
+        source: "HMRC — Rates and allowances: National Insurance contributions, 2025 to 2026",
+        url: "https://www.gov.uk/self-employed-national-insurance-rates",
+      },
+      {
+        parameter: "Personal allowance and the withdrawal limit",
+        seeded: [gb.personalAllowance, gb.taperFrom],
+        published: [12570, 100000],
+        source: "ITA 2007 s.35 as amended; allowance frozen at £12,570 to 2027/28",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-income-tax/income-tax-rates-and-allowances-current-and-past",
+      },
+      {
+        parameter: "rUK rate limits — basic and higher",
+        seeded: gb.regions[0].brackets.map((b) => b.upTo),
+        published: [37700, 125140, null],
+        source: "ITA 2007 s.10; limits frozen at £37,700 and £125,140 for 2025/26",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-income-tax/income-tax-rates-and-allowances-current-and-past",
+      },
+      {
+        parameter: "rUK rates — basic, higher, additional",
+        seeded: gb.regions[0].brackets.map((b) => b.rate),
+        published: [0.2, 0.4, 0.45],
+        source: "ITA 2007 s.6(2)",
+        url: "https://www.gov.uk/income-tax-rates",
+      },
+      {
+        parameter: "Scottish rate limits 2025/26, in taxable income",
+        seeded: gb.regions[1].brackets.map((b) => b.upTo),
+        published: [2827, 14921, 31092, 62430, 112570, null],
+        source: "Scottish Rate Resolution for 2025/26 — starter and basic bands up 3.5%, the rest frozen",
+        url: "https://www.gov.scot/publications/scottish-income-tax-rates-and-bands/",
+      },
+      {
+        parameter: "Scottish rates — starter to top",
+        seeded: gb.regions[1].brackets.map((b) => b.rate),
+        published: [0.19, 0.2, 0.21, 0.42, 0.45, 0.48],
+        source: "Scottish Rate Resolution for 2025/26",
+        url: "https://www.gov.scot/publications/scottish-income-tax-rates-and-bands/",
+      },
+      {
+        parameter: "Class 1 primary threshold, upper earnings limit and rates",
+        seeded: [
+          gb.nationalInsurance.lowerLimit,
+          gb.nationalInsurance.upperLimit,
+          gb.nationalInsurance.mainRate,
+          gb.nationalInsurance.upperRate,
+        ],
+        published: [12570, 50270, 0.08, 0.02],
+        source: "HMRC — Rates and allowances: National Insurance contributions, 2025 to 2026",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+      },
+      {
+        parameter: "Class 1 secondary threshold and employer rate",
+        // £96 a week; the annual figure the legislation names is £5,000
+        seeded: [gb.employer.threshold, gb.employer.rate],
+        published: [5000, 0.15],
+        source: "National Insurance Contributions (Secondary Class 1 Contributions) Act 2025",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+      },
+    ],
+  },
+  {
+    code: "NO",
+    section: "selfEmployed",
+    covers: ["contributionRate"],
+    rows: [
+      {
+        parameter: "Trygdeavgift på næringsinntekt",
+        seeded: no.selfEmployed.contributionRate,
+        published: 0.109,
+        source: "Stortingets vedtak om avgifter til folketrygden 2025 §8",
+        url: "https://www.skatteetaten.no/en/rates/national-insurance-contributions/",
+      },
+      {
+        parameter: "Skatt på alminnelig inntekt og personfradrag",
+        seeded: [no.generalRate, no.personalAllowance],
+        published: [0.22, 108550],
+        source: "Stortingets skattevedtak 2025 §3-2 og §6-3",
+        url: "https://www.skatteetaten.no/en/rates/personal-allowance/",
+      },
+      {
+        parameter: "Minstefradrag — sats og øvre grense",
+        seeded: [no.standardDeduction.rate, no.standardDeduction.max],
+        published: [0.46, 92000],
+        source: "skatteloven §6-32; øvre grense i skattevedtaket 2025 §6-1",
+        url: "https://www.skatteetaten.no/en/rates/minimum-standard-deduction/",
+      },
+      {
+        parameter: "Trinnskatt — innslagspunkter",
+        seeded: no.bracketTax.map((b) => b.upTo),
+        published: [217400, 306050, 697150, 942400, 1410750, null],
+        source: "Stortingets skattevedtak 2025 §3-1",
+        url: "https://www.skatteetaten.no/en/rates/bracket-tax/",
+      },
+      {
+        parameter: "Trinnskatt — satser",
+        seeded: no.bracketTax.map((b) => b.rate),
+        published: [0, 0.017, 0.04, 0.137, 0.167, 0.177],
+        source: "Stortingets skattevedtak 2025 §3-1",
+        url: "https://www.skatteetaten.no/en/rates/bracket-tax/",
+      },
+      {
+        parameter: "Trygdeavgift på lønn, nedre grense og opptrappingssats",
+        seeded: [
+          no.nationalInsurance.employeeRate,
+          no.nationalInsurance.threshold,
+          no.nationalInsurance.levellingRate,
+        ],
+        published: [0.077, 99650, 0.25],
+        source: "Stortingets vedtak om avgifter til folketrygden 2025 §§6-8",
+        url: "https://www.skatteetaten.no/en/rates/national-insurance-contributions/",
+      },
+      {
+        parameter: "Arbeidsgiveravgift, sone 1",
+        seeded: no.employerRate,
+        published: 0.141,
+        source: "Stortingets vedtak om avgifter til folketrygden 2025 §1",
+        url: "https://www.skatteetaten.no/en/rates/employers-national-insurance-contributions/",
       },
     ],
   },

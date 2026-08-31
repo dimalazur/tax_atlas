@@ -1747,6 +1747,136 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "Plafond cotisable 5 × SSM + contribution au fonds pour l'emploi 9% au-delà de 150 000 €",
   },
+  // --- United Kingdom: the taper bracketed from both sides, and both polities
+  {
+    code: "GB",
+    gross: 30000,
+    expectedNet: 25119.6,
+    expectedTax: 3486,
+    expectedContributions: 1394.4,
+    expectedEmployerCost: 33750,
+    tolerance: 0.6,
+    source: "ITA 2007 s.10 basic rate + SSCBA Class 1 2025/26 (8% over £12,570)",
+  },
+  {
+    code: "GB",
+    gross: 60000,
+    expectedNet: 45357.4,
+    expectedTax: 11432,
+    expectedContributions: 3210.6,
+    expectedEmployerCost: 68250,
+    tolerance: 0.6,
+    source: "ITA 2007 s.10 + Class 1 above the £50,270 upper earnings limit at 2%",
+  },
+  {
+    code: "GB",
+    gross: 110000,
+    // halfway down the taper: £5,000 of allowance gone, so £2,000 extra tax on
+    // top of the 40% — the 60% effective band in one number
+    expectedNet: 72357.4,
+    expectedTax: 33432,
+    expectedContributions: 4210.6,
+    tolerance: 0.6,
+    source: "ITA 2007 s.35(2) — allowance withdrawn £1 per £2 above £100,000",
+  },
+  {
+    code: "GB",
+    gross: 130000,
+    // past £125,140 the allowance is gone entirely and the 45% band has begun
+    expectedNet: 80686.4,
+    expectedTax: 44703,
+    expectedContributions: 4610.6,
+    tolerance: 0.6,
+    source: "ITA 2007 s.10 additional rate, no personal allowance",
+  },
+  {
+    code: "GB",
+    gross: 60000,
+    household: { region: "SCO" },
+    // about £1,780 more tax than in England: the 42% band starts at £43,662
+    expectedNet: 43575.6,
+    expectedTax: 13213.8,
+    expectedContributions: 3210.6,
+    tolerance: 0.6,
+    source: "Scottish Rate Resolution 2025/26 — six bands, higher rate from £43,662",
+  },
+  {
+    code: "GB",
+    gross: 30000,
+    household: { region: "SCO" },
+    // and slightly less below the crossover, thanks to the 19% starter band
+    expectedNet: 25122.78,
+    expectedTax: 3482.82,
+    expectedContributions: 1394.4,
+    tolerance: 0.6,
+    source: "Scottish Rate Resolution 2025/26 — starter and basic bands",
+  },
+  {
+    code: "GB",
+    gross: 60000,
+    household: MARRIED,
+    // independent taxation: a non-earning spouse changes nothing at all
+    expectedNet: 45357.4,
+    expectedTax: 11432,
+    expectedContributions: 3210.6,
+    tolerance: 0.6,
+    source: "independent taxation since 1990; marriage allowance transfer not modeled",
+  },
+  // --- Norway: the levelling rule, three bracket-tax steps, and the flat family
+  {
+    code: "NO",
+    gross: 120000,
+    // under every threshold: no tax on ordinary income, no bracket tax, and the
+    // contribution is the levelling 25% of what exceeds 99,650 — not 7.7%
+    expectedNet: 114912.5,
+    expectedTax: 0,
+    expectedContributions: 5087.5,
+    tolerance: 0.6,
+    source: "folketrygdloven §23-3 — avgiften overstiger ikke 25% av inntekt over 99 650 kr",
+  },
+  {
+    code: "NO",
+    gross: 300000,
+    expectedNet: 253616.8,
+    expectedTax: 23283.2,
+    expectedContributions: 23100,
+    expectedEmployerCost: 342300,
+    tolerance: 0.6,
+    source: "Stortingets skattevedtak 2025 §3-1 trinn 1 + minstefradrag 46%",
+  },
+  {
+    code: "NO",
+    gross: 800000,
+    // the minstefradrag capped at 92,000, three steps of trinnskatt, and the
+    // contribution at its full 7.7%
+    expectedNet: 575279.5,
+    expectedTax: 163120.5,
+    expectedContributions: 61600,
+    expectedEmployerCost: 912800,
+    tolerance: 0.6,
+    source: "skattevedtaket 2025 §3-1 trinn 3 + skatteloven §6-32 (øvre grense 92 000 kr)",
+  },
+  {
+    code: "NO",
+    gross: 1600000,
+    expectedNet: 1006459,
+    expectedTax: 470341,
+    expectedContributions: 123200,
+    tolerance: 0.6,
+    source: "skattevedtaket 2025 §3-1 trinn 5 (17,7% over 1 410 750 kr)",
+  },
+  {
+    code: "NO",
+    gross: 800000,
+    household: TWO_CHILDREN,
+    // no child allowance in Norwegian income tax: the family is paid through
+    // barnetrygd on the benefit side, so the computation does not move
+    expectedNet: 575279.5,
+    expectedTax: 163120.5,
+    expectedContributions: 61600,
+    tolerance: 0.6,
+    source: "skatteloven — ingen barnefradrag i inntektsskatten",
+  },
 ];
 
 checkAgainstSources(
@@ -2434,6 +2564,47 @@ const selfEmployedFixtures: Fixture[] = [
     expectedNet: 180493,
     tolerance: 0.6,
     source: "ustawa o PIT art. 30c + ZUS 2025 declared base",
+  },
+  // --- United Kingdom: Class 4 in place of Class 1, two points lighter
+  {
+    code: "GB",
+    gross: 60000,
+    expectedNet: 46111.4,
+    expectedTax: 11432,
+    expectedContributions: 2456.6,
+    tolerance: 0.6,
+    source: "SSCBA s.15 — Class 4 at 6% between £12,570 and £50,270, 2% above",
+  },
+  {
+    code: "GB",
+    gross: 130000,
+    // the same taper-spent income tax as an employee, over Class 4 instead
+    expectedNet: 81440.4,
+    expectedTax: 44703,
+    expectedContributions: 3856.6,
+    tolerance: 0.6,
+    source: "ITA 2007 s.10 + SSCBA s.15; Class 2 abolished from April 2024",
+  },
+  // --- Norway: no minstefradrag on profit, and the 10.9% rate
+  {
+    code: "NO",
+    gross: 300000,
+    expectedNet: 223776.8,
+    expectedTax: 43523.2,
+    expectedContributions: 32700,
+    tolerance: 0.6,
+    source: "folketrygdloven §23-3 (10,9% næringsinntekt) + intet minstefradrag",
+  },
+  {
+    code: "NO",
+    gross: 800000,
+    // the whole gap to an employee: 92,000 of deduction never given, and 3.2
+    // points more contribution — neither of them deductible from anything
+    expectedNet: 529439.5,
+    expectedTax: 183360.5,
+    expectedContributions: 87200,
+    tolerance: 0.6,
+    source: "skattevedtaket 2025 + folketrygdloven §23-3",
   },
 ];
 

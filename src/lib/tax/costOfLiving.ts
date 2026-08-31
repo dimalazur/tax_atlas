@@ -202,4 +202,16 @@ export const costOfLiving = [
     ...PRICE_LEVEL_SOURCE,
     rents: rents("Luxembourg City", [1400, 1900, 2400], [1100, 1500, 1900]),
   },
+  {
+    countryCode: "GB",
+    priceLevel: 124.7,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("London", [2400, 3100, 3900], [1150, 1500, 1900]),
+  },
+  {
+    countryCode: "NO",
+    priceLevel: 124.0,
+    ...PRICE_LEVEL_SOURCE,
+    rents: rents("Oslo", [1450, 1900, 2400], [1100, 1450, 1800]),
+  },
 ] satisfies CostOfLivingSeed[];
