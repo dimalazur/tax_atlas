@@ -6,7 +6,7 @@ import type { ExchangeRateDoc } from "./types";
  * date, so a stale date here means the automation stopped, not that a person
  * fell behind.
  */
-export const FX_VERIFIED_AT = "2026-08-17";
+export const FX_VERIFIED_AT = "2026-08-30";
 
 const FX_SOURCE = {
   sourceName: "European Central Bank reference rates",
@@ -17,12 +17,12 @@ const FX_SOURCE = {
 
 /** units of the quoted currency per euro; every non-euro country needs one */
 export const exchangeRates: ExchangeRateDoc[] = [
-  { base: "EUR", quote: "PLN", rate: 4.26, ...FX_SOURCE },
-  { base: "EUR", quote: "CZK", rate: 24.9, ...FX_SOURCE },
-  { base: "EUR", quote: "RON", rate: 4.98, ...FX_SOURCE },
-  { base: "EUR", quote: "SEK", rate: 11.35, ...FX_SOURCE },
-  { base: "EUR", quote: "DKK", rate: 7.46, ...FX_SOURCE },
+  { base: "EUR", quote: "PLN", rate: 4.3365, ...FX_SOURCE },
+  { base: "EUR", quote: "CZK", rate: 24.148, ...FX_SOURCE },
+  { base: "EUR", quote: "RON", rate: 5.2584, ...FX_SOURCE },
+  { base: "EUR", quote: "SEK", rate: 11.0885, ...FX_SOURCE },
+  { base: "EUR", quote: "DKK", rate: 7.4748, ...FX_SOURCE },
   { base: "EUR", quote: "BGN", rate: 1.95583, ...FX_SOURCE },
-  { base: "EUR", quote: "ISK", rate: 142.2, ...FX_SOURCE },
-  { base: "EUR", quote: "HUF", rate: 395.0, ...FX_SOURCE },
+  { base: "EUR", quote: "ISK", rate: 140.8, ...FX_SOURCE },
+  { base: "EUR", quote: "HUF", rate: 364.79, ...FX_SOURCE },
 ];
