@@ -162,6 +162,15 @@ const de24 = selfEmployedRule("DE", undefined, 2024).params as DEParams;
 const es24 = selfEmployedRule("ES", undefined, 2024).params as ESParams;
 const fr24 = selfEmployedRule("FR", undefined, 2024).params as FRParams;
 const it24 = selfEmployedRule("IT", undefined, 2024).params as ITParams;
+/** Italy's current year, named for its year because a bare `it` is vitest's */
+const it25 = selfEmployedRule("IT").params as ITParams;
+/** one of Italy's regions, whose surcharges are as much a published figure as the scale */
+const itRegion = (p: ITParams, code: string) => p.regions.find((r) => r.code === code)!;
+/** its scale read out the way the Dipartimento delle Finanze prints it: bounds, then rates */
+const itScale = (p: ITParams, code: string) => [
+  ...itRegion(p, code).regionalBrackets.map((b) => b.upTo),
+  ...itRegion(p, code).regionalBrackets.map((b) => b.rate),
+];
 const lu24 = selfEmployedRule("LU", undefined, 2024).params as LUParams;
 const nl24 = selfEmployedRule("NL", undefined, 2024).params as NLParams;
 const pt24 = selfEmployedRule("PT", undefined, 2024).params as PTParams;
@@ -419,6 +428,94 @@ const checks: CountryCheck[] = [
         published: 0.0919,
         source: "INPS — aliquota IVS a carico del dipendente, invariata nel 2024",
         url: "https://www.inps.it/",
+      },
+      // Le tre tabelle regionali del 2024 sono quelle del 2025, ma sono state
+      // lette per l'anno d'imposta 2024 e non trascinate dall'anno corrente —
+      // ognuna dalla pagina della propria regione, come per l'anno corrente.
+      {
+        parameter: "Addizionale regionale 2024 — Lombardia",
+        seeded: itScale(it24, "LOM"),
+        published: [15000, 28000, 50000, null, 0.0123, 0.0158, 0.0172, 0.0173],
+        source: "Dipartimento delle Finanze, anno d'imposta 2024 — invariata rispetto al 2025",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=10&anno=2024",
+      },
+      {
+        parameter: "Addizionale regionale 2024 — Lazio, con la maggiorazione disapplicata",
+        seeded: [
+          ...itScale(it24, "LAZ"),
+          itRegion(it24, "LAZ").flatBelow?.upTo ?? null,
+          itRegion(it24, "LAZ").flatBelow?.rate ?? null,
+        ],
+        published: [15000, 28000, 50000, null, 0.0173, 0.0333, 0.0333, 0.0333, 28000, 0.0173],
+        source: "Dipartimento delle Finanze, anno d'imposta 2024 — l.r. Lazio 4/2024",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=08&anno=2024",
+      },
+      {
+        parameter: "Addizionale regionale 2024 — Campania",
+        seeded: itScale(it24, "CAM"),
+        published: [15000, 28000, 50000, null, 0.0173, 0.0296, 0.032, 0.0333],
+        source: "Dipartimento delle Finanze, anno d'imposta 2024 — invariata rispetto al 2025",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=05&anno=2024",
+      },
+      {
+        parameter: "Addizionale comunale 2024 — la soglia di Roma prima del rialzo",
+        seeded: [
+          itRegion(it24, "LAZ").municipalRate,
+          itRegion(it24, "LAZ").municipalExemptBelow ?? null,
+          itRegion(it24, "LOM").municipalRate,
+          itRegion(it24, "LOM").municipalExemptBelow ?? null,
+          itRegion(it24, "CAM").municipalRate,
+          itRegion(it24, "CAM").municipalExemptBelow ?? null,
+        ],
+        published: [0.009, 12000, 0.008, 23000, 0.01, 12000],
+        source:
+          "Dipartimento delle Finanze, elenco annuale delle aliquote dell'addizionale comunale, anno d'imposta 2024",
+        url: "https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Addizionale-comunale-allIRPEF/aliquote-applicabili/archivio-aliquote-anni-precedenti/",
+      },
+      {
+        parameter: "Media nazionale 2024 dell'addizionale regionale, fascia per fascia",
+        // 1,3752, 1,6524, 1,9743 e 2,0900 % sulle 21 tabelle regionali del 2024
+        seeded: itScale(it24, "AVG"),
+        published: [15000, 28000, 50000, null, 0.0138, 0.0165, 0.0197, 0.0209],
+        source:
+          "media aritmetica, fascia per fascia, delle 21 tabelle regionali per il 2024 raggiungibili da questa pagina",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/sceltaregione.htm",
+      },
+      {
+        parameter: "Media nazionale 2024 dell'addizionale comunale",
+        seeded: itRegion(it24, "AVG").municipalRate,
+        published: 0.0058,
+        source:
+          "media aritmetica delle 6.720 aliquote uniche dell'elenco annuale 2024, esclusi i 1.173 comuni che pubblicano una scala",
+        url: "https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Addizionale-comunale-allIRPEF/aliquote-applicabili/archivio-aliquote-anni-precedenti/",
+      },
+      {
+        parameter: "Esonero 2024 sulla quota IVS a carico del lavoratore — punti e soglie",
+        seeded: [
+          it24.contributionRelief?.bands[0].points ?? null,
+          it24.contributionRelief?.bands[0].upTo ?? null,
+          it24.contributionRelief?.bands[1].points ?? null,
+          it24.contributionRelief?.bands[1].upTo ?? null,
+        ],
+        published: [0.07, 1923, 0.06, 2692],
+        source:
+          "art. 1, comma 15, della l. 213/2023 — 6 punti fino a 2.692 € mensili, 7 fino a 1.923 €",
+        url: "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2024.01.circolare-numero-11-del-16-01-2024_14436.html",
+      },
+      {
+        parameter: "Le mensilità su cui l'esonero 2024 si legge",
+        // la norma parametra la soglia «su base mensile per tredici
+        // mensilità», e la circolare aggiunge che la tredicesima non
+        // concorre alla soglia e non è oggetto di esonero: tredici mensilità,
+        // dodici delle quali esonerate
+        seeded: [
+          it24.contributionRelief?.instalments ?? null,
+          it24.contributionRelief?.relieved ?? null,
+        ],
+        published: [13, 12],
+        source:
+          "art. 1, comma 15, della l. 213/2023 e circolare INPS 11/2024, § 3 — la tredicesima fuori dalla soglia e fuori dall'esonero",
+        url: "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2024.01.circolare-numero-11-del-16-01-2024_14436.html",
       },
     ],
   },
@@ -2405,6 +2502,148 @@ const checks: CountryCheck[] = [
         published: 0.3057,
         source: "Orden PJC/178/2025, art. 9 — cuotas a cargo de la empresa",
         url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-3780",
+      },
+    ],
+  },
+  {
+    code: "IT",
+    section: "selfEmployed",
+    covers: ["socialRate", "contributionCeiling"],
+    rows: [
+      {
+        parameter: "Aliquota gestione separata 2025, professionista senza altra copertura",
+        seeded: it25.selfEmployed.socialRate,
+        published: 0.2607,
+        source: "INPS, circolare 27/2025 — 25% IVS, 0,72% di aliquote aggiuntive e 0,35% di ISCRO",
+        url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2025.01.gestione-separata-le-aliquote-contributive-per-il-2025.html",
+      },
+      {
+        parameter: "Massimale annuo di reddito 2025",
+        seeded: it25.selfEmployed.contributionCeiling,
+        published: 120607,
+        source: "INPS, circolare 27/2025 — massimale 2025, con minimale di 18.555 €",
+        url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2025.01.gestione-separata-le-aliquote-contributive-per-il-2025.html",
+      },
+      {
+        parameter: "Scaglioni IRPEF 2025 e aliquote",
+        seeded: [...it25.brackets.map((b) => b.upTo), ...it25.brackets.map((b) => b.rate)],
+        published: [28000, 50000, null, 0.23, 0.35, 0.43],
+        source: "art. 11 TUIR, come sostituito dall'art. 1, comma 2, della l. 207/2024",
+        url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2024-12-30;207",
+      },
+      {
+        parameter: "Detrazione per lavoro dipendente 2025 — i tre scaglioni dell'art. 13",
+        // 1.955 € fino a 15.000; poi 1.910 aumentati di 1.190 × (28.000 − R) /
+        // 13.000; poi 1.910 × (50.000 − R) / 22.000, che si annulla a 50.000
+        seeded: [
+          it25.employmentCredit[0].fixed,
+          it25.employmentCredit[1].fixed,
+          it25.employmentCredit[1].extra ?? null,
+          it25.employmentCredit[1].from ?? null,
+          it25.employmentCredit[1].over ?? null,
+          it25.employmentCredit[2].extra ?? null,
+          it25.employmentCredit[2].from ?? null,
+          it25.employmentCredit[2].over ?? null,
+        ],
+        published: [1955, 1910, 1190, 28000, 13000, 1910, 50000, 22000],
+        source:
+          "art. 13, comma 1, TUIR — 1.880 € portati a 1.955 € dall'art. 1, comma 3, della l. 207/2024",
+        url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2024-12-30;207",
+      },
+      {
+        parameter: "Ulteriore detrazione 2025 — importo, soglia e tratto di riduzione",
+        seeded: [
+          it25.furtherCredit.amount,
+          it25.furtherCredit.from,
+          it25.furtherCredit.taperFrom,
+          it25.furtherCredit.taperTo,
+        ],
+        published: [1000, 20000, 32000, 40000],
+        source:
+          "art. 1, comma 6, della l. 207/2024 — 1.000 € oltre 20.000 € e fino a 32.000 €, poi 1.000 × (40.000 − reddito) / 8.000",
+        url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2024-12-30;207",
+      },
+      {
+        parameter: "Nessun esonero sulla quota IVS del lavoratore nel 2025",
+        // la l. 207/2024 non ha prorogato l'esonero del 2024: al suo posto la
+        // somma sotto i 20.000 € e l'ulteriore detrazione sopra, entrambe
+        // attraverso la dichiarazione e non la busta paga
+        seeded: it25.contributionRelief?.bands[0].points ?? null,
+        published: null,
+        source: "l. 207/2024, art. 1, commi 4-6 — misura sostitutiva, nessuna proroga dell'esonero",
+        url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2024-12-30;207",
+      },
+      {
+        parameter: "Aliquota IVS a carico del lavoratore dipendente, 2025",
+        seeded: it25.employeeSocialRate,
+        published: 0.0919,
+        source: "INPS, circolare 108/2025, allegato 1 — 33% del FPLD, di cui 9,19% al lavoratore",
+        url: "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/07/Circolare_14972/Allegati/16189_Circolare-numero-108-del-02-07-2025_Allegato-n-1.pdf",
+      },
+      {
+        parameter: "Addizionale regionale 2025 — Lombardia",
+        seeded: itScale(it25, "LOM"),
+        published: [15000, 28000, 50000, null, 0.0123, 0.0158, 0.0172, 0.0173],
+        source: "Dipartimento delle Finanze, anno d'imposta 2025 — art. 72, comma 1, l.r. 10/2003",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=10&anno=2025",
+      },
+      {
+        parameter: "Addizionale regionale 2025 — Lazio, con la maggiorazione disapplicata",
+        // la tabella porta il 3,33% da 15.000 in su, ma la maggiorazione
+        // dell'1,60% non si applica fino a 28.000 €, dove resta l'1,73% su tutto
+        seeded: [
+          ...itScale(it25, "LAZ"),
+          itRegion(it25, "LAZ").flatBelow?.upTo ?? null,
+          itRegion(it25, "LAZ").flatBelow?.rate ?? null,
+        ],
+        published: [15000, 28000, 50000, null, 0.0173, 0.0333, 0.0333, 0.0333, 28000, 0.0173],
+        source:
+          "Dipartimento delle Finanze, anno d'imposta 2025 — art. 2, comma 2, l.r. Lazio 22/2024",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=08&anno=2025",
+      },
+      {
+        parameter: "Addizionale regionale 2025 — Campania",
+        seeded: itScale(it25, "CAM"),
+        published: [15000, 28000, 50000, null, 0.0173, 0.0296, 0.032, 0.0333],
+        source: "Dipartimento delle Finanze, anno d'imposta 2025 — l.r. Campania 7/2022",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?reg=05&anno=2025",
+      },
+      {
+        parameter: "Addizionale comunale 2025 — Roma, Milano e Napoli, con le soglie di esenzione",
+        seeded: [
+          itRegion(it25, "LAZ").municipalRate,
+          itRegion(it25, "LAZ").municipalExemptBelow ?? null,
+          itRegion(it25, "LOM").municipalRate,
+          itRegion(it25, "LOM").municipalExemptBelow ?? null,
+          itRegion(it25, "CAM").municipalRate,
+          itRegion(it25, "CAM").municipalExemptBelow ?? null,
+        ],
+        published: [0.009, 14000, 0.008, 23000, 0.01, 12000],
+        source:
+          "Dipartimento delle Finanze, elenco annuale delle aliquote dell'addizionale comunale, anno d'imposta 2025",
+        url: "https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Addizionale-comunale-allIRPEF/aliquote-applicabili/elenco-aliquote-2025/",
+      },
+      // Le due righe che seguono non trascrivono una cifra pubblicata: nessuno
+      // pubblica una media italiana, e questa è calcolata sulle tabelle che
+      // sono pubblicate. La fonte dice l'aritmetica e il link porta all'insieme
+      // su cui è fatta, che è quanto serve a un lettore per rifarla.
+      {
+        parameter: "Media nazionale 2025 dell'addizionale regionale, fascia per fascia",
+        // 1,3962, 1,7162, 2,1405 e 2,2881 % sulle 21 tabelle regionali,
+        // arrotondate ai due decimali in cui l'Italia pubblica le aliquote
+        seeded: itScale(it25, "AVG"),
+        published: [15000, 28000, 50000, null, 0.014, 0.0172, 0.0214, 0.0229],
+        source:
+          "media aritmetica, fascia per fascia, delle 21 tabelle regionali per il 2025 raggiungibili da questa pagina",
+        url: "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/sceltaregione.htm",
+      },
+      {
+        parameter: "Media nazionale 2025 dell'addizionale comunale",
+        seeded: itRegion(it25, "AVG").municipalRate,
+        published: 0.0059,
+        source:
+          "media aritmetica delle 6.725 aliquote uniche dell'elenco annuale 2025, esclusi i 1.171 comuni che pubblicano una scala",
+        url: "https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Addizionale-comunale-allIRPEF/aliquote-applicabili/elenco-aliquote-2025/",
       },
     ],
   },

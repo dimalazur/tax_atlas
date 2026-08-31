@@ -43,17 +43,26 @@ describe("seeding an empty database", () => {
     for (const c of seeded.costOfLiving) expect(c.verifiedAt).toBe(COST_OF_LIVING_VERIFIED_AT);
   });
 
+  // The fallback is what the next country to land will be seeded under, before
+  // anyone has been through it. Every rule shipped today names its own date, so
+  // this asserts it against a real seed rule with that date taken off rather
+  // than against one found undated — where finding one, as the test below
+  // says, would mean something had slipped through.
   it("dates a rule that states no date of its own from the transcription stamp", () => {
-    const undated = rules.filter((r) => !r.verifiedAt);
-    expect(undated.length).toBeGreaterThan(0);
-    const docs = buildSeedDocuments({
+    const [doc] = buildSeedDocuments({
       countries,
-      rules: undated,
+      rules: [{ ...rules[0], verifiedAt: undefined }],
       costOfLiving,
       exchangeRates,
       defaultVerifiedAt: RULES_TRANSCRIBED_AT,
     }).rules;
-    for (const r of docs) expect(r.verifiedAt, r.countryCode).toBe(RULES_TRANSCRIBED_AT);
+    expect(doc.verifiedAt).toBe(RULES_TRANSCRIBED_AT);
+  });
+
+  it("has no rule left leaning on that fallback", () => {
+    expect(rules.filter((r) => !r.verifiedAt).map((r) => `${r.countryCode} ${r.taxYear}`)).toEqual(
+      [],
+    );
   });
 
   it("still seeds every country, rule and row that was handed to it", () => {

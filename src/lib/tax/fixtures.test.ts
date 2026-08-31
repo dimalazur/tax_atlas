@@ -486,33 +486,60 @@ const derivedEmployeeFixtures: Fixture[] = [
   // The first country outside the launch six to be pinned here, because the
   // further credit the 2025 budget law added is a band of income where a wrong
   // model is wrong by a round thousand euro.
+  //
+  // An Italian fixture with no region named carries the surcharges at the
+  // national mean, which is arithmetic over the Dipartimento delle Finanze's
+  // tables rather than anything the statute says — countersign.test.ts states
+  // that arithmetic. Everything else in these nets comes from the statute.
   {
     code: "IT",
     gross: 30000,
     // taxable 27,243.00 after 9.19% INPS; the further credit is flat here
-    expectedNet: 23308,
-    expectedTax: 3935,
+    expectedNet: 23375.09,
+    expectedTax: 3867.91,
     expectedContributions: 2757,
     tolerance: 0.6,
     source: "art. 11 + art. 13 TUIR, L. 207/2024 comma 6 (flat band)",
   },
   {
     code: "IT",
+    gross: 22000,
+    // taxable 19,978.20 — twenty-two euro short of the €20,000 the further
+    // credit starts above, so it is the art. 13 credit alone down here
+    expectedNet: 17614.02,
+    expectedTax: 2364.18,
+    expectedContributions: 2021.8,
+    tolerance: 0.6,
+    source: "L. 207/2024 comma 6 — nessuna ulteriore detrazione fino a 20.000 €",
+  },
+  {
+    code: "IT",
     gross: 36000,
     // taxable 32,691.60, where both credits are tapering at once: art. 13 on
     // (50,000 − R)/22,000 and the further credit on (40,000 − R)/8,000
-    expectedNet: 26248,
-    expectedTax: 6444,
-    expectedContributions: 3308,
+    expectedNet: 26298.89,
+    expectedTax: 6392.71,
+    expectedContributions: 3308.4,
     tolerance: 0.6,
     source: "art. 13 TUIR third band + L. 207/2024 comma 6 (taper)",
   },
   {
     code: "IT",
+    gross: 44000,
+    // taxable 39,956.40, forty-four euro short of where the further credit
+    // runs out — €5.45 of the thousand is still standing
+    expectedNet: 29283.87,
+    expectedTax: 10672.53,
+    expectedContributions: 4043.6,
+    tolerance: 0.6,
+    source: "L. 207/2024 comma 6 — 1.000 € × (40.000 − reddito) / 8.000",
+  },
+  {
+    code: "IT",
     gross: 60000,
     // past €50,000 taxable, so neither credit is worth anything
-    expectedNet: 37120,
-    expectedTax: 17366,
+    expectedNet: 37088.42,
+    expectedTax: 17397.58,
     expectedContributions: 5514,
     tolerance: 0.6,
     source: "art. 11 TUIR three-band scale, no credits",
@@ -2773,28 +2800,31 @@ const derivedEmployeeFixtures: Fixture[] = [
 
   // Italy 2024 either side of €15,000 of taxable income, which is where the
   // trattamento integrativo stopped dead — the credit 2025 replaced with one
-  // that starts at €20,000 and tapers.
+  // that starts at €20,000 and tapers. The contributions here are net of the
+  // esonero that ran through 2024, which is why it takes €15,400 of gross to
+  // reach €15,000 of taxable; the surcharges are the same computed national
+  // mean, read off that year's tables.
   {
     code: "IT",
     taxYear: 2024,
-    gross: 16000,
-    // taxable 14,529.60, so the flat €1,200 is available and cancels what the
+    gross: 15400,
+    // taxable 14,979.82, so the flat €1,200 is available and cancels what the
     // employment credit left; only the surcharges survive
-    expectedNet: 13996.99,
-    expectedTax: 532.61,
-    expectedContributions: 1470.4,
+    expectedNet: 14395.85,
+    expectedTax: 583.96,
+    expectedContributions: 420.18,
     tolerance: 0.6,
     source: "art. 1 DL 3/2020 — trattamento integrativo 1.200 € fino a 15.000 € (2024)",
   },
   {
     code: "IT",
     taxYear: 2024,
-    gross: 17000,
-    // taxable 15,437.70 — a thousand euro of gross further on, past the
-    // threshold, and the whole €1,200 is gone
-    expectedNet: 14579.55,
-    expectedTax: 858.15,
-    expectedContributions: 1562.3,
+    gross: 15500,
+    // taxable 15,077.09 — a hundred euro of gross further on, past the
+    // threshold, and the whole €1,200 is gone: the hundred buys €10.73
+    expectedNet: 14406.58,
+    expectedTax: 670.51,
+    expectedContributions: 422.91,
     tolerance: 0.6,
     source: "art. 1 DL 3/2020 — soglia dei 15.000 € di reddito complessivo",
   },
@@ -2802,12 +2832,37 @@ const derivedEmployeeFixtures: Fixture[] = [
     code: "IT",
     taxYear: 2024,
     gross: 35000,
-    expectedNet: 24844.35,
-    expectedTax: 6939.15,
+    // €2,692.31 a month over thirteen instalments — thirty-one cents past the
+    // ceiling, so the whole 9.19% is charged and nothing is taken off it
+    expectedNet: 24920.42,
+    expectedTax: 6863.08,
     expectedContributions: 3216.5,
     expectedEmployerCost: 45500,
     tolerance: 0.6,
-    source: "art. 11 e 13 TUIR — tre scaglioni e detrazione 1.955 € dal 2024",
+    source: "art. 11 e 13 TUIR e art. 1, c. 15, l. 213/2023 — sopra i 2.692 € mensili",
+  },
+  // The other end of the same rule, where one euro of gross costs €151 of net:
+  // €1,923.00 a month earns seven points off the employee's IVS share and
+  // €1,923.08 earns six, on the twelve instalments that are not the tredicesima.
+  {
+    code: "IT",
+    taxYear: 2024,
+    gross: 24999,
+    expectedNet: 20469.4,
+    expectedTax: 3847.51,
+    expectedContributions: 682.09,
+    tolerance: 0.6,
+    source: "art. 1, c. 15, l. 213/2023 — 7 punti fino a 1.923 € mensili",
+  },
+  {
+    code: "IT",
+    taxYear: 2024,
+    gross: 25000,
+    expectedNet: 20318.62,
+    expectedTax: 3768.5,
+    expectedContributions: 912.88,
+    tolerance: 0.6,
+    source: "art. 1, c. 15, l. 213/2023 — 6 punti oltre 1.923 € e fino a 2.692 €",
   },
 
   // Luxembourg 2024 on its own barème, the one adapted by four index brackets
@@ -3355,10 +3410,36 @@ const selfEmployedFixtures: Fixture[] = [
     // Gestione separata stops at the 2025 massimale of 120,607, so the
     // contribution is flat at 31,442.24 from there up and the income above it
     // carries IRPEF and the surcharges alone.
-    expectedNet: 72116,
-    expectedContributions: 31442,
+    expectedNet: 71764.06,
+    expectedContributions: 31442.24,
     tolerance: 0.6,
     source: "INPS circolare 27/2025 §6.1 (massimale) + art. 11 TUIR",
+  },
+  // Rome raised its soglia di esenzione from €12,000 to €14,000 between the
+  // two years. A trade is the way to see it on its own: no employment credit
+  // moves underneath, so the €116.44 between these two nets is the cliff.
+  {
+    code: "IT",
+    gross: 17500,
+    household: { region: "LAZ" },
+    // taxable 12,937.75, under Rome's 2025 threshold, so the comunale is off
+    expectedNet: 9738.24,
+    expectedTax: 3199.51,
+    expectedContributions: 4562.25,
+    tolerance: 0.6,
+    source: "Dipartimento delle Finanze, addizionale comunale 2025 (Roma, esenzione 14.000 €)",
+  },
+  {
+    code: "IT",
+    taxYear: 2024,
+    gross: 17500,
+    household: { region: "LAZ" },
+    // the same taxable income, over the 2024 threshold, and 0.9% of it is due
+    expectedNet: 9621.8,
+    expectedTax: 3315.95,
+    expectedContributions: 4562.25,
+    tolerance: 0.6,
+    source: "Dipartimento delle Finanze, addizionale comunale 2024 (Roma, esenzione 12.000 €)",
   },
   {
     code: "DE",
@@ -4081,8 +4162,8 @@ const selfEmployedFixtures: Fixture[] = [
     gross: 60000,
     // gestione separata at 26.07% on the whole of it, 2024's massimale being
     // €119,650 and far above
-    expectedNet: 31136.98,
-    expectedTax: 13221.02,
+    expectedNet: 31191.67,
+    expectedTax: 13166.33,
     expectedContributions: 15642,
     tolerance: 0.6,
     source: "INPS circolare 24/2024 — aliquota 26,07 %, massimale 119.650 €",

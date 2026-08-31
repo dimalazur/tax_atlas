@@ -243,6 +243,8 @@ describe("buildSeedDocuments over the real seed data", () => {
       "IS 2025 self_employed",
       "IT 2024 employee",
       "IT 2024 self_employed",
+      "IT 2025 employee",
+      "IT 2025 self_employed",
       "LT 2024 employee",
       "LT 2024 self_employed",
       "LT 2025 employee",
