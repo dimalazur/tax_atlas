@@ -71,6 +71,7 @@ describe("Eurostat 2024 vintage", () => {
     AT: 112.8,
     BE: 116.5,
     BG: 59.7,
+    CH: 174.4,
     CY: 92.8,
     CZ: 88.4,
     DE: 108.6,

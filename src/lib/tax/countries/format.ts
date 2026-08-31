@@ -21,6 +21,13 @@ export const bgn = (n: number) => `${decimal(n)} лв`;
 export const huf = (n: number) => `${decimal(n)} Ft`;
 export const nok = (n: number) => `${decimal(n)} kr`;
 
+export const chf = (n: number) =>
+  new Intl.NumberFormat("de-CH", {
+    style: "currency",
+    currency: "CHF",
+    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
+  }).format(n);
+
 export const gbp = (n: number) =>
   new Intl.NumberFormat("en-GB", {
     style: "currency",
@@ -33,6 +40,7 @@ export const eur0 = (n: number) => `€${decimal(Math.round(n))}`;
 export const pln0 = (n: number) => `${decimal(Math.round(n))} zł`;
 export const gbp0 = (n: number) => `£${decimal(Math.round(n))}`;
 export const nok0 = (n: number) => `${decimal(Math.round(n))} kr`;
+export const chf0 = (n: number) => chf(Math.round(n));
 
 export const pc = (r: number, digits = 1) => `${(r * 100).toFixed(digits).replace(/\.0+$/, "")}%`;
 

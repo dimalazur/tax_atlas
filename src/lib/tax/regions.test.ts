@@ -333,6 +333,82 @@ describe("United Kingdom — Scotland", () => {
   });
 });
 
+describe("Switzerland — three cantons and their capital communes", () => {
+  const rule = () => ruleFor("CH");
+  const household = (grossAnnual: number, region?: string): HouseholdInput => ({
+    ...single(grossAnnual, region),
+    maritalStatus: "married",
+    spouseGrossAnnual: 0,
+  });
+
+  it("offers Zurich as the default, with Zug and Geneva alongside", () => {
+    const regions = availableRegions(rule());
+    expect(regions.map((r) => r.code)).toEqual(["ZH", "ZG", "GE"]);
+    expect(regions.find((r) => r.default)?.code).toBe("ZH");
+    for (const r of regions) expect(r.note, r.code).toBeTruthy();
+  });
+
+  it("defaults to Zurich, unchanged by naming it explicitly", () => {
+    expect(calculate(rule(), single(120000, "ZH")).netAnnual).toBeCloseTo(
+      calculate(rule(), single(120000)).netAnnual,
+      6,
+    );
+  });
+
+  // The spread the country is famous for: the same salary keeps thousands more
+  // in Zug than in Zurich, and thousands less in Geneva.
+  it("ranks Zug above Zurich and Zurich above Geneva on the same salary", () => {
+    const zg = calculate(rule(), single(120000, "ZG")).netAnnual;
+    const zh = calculate(rule(), single(120000, "ZH")).netAnnual;
+    const ge = calculate(rule(), single(120000, "GE")).netAnnual;
+    expect(zg).toBeGreaterThan(zh);
+    expect(zh).toBeGreaterThan(ge);
+  });
+
+  it("moves the income tax with the canton and leaves the contributions alone", () => {
+    const zh = calculate(rule(), single(120000));
+    const ge = calculate(rule(), single(120000, "GE"));
+    expect(ge.contributions[0].amount).toBeCloseTo(zh.contributions[0].amount, 6);
+    expect(ge.incomeTax).toBeGreaterThan(zh.incomeTax);
+  });
+
+  it("gives a married household the relief its canton writes, whichever way round", () => {
+    for (const code of ["ZH", "ZG", "GE"]) {
+      expect(
+        calculate(rule(), household(120000, code)).netAnnual,
+        code,
+      ).toBeGreaterThan(calculate(rule(), single(120000, code)).netAnnual);
+    }
+  });
+
+  it("applies the cantonal scale to a sole trader's profit too", () => {
+    const se = ruleFor("CH", "self_employed");
+    const zg = calculate(se, { ...single(120000, "ZG"), employmentType: "self_employed" });
+    const ge = calculate(se, { ...single(120000, "GE"), employmentType: "self_employed" });
+    expect(zg.netAnnual).toBeGreaterThan(ge.netAnnual);
+  });
+
+  it("states the commune whose multiplier stands in, in the notes", () => {
+    expect(calculate(rule(), single(120000, "ZG")).notes.join(" ")).toMatch(/city of Zug/);
+    expect(calculate(rule(), single(120000)).notes.join(" ")).not.toMatch(/city of Zug/);
+  });
+
+  it("narrates the three governments apart rather than as one line", () => {
+    const steps = calculate(rule(), single(120000, "GE")).steps!.map((s) => s.label);
+    expect(steps).toContain("Direct federal tax");
+    expect(steps).toContain("Cantonal tax (Geneva)");
+    expect(steps).toContain("Communal tax (Ville de Genève)");
+  });
+
+  it("offers the same cantons for the 2024 reconstruction", () => {
+    expect(availableRegions(selectRule(docs, "CH", "employee", 2024)!).map((r) => r.code)).toEqual([
+      "ZH",
+      "ZG",
+      "GE",
+    ]);
+  });
+});
+
 describe("regions leave region-free countries alone", () => {
   for (const code of ["FR", "PT", "NL", "PL"]) {
     it(`${code}: a region code changes nothing`, () => {

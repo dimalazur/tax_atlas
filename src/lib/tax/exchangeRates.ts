@@ -27,4 +27,5 @@ export const exchangeRates: ExchangeRateDoc[] = [
   { base: "EUR", quote: "HUF", rate: 364.79, ...FX_SOURCE },
   { base: "EUR", quote: "GBP", rate: 0.8572, ...FX_SOURCE },
   { base: "EUR", quote: "NOK", rate: 10.8595, ...FX_SOURCE },
+  { base: "EUR", quote: "CHF", rate: 0.9364, ...FX_SOURCE },
 ];

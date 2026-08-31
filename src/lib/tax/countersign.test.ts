@@ -10,6 +10,7 @@ import type { EEParams } from "./countries/EE";
 import type { ESParams } from "./countries/ES";
 import type { FRParams } from "./countries/FR";
 import type { GBParams } from "./countries/GB";
+import type { CHParams } from "./countries/CH";
 import type { CYParams } from "./countries/CY";
 import type { FIParams } from "./countries/FI";
 import type { GRParams } from "./countries/GR";
@@ -114,6 +115,19 @@ const mt = selfEmployedRule("MT").params as MTParams;
 const lu = selfEmployedRule("LU").params as LUParams;
 const gb = selfEmployedRule("GB").params as GBParams;
 const no = selfEmployedRule("NO").params as NOParams;
+const ch = selfEmployedRule("CH").params as CHParams;
+/** the canton, and its scale narrowed to the shape that canton publishes */
+const canton = (code: string) => ch.regions.find((r) => r.code === code)!;
+const tariffs = (code: string) => {
+  const scale = canton(code).scale;
+  if (scale.kind !== "tariffs") throw new Error(`${code} does not publish two tariffs`);
+  return scale;
+};
+const bareme = (code: string) => {
+  const scale = canton(code).scale;
+  if (scale.kind !== "splitting") throw new Error(`${code} does not tax by splitting`);
+  return scale;
+};
 
 const checks: CountryCheck[] = [
   {
@@ -2145,6 +2159,271 @@ const checks: CountryCheck[] = [
         published: 0.141,
         source: "Stortingets vedtak om avgifter til folketrygden 2025 §1",
         url: "https://www.skatteetaten.no/en/rates/employers-national-insurance-contributions/",
+      },
+    ],
+  },
+  {
+    code: "CH",
+    section: "selfEmployed",
+    covers: ["scale", "minimumIncome", "minimumContribution"],
+    rows: [
+      {
+        parameter: "AHV/IV/EO for the self-employed: the full rate and the profit it starts at",
+        seeded: [
+          ch.selfEmployed.scale[ch.selfEmployed.scale.length - 1].rate,
+          ch.selfEmployed.scale[ch.selfEmployed.scale.length - 1].from,
+        ],
+        published: [0.1, 60500],
+        source: "Merkblatt 2.02, Beiträge der Selbstständigerwerbenden, Stand 1. Januar 2025",
+        url: "https://www.ahv-iv.ch/p/2.02.d",
+      },
+      {
+        parameter: "The declining scale, from its lowest step to its last",
+        seeded: ch.selfEmployed.scale.map((s) => s.rate),
+        published: [
+          0.05371, 0.05494, 0.05617, 0.05741, 0.05864, 0.05987, 0.06235, 0.06481, 0.06728,
+          0.06976, 0.07222, 0.07469, 0.0784, 0.08209, 0.0858, 0.08951, 0.09321, 0.1,
+        ],
+        source: "Merkblatt 2.02, sinkende Beitragsskala, Stand 1. Januar 2025",
+        url: "https://www.ahv-iv.ch/p/2.02.d",
+      },
+      {
+        parameter: "The incomes that scale steps at",
+        seeded: ch.selfEmployed.scale.map((s) => s.from),
+        published: [
+          10100, 17600, 23000, 25500, 28000, 30500, 33000, 35500, 38000, 40500, 43000, 45500,
+          48000, 50500, 53000, 55500, 58000, 60500,
+        ],
+        source: "Merkblatt 2.02, sinkende Beitragsskala, Stand 1. Januar 2025",
+        url: "https://www.ahv-iv.ch/p/2.02.d",
+      },
+      {
+        parameter: "Minimum contribution, and the profit below which it is charged",
+        seeded: [ch.selfEmployed.minimumContribution, ch.selfEmployed.minimumIncome],
+        published: [530, 10100],
+        source: "Merkblatt 2.02 — Mindestbeitrag CHF 530 unter CHF 10 100",
+        url: "https://www.ahv-iv.ch/p/2.02.d",
+      },
+      {
+        parameter: "Employee contributions: AHV/IV/EO, ALV and the ALV ceiling",
+        seeded: [ch.social.ahvRate, ch.social.alvRate, ch.social.alvCeiling],
+        published: [0.053, 0.011, 148200],
+        source: "Merkblatt 2.08, Beiträge an die Arbeitslosenversicherung, Stand 1. Januar 2025",
+        url: "https://www.ahv-iv.ch/p/2.08.d",
+      },
+      {
+        parameter: "Federal tariff 2025, basic rate: the incomes the statute anchors on",
+        seeded: ch.federal.single.map((s) => s.from),
+        published: [15200, 33200, 43500, 58000, 76100, 82000, 108800, 141500, 184900, 793400],
+        source: "Art. 36 Abs. 1 DBG, as adjusted by the EFD ordinance for tax year 2025",
+        url: "https://www.estv.admin.ch/de/steuertarife-zur-direkten-bundessteuer",
+      },
+      {
+        parameter: "Federal tariff 2025, basic rate: the tax at each anchor",
+        seeded: ch.federal.single.map((s) => s.tax),
+        published: [0, 138.6, 229.2, 612, 1149.55, 1500, 3268.8, 6146.4, 10920.4, 91241],
+        source: "Art. 36 Abs. 1 DBG, as adjusted by the EFD ordinance for tax year 2025",
+        url: "https://www.estv.admin.ch/de/steuertarife-zur-direkten-bundessteuer",
+      },
+      {
+        parameter: "Federal tariff 2025, basic rate: what each further CHF 100 costs",
+        seeded: ch.federal.single.map((s) => s.per100),
+        published: [0.77, 0.88, 2.64, 2.97, 5.94, 6.6, 8.8, 11, 13.2, 11.5],
+        source: "Art. 36 Abs. 1 DBG, as adjusted by the EFD ordinance for tax year 2025",
+        url: "https://www.estv.admin.ch/de/steuertarife-zur-direkten-bundessteuer",
+      },
+      {
+        parameter: "Federal tariff 2025, married rate: the incomes it anchors on",
+        seeded: ch.federal.married.map((s) => s.from),
+        published: [
+          29700, 53400, 61300, 79100, 94900, 108600, 120500, 130500, 138300, 144200, 148200,
+          150300, 152300, 940900,
+        ],
+        source: "Art. 36 Abs. 2 DBG, as adjusted by the EFD ordinance for tax year 2025",
+        url: "https://www.estv.admin.ch/de/steuertarife-zur-direkten-bundessteuer",
+      },
+      {
+        parameter: "Federal tariff 2025, married rate: the tax at each anchor",
+        seeded: ch.federal.married.map((s) => s.tax),
+        published: [
+          0, 237, 395, 929, 1561, 2246, 2960, 3660, 4284, 4815, 5215, 5446, 5686, 108203.5,
+        ],
+        source: "Art. 36 Abs. 2 DBG, as adjusted by the EFD ordinance for tax year 2025",
+        url: "https://www.estv.admin.ch/de/steuertarife-zur-direkten-bundessteuer",
+      },
+      {
+        parameter: "Federal tariff 2025, married rate: what each further CHF 100 costs",
+        seeded: ch.federal.married.map((s) => s.per100),
+        published: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 11.5],
+        source: "Art. 36 Abs. 2 DBG, as adjusted by the EFD ordinance for tax year 2025",
+        url: "https://www.estv.admin.ch/de/steuertarife-zur-direkten-bundessteuer",
+      },
+      {
+        parameter: "Federal deductions: per child, for a married couple, and off the tax itself",
+        seeded: [
+          ch.federal.childDeduction,
+          ch.federal.marriedDeduction,
+          ch.federal.childTaxRelief,
+        ],
+        published: [6800, 2800, 263],
+        source:
+          "ESTV Rundschreiben 2-210-D-2024-d, Ausgleich der kalten Progression für das Steuerjahr 2025",
+        url: "https://www.estv2.admin.ch/dvs/rundschreiben/dbst-rs-2-210-d-2024-de.pdf",
+      },
+      {
+        parameter: "The general deductions: insurance premiums, and the lump sum for other professional costs",
+        seeded: [
+          ch.deductions.insurance.single,
+          ch.deductions.insurance.married,
+          ch.deductions.insurance.perChild,
+          ch.deductions.professional.rate,
+          ch.deductions.professional.min,
+          ch.deductions.professional.max,
+        ],
+        published: [1800, 3700, 700, 0.03, 2000, 4000],
+        source:
+          "ESTV Rundschreiben 2-210-D-2024-d (Versicherungsabzug) + Ziff. I/3 VPBU ZH, 3% of the salary between CHF 2,000 and CHF 4,000",
+        url: "https://www.estv2.admin.ch/dvs/rundschreiben/dbst-rs-2-210-d-2024-de.pdf",
+      },
+      {
+        parameter: "Zurich: the bands of the basic rate, cumulated",
+        seeded: tariffs("ZH").single.map((b) => b.upTo),
+        published: [
+          6900, 11800, 16600, 24500, 34100, 45100, 58000, 75400, 109000, 142200, 194900, 263300,
+          null,
+        ],
+        source:
+          "§ 35 Abs. 1 StG ZH, as indexed on 1 January 2024 and unchanged for 2025 (RRB 2025-0833, column «teuerungsausgeglichen»)",
+        url: "https://www.estv2.admin.ch/stp/kb/zh-de.pdf",
+      },
+      {
+        parameter: "Zurich: the rates those bands carry",
+        seeded: tariffs("ZH").single.map((b) => b.rate),
+        published: [0, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13],
+        source: "§ 35 Abs. 1 StG ZH — the rates the indexation leaves alone",
+        url: "https://www.estv2.admin.ch/stp/kb/zh-de.pdf",
+      },
+      {
+        parameter: "Zurich: the bands of the married rate, cumulated",
+        seeded: tariffs("ZH").married.map((b) => b.upTo),
+        published: [
+          13900, 20200, 28200, 37900, 49000, 63300, 95100, 127000, 174900, 232100, 294200, 365800,
+          null,
+        ],
+        source:
+          "§ 35 Abs. 2 StG ZH, as indexed on 1 January 2024 (RRB 2025-0833, column «teuerungsausgeglichen»)",
+        url: "https://www.estv2.admin.ch/stp/kb/zh-de.pdf",
+      },
+      {
+        parameter: "Zurich: the social deductions it does not have",
+        seeded: [canton("ZH").deductions.personal, canton("ZH").deductions.personalWithFamily],
+        published: [0, 0],
+        source: "§ 34 StG ZH knows a child deduction and a support deduction, and no personal one",
+        url: "https://www.estv2.admin.ch/stp/kb/zh-de.pdf",
+      },
+      {
+        parameter: "Zurich: the multipliers and the child deduction",
+        seeded: [canton("ZH").canton.rate, canton("ZH").commune.rate, canton("ZH").deductions.child],
+        published: [0.98, 1.19, 9300],
+        source:
+          "KRB 5931 (Steuerfuss 98% für 2024 und 2025), Budget 2025 der Stadt Zürich (119%), § 34 Abs. 1 lit. a StG ZH",
+        url: "https://www.zh.ch/bin/zhweb/publish/regierungsratsbeschluss-unterlagen./2023/1020/5931_Steuerfuss_2024_2025.pdf",
+      },
+      {
+        parameter: "Zug: the bands of the basic rate, cumulated",
+        seeded: tariffs("ZG").single.map((b) => b.upTo),
+        published: [
+          1100, 3300, 6100, 10100, 15300, 21100, 26900, 34900, 46400, 59700, 74700, 94800, 120100,
+          149900, null,
+        ],
+        source: "§ 35 Abs. 1 StG ZG — Grundtarif gültig Steuerperiode 2025",
+        url: "https://cdn.zg.ch/dam/jcr:96c7eef4-eb2f-4f8a-a4c4-dad209249598/Grundtarif%202001%20bis%202026.pdf",
+      },
+      {
+        parameter: "Zug: the rates those bands carry, falling back at the top",
+        seeded: tariffs("ZG").single.map((b) => b.rate),
+        published: [
+          0.005, 0.01, 0.02, 0.03, 0.0325, 0.035, 0.04, 0.045, 0.055, 0.055, 0.065, 0.08, 0.1,
+          0.09, 0.08,
+        ],
+        source: "§ 35 Abs. 1 StG ZG — Grundtarif gültig Steuerperiode 2025",
+        url: "https://cdn.zg.ch/dam/jcr:96c7eef4-eb2f-4f8a-a4c4-dad209249598/Grundtarif%202001%20bis%202026.pdf",
+      },
+      {
+        parameter: "Zug: the bands of the Mehrpersonentarif, cumulated",
+        seeded: tariffs("ZG").married.map((b) => b.upTo),
+        published: [
+          2200, 6600, 12200, 20200, 30600, 42200, 53800, 69800, 92800, 119400, 149400, 189600,
+          240200, 299800, null,
+        ],
+        source: "§ 35 Abs. 2 StG ZG — Mehrpersonentarif gültig Steuerperiode 2025",
+        url: "https://cdn.zg.ch/dam/jcr:88fe7bb7-e1c0-4cf5-bf67-b2ccc633caae/Mehrpersonentarif%202001%20bis%202026.pdf",
+      },
+      {
+        parameter: "Zug: the multipliers and the social deductions",
+        seeded: [
+          canton("ZG").canton.rate,
+          canton("ZG").commune.rate,
+          canton("ZG").deductions.personal,
+          canton("ZG").deductions.personalWithFamily,
+          canton("ZG").deductions.child,
+        ],
+        published: [0.82, 0.5211, 12000, 24000, 12600],
+        source:
+          "§ 2 Abs. 2 StG ZG (82%), Steuerfüsse der Gemeinden 2022–2025 (Zug 52.11%), Sozialabzüge Kantonssteuern 2025",
+        url: "https://zg.ch/dam/jcr:a881ee10-cd3e-4194-ac51-b418aea50329/Steuerfuesse%202025.pdf",
+      },
+      {
+        parameter: "Geneva: the tranches of the 2025 barème",
+        seeded: bareme("GE").brackets.map((b) => b.upTo),
+        published: [
+          18649, 22469, 24716, 26962, 29210, 34827, 39320, 43815, 48309, 77518, 126950, 170764,
+          193234, 276369, 294345, 414554, 649355, null,
+        ],
+        source: "AFC-GE, Barèmes 2025 pour les impôts sur le revenu et la fortune (indice 109.7)",
+        url: "https://www.ge.ch/document/baremes-icc-impots-revenu-fortune-avec-exemples-calcul-2025",
+      },
+      {
+        parameter: "Geneva: the rates those tranches carry",
+        seeded: bareme("GE").brackets.map((b) => b.rate),
+        published: [
+          0, 0.073, 0.082, 0.091, 0.1, 0.109, 0.113, 0.123, 0.128, 0.132, 0.142, 0.15, 0.156,
+          0.158, 0.16, 0.168, 0.176, 0.18,
+        ],
+        source: "AFC-GE, Barèmes 2025 — after the rate cut voted on 24 November 2024",
+        url: "https://www.ge.ch/document/baremes-icc-impots-revenu-fortune-avec-exemples-calcul-2025",
+      },
+      {
+        parameter: "Geneva: cantonal centimes, the 12% reduction, the home-care centime and the communal centimes",
+        seeded: [
+          canton("GE").canton.rate,
+          canton("GE").canton.reduction,
+          canton("GE").canton.surcharge,
+          canton("GE").commune.rate,
+        ],
+        published: [1.475, 0.12, 0.01, 0.4549],
+        source:
+          "AFC-GE, Barèmes 2025 (nota bene) + Centimes additionnels communaux et part privilégiée 2020–2025, Genève 45.49",
+        url: "https://www.ge.ch/document/centimes-additionnels-communaux-part-privilegiee",
+      },
+      {
+        parameter: "Geneva: the share of income its rate is read at, and the deductions it lacks",
+        seeded: [
+          bareme("GE").splitRate,
+          canton("GE").deductions.personal,
+          canton("GE").deductions.personalWithFamily,
+        ],
+        published: [0.5, 0, 0],
+        source:
+          "art. 41 al. 2 LIPP — the rate is that of 50% of the income; art. 39 knows only the charge de famille",
+        url: "https://silgeneve.ch/legis/data/rsg_d3_08.htm",
+      },
+      {
+        parameter: "Geneva: the deduction for each charge de famille",
+        seeded: canton("GE").deductions.child,
+        published: 13660,
+        source: "AFC-GE, Guide déclaration 2025 personnes physiques — charge de famille",
+        url: "https://www.ge.ch/document/baremes-icc-impots-revenu-fortune-avec-exemples-calcul-2025",
       },
     ],
   },

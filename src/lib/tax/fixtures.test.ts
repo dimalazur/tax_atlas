@@ -1877,6 +1877,90 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "skatteloven — ingen barnefradrag i inntektsskatten",
   },
+  // Switzerland, one gross salary in three cantons. Every net below was worked
+  // out by hand from the statutes, as the rest of this set was; what the
+  // country adds is a second check on half the derivation, since the ESTV's own
+  // calculator takes a taxable income and returns the three governments' tax on
+  // it — and agreed to the franc at the taxable incomes these households reach.
+  {
+    code: "CH",
+    gross: 120000,
+    expectedNet: 94297.74,
+    expectedTax: 18022.26,
+    expectedContributions: 7680,
+    expectedEmployerCost: 127680,
+    tolerance: 0.6,
+    source: "Art. 36 DBG (Tarif 2025) + § 35 StG ZH, Steuerfuss 98% / 119%",
+  },
+  {
+    code: "CH",
+    gross: 80000,
+    expectedNet: 66015.76,
+    expectedTax: 8864.24,
+    expectedContributions: 5120,
+    tolerance: 0.6,
+    source: "Art. 36 DBG (Tarif 2025) + § 35 StG ZH",
+  },
+  {
+    code: "CH",
+    gross: 250000,
+    expectedNet: 174364.9,
+    expectedTax: 60754.9,
+    // the ALV ceiling bites: 1.1% stops at CHF 148,200 and only AHV goes on
+    expectedContributions: 14880.2,
+    tolerance: 0.6,
+    source: "Art. 36 DBG + § 35 StG ZH + ALV-Höchstbetrag CHF 148 200",
+  },
+  {
+    code: "CH",
+    gross: 120000,
+    household: { region: "ZG" },
+    expectedNet: 102257.35,
+    expectedTax: 10062.65,
+    tolerance: 0.6,
+    source: "§ 35 StG ZG (Grundtarif 2025), Kanton 82% / Stadt Zug 52.11%",
+  },
+  {
+    code: "CH",
+    gross: 120000,
+    household: { region: "GE" },
+    expectedNet: 89412.28,
+    expectedTax: 22907.72,
+    tolerance: 0.6,
+    source: "art. 41 LIPP (barème 2025) + 47,5 centimes cantonaux moins 12%, 45,49 communaux",
+  },
+  {
+    code: "CH",
+    gross: 120000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    // the married tariff, two child deductions in both governments, and CHF 526
+    // off the federal tax itself — the Elterntarif is a rebate, not a band
+    expectedNet: 103548.34,
+    expectedTax: 8771.66,
+    tolerance: 0.6,
+    source: "Art. 36 Abs. 2 und 2bis DBG + § 34/35 StG ZH (Kinderabzug CHF 9 300)",
+  },
+  {
+    code: "CH",
+    gross: 120000,
+    household: { ...MARRIED, spouseGrossAnnual: 60000, region: "GE" },
+    // Geneva gives a couple the rate half their income would pay, which is the
+    // splitting the German-speaking cantons write as a second table
+    expectedNet: 136473.57,
+    expectedTax: 32006.43,
+    expectedContributions: 11520,
+    tolerance: 0.6,
+    source: "art. 41 al. 2 LIPP (taux à 50% du revenu)",
+  },
+  {
+    code: "CH",
+    gross: 180000,
+    household: { ...MARRIED, ...TWO_CHILDREN, region: "ZG" },
+    expectedNet: 158486.08,
+    expectedTax: 10343.72,
+    tolerance: 0.6,
+    source: "§ 33/35 StG ZG (Mehrpersonentarif, persönlicher Abzug CHF 24 000)",
+  },
 ];
 
 checkAgainstSources(
@@ -2605,6 +2689,58 @@ const selfEmployedFixtures: Fixture[] = [
     expectedContributions: 87200,
     tolerance: 0.6,
     source: "skattevedtaket 2025 + folketrygdloven §23-3",
+  },
+  {
+    code: "CH",
+    gross: 120000,
+    // 10% of profit to the AHV against an employee's 6.4%, and no lump sum for
+    // professional expenses — but the same three scales on what is left
+    expectedNet: 90222.75,
+    expectedTax: 17777.25,
+    expectedContributions: 12000,
+    tolerance: 0.6,
+    source: "AHVG Art. 8 (10% ab CHF 60 500) + Art. 36 DBG + § 35 StG ZH",
+  },
+  {
+    code: "CH",
+    gross: 80000,
+    household: { region: "GE" },
+    expectedNet: 60395.39,
+    expectedTax: 11604.61,
+    expectedContributions: 8000,
+    tolerance: 0.6,
+    source: "AHVG Art. 8 + art. 41 LIPP (barème 2025)",
+  },
+  {
+    code: "CH",
+    gross: 200000,
+    household: { region: "ZG" },
+    expectedNet: 154218.94,
+    expectedTax: 25781.06,
+    expectedContributions: 20000,
+    tolerance: 0.6,
+    source: "AHVG Art. 8 + § 35 StG ZG (Grundtarif 2025)",
+  },
+  // Below CHF 60,500 the AHV charges a smaller share of the whole profit, step
+  // by published step: 7.222% here and 5.864% at CHF 30,000, against the 10%
+  // the same trade would pay on a franc more than CHF 60,500.
+  {
+    code: "CH",
+    gross: 45000,
+    expectedNet: 38538.4,
+    expectedTax: 3211.7,
+    expectedContributions: 3249.9,
+    tolerance: 0.6,
+    source: "Merkblatt 2.02, sinkende Beitragsskala (CHF 43 000 – 45 500: 7,222%)",
+  },
+  {
+    code: "CH",
+    gross: 30000,
+    expectedNet: 26733.12,
+    expectedTax: 1507.68,
+    expectedContributions: 1759.2,
+    tolerance: 0.6,
+    source: "Merkblatt 2.02, sinkende Beitragsskala (CHF 28 000 – 30 500: 5,864%)",
   },
 ];
 
