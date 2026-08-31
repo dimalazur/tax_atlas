@@ -57,13 +57,22 @@ describe("regime rule data", () => {
     });
 
     // The 2025 rules were verified on 2026-08-28 against the article that
-    // creates each regime; the reconstructed prior year stays draft, as every
-    // reconstructed year does.
-    it(`${code} ${regime}: verified for the current year, draft for the reconstructed one`, () => {
+    // creates each regime. A prior year is a draft until its own figures have
+    // been checked against what the source published for that year — which the
+    // 2024 pass is doing regime by regime, so both standings are legitimate,
+    // and neither may be anything else.
+    it(`${code} ${regime}: verified for the current year, draft or checked for the prior one`, () => {
       for (const s of rules.filter((r) => r.countryCode === code && r.regime === regime)) {
-        expect(s.status, `${code}:${regime} ${s.taxYear}`).toBe(
-          s.taxYear === 2025 ? "verified" : "draft",
-        );
+        const where = `${code}:${regime} ${s.taxYear}`;
+        if (s.taxYear === 2025) {
+          expect(s.status, where).toBe("verified");
+        } else if (s.status === "verified") {
+          // checked for itself, and it must say when: a verified year with no
+          // date of its own would inherit the seed run's
+          expect(Number.isFinite(Date.parse(s.verifiedAt ?? "")), where).toBe(true);
+        } else {
+          expect(s.status, where).toBe("draft");
+        }
       }
     });
   }

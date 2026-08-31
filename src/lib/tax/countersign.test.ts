@@ -65,6 +65,8 @@ interface CountryCheck {
   code: string;
   /** the special regime, where the rule being countersigned is not the general one */
   regime?: string;
+  /** the year this check reads; the current one unless said otherwise */
+  taxYear?: number;
   /** the params key holding what only the self-employed path reads, or the whole
    * parameter set where the regime has no separate section of its own */
   section?: string;
@@ -73,15 +75,15 @@ interface CountryCheck {
   rows: Countersigned[];
 }
 
-const selfEmployedRule = (code: string, regime?: string) => {
+const selfEmployedRule = (code: string, regime?: string, taxYear = 2025) => {
   const rule = rules.find(
     (r) =>
       r.countryCode === code &&
       r.employmentType === "self_employed" &&
-      r.taxYear === 2025 &&
+      r.taxYear === taxYear &&
       (r.regime ?? undefined) === regime,
   );
-  if (!rule) throw new Error(`no 2025 self-employed rule seeded for ${code}`);
+  if (!rule) throw new Error(`no ${taxYear} self-employed rule seeded for ${code}`);
   return rule;
 };
 
@@ -117,17 +119,32 @@ const gb = selfEmployedRule("GB").params as GBParams;
 const no = selfEmployedRule("NO").params as NOParams;
 const ch = selfEmployedRule("CH").params as CHParams;
 /** the canton, and its scale narrowed to the shape that canton publishes */
-const canton = (code: string) => ch.regions.find((r) => r.code === code)!;
-const tariffs = (code: string) => {
-  const scale = canton(code).scale;
+/** a canton of a given year's parameters, and its scale narrowed to what that canton publishes */
+const cantonOf = (p: CHParams, code: string) => p.regions.find((r) => r.code === code)!;
+const tariffs = (p: CHParams, code: string) => {
+  const scale = cantonOf(p, code).scale;
   if (scale.kind !== "tariffs") throw new Error(`${code} does not publish two tariffs`);
   return scale;
 };
-const bareme = (code: string) => {
-  const scale = canton(code).scale;
+const bareme = (p: CHParams, code: string) => {
+  const scale = cantonOf(p, code).scale;
   if (scale.kind !== "splitting") throw new Error(`${code} does not tax by splitting`);
   return scale;
 };
+// the prior year, now that it has been checked against the tables published
+// for it rather than reconstructed from the current year's
+const gb24 = selfEmployedRule("GB", undefined, 2024).params as GBParams;
+const no24 = selfEmployedRule("NO", undefined, 2024).params as NOParams;
+const ch24 = selfEmployedRule("CH", undefined, 2024).params as CHParams;
+const ee24 = selfEmployedRule("EE", undefined, 2024).params as EEParams;
+const cy24 = selfEmployedRule("CY", undefined, 2024).params as CYParams;
+const bg24 = selfEmployedRule("BG", undefined, 2024).params as BGParams;
+const ro24 = selfEmployedRule("RO", undefined, 2024).params as ROParams;
+const hu24 = selfEmployedRule("HU", undefined, 2024).params as HUParams;
+const pl24 = selfEmployedRule("PL", undefined, 2024).params as PLParams;
+const plRyczalt24 = selfEmployedRule("PL", "ryczalt", 2024).params as PLRyczaltParams;
+const cz24 = selfEmployedRule("CZ", undefined, 2024).params as CZParams;
+const is24 = selfEmployedRule("IS", undefined, 2024).params as ISParams;
 
 const checks: CountryCheck[] = [
   {
@@ -2287,7 +2304,7 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Zurich: the bands of the basic rate, cumulated",
-        seeded: tariffs("ZH").single.map((b) => b.upTo),
+        seeded: tariffs(ch, "ZH").single.map((b) => b.upTo),
         published: [
           6900, 11800, 16600, 24500, 34100, 45100, 58000, 75400, 109000, 142200, 194900, 263300,
           null,
@@ -2298,14 +2315,14 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Zurich: the rates those bands carry",
-        seeded: tariffs("ZH").single.map((b) => b.rate),
+        seeded: tariffs(ch, "ZH").single.map((b) => b.rate),
         published: [0, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13],
         source: "§ 35 Abs. 1 StG ZH — the rates the indexation leaves alone",
         url: "https://www.estv2.admin.ch/stp/kb/zh-de.pdf",
       },
       {
         parameter: "Zurich: the bands of the married rate, cumulated",
-        seeded: tariffs("ZH").married.map((b) => b.upTo),
+        seeded: tariffs(ch, "ZH").married.map((b) => b.upTo),
         published: [
           13900, 20200, 28200, 37900, 49000, 63300, 95100, 127000, 174900, 232100, 294200, 365800,
           null,
@@ -2316,14 +2333,14 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Zurich: the social deductions it does not have",
-        seeded: [canton("ZH").deductions.personal, canton("ZH").deductions.personalWithFamily],
+        seeded: [cantonOf(ch, "ZH").deductions.personal, cantonOf(ch, "ZH").deductions.personalWithFamily],
         published: [0, 0],
         source: "§ 34 StG ZH knows a child deduction and a support deduction, and no personal one",
         url: "https://www.estv2.admin.ch/stp/kb/zh-de.pdf",
       },
       {
         parameter: "Zurich: the multipliers and the child deduction",
-        seeded: [canton("ZH").canton.rate, canton("ZH").commune.rate, canton("ZH").deductions.child],
+        seeded: [cantonOf(ch, "ZH").canton.rate, cantonOf(ch, "ZH").commune.rate, cantonOf(ch, "ZH").deductions.child],
         published: [0.98, 1.19, 9300],
         source:
           "KRB 5931 (Steuerfuss 98% für 2024 und 2025), Budget 2025 der Stadt Zürich (119%), § 34 Abs. 1 lit. a StG ZH",
@@ -2331,7 +2348,7 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Zug: the bands of the basic rate, cumulated",
-        seeded: tariffs("ZG").single.map((b) => b.upTo),
+        seeded: tariffs(ch, "ZG").single.map((b) => b.upTo),
         published: [
           1100, 3300, 6100, 10100, 15300, 21100, 26900, 34900, 46400, 59700, 74700, 94800, 120100,
           149900, null,
@@ -2341,7 +2358,7 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Zug: the rates those bands carry, falling back at the top",
-        seeded: tariffs("ZG").single.map((b) => b.rate),
+        seeded: tariffs(ch, "ZG").single.map((b) => b.rate),
         published: [
           0.005, 0.01, 0.02, 0.03, 0.0325, 0.035, 0.04, 0.045, 0.055, 0.055, 0.065, 0.08, 0.1,
           0.09, 0.08,
@@ -2351,7 +2368,7 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Zug: the bands of the Mehrpersonentarif, cumulated",
-        seeded: tariffs("ZG").married.map((b) => b.upTo),
+        seeded: tariffs(ch, "ZG").married.map((b) => b.upTo),
         published: [
           2200, 6600, 12200, 20200, 30600, 42200, 53800, 69800, 92800, 119400, 149400, 189600,
           240200, 299800, null,
@@ -2362,11 +2379,11 @@ const checks: CountryCheck[] = [
       {
         parameter: "Zug: the multipliers and the social deductions",
         seeded: [
-          canton("ZG").canton.rate,
-          canton("ZG").commune.rate,
-          canton("ZG").deductions.personal,
-          canton("ZG").deductions.personalWithFamily,
-          canton("ZG").deductions.child,
+          cantonOf(ch, "ZG").canton.rate,
+          cantonOf(ch, "ZG").commune.rate,
+          cantonOf(ch, "ZG").deductions.personal,
+          cantonOf(ch, "ZG").deductions.personalWithFamily,
+          cantonOf(ch, "ZG").deductions.child,
         ],
         published: [0.82, 0.5211, 12000, 24000, 12600],
         source:
@@ -2375,7 +2392,7 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Geneva: the tranches of the 2025 barème",
-        seeded: bareme("GE").brackets.map((b) => b.upTo),
+        seeded: bareme(ch, "GE").brackets.map((b) => b.upTo),
         published: [
           18649, 22469, 24716, 26962, 29210, 34827, 39320, 43815, 48309, 77518, 126950, 170764,
           193234, 276369, 294345, 414554, 649355, null,
@@ -2385,7 +2402,7 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Geneva: the rates those tranches carry",
-        seeded: bareme("GE").brackets.map((b) => b.rate),
+        seeded: bareme(ch, "GE").brackets.map((b) => b.rate),
         published: [
           0, 0.073, 0.082, 0.091, 0.1, 0.109, 0.113, 0.123, 0.128, 0.132, 0.142, 0.15, 0.156,
           0.158, 0.16, 0.168, 0.176, 0.18,
@@ -2396,10 +2413,10 @@ const checks: CountryCheck[] = [
       {
         parameter: "Geneva: cantonal centimes, the 12% reduction, the home-care centime and the communal centimes",
         seeded: [
-          canton("GE").canton.rate,
-          canton("GE").canton.reduction,
-          canton("GE").canton.surcharge,
-          canton("GE").commune.rate,
+          cantonOf(ch, "GE").canton.rate,
+          cantonOf(ch, "GE").canton.reduction,
+          cantonOf(ch, "GE").canton.surcharge,
+          cantonOf(ch, "GE").commune.rate,
         ],
         published: [1.475, 0.12, 0.01, 0.4549],
         source:
@@ -2409,9 +2426,9 @@ const checks: CountryCheck[] = [
       {
         parameter: "Geneva: the share of income its rate is read at, and the deductions it lacks",
         seeded: [
-          bareme("GE").splitRate,
-          canton("GE").deductions.personal,
-          canton("GE").deductions.personalWithFamily,
+          bareme(ch, "GE").splitRate,
+          cantonOf(ch, "GE").deductions.personal,
+          cantonOf(ch, "GE").deductions.personalWithFamily,
         ],
         published: [0.5, 0, 0],
         source:
@@ -2420,10 +2437,734 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Geneva: the deduction for each charge de famille",
-        seeded: canton("GE").deductions.child,
+        seeded: cantonOf(ch, "GE").deductions.child,
         published: 13660,
         source: "AFC-GE, Guide déclaration 2025 personnes physiques — charge de famille",
         url: "https://www.ge.ch/document/baremes-icc-impots-revenu-fortune-avec-exemples-calcul-2025",
+      },
+    ],
+  },
+  {
+    code: "IS",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["contributionRate"],
+    rows: [
+      {
+        parameter: "Reiknað endurgjald: lífeyrir og tryggingagjald sjálfstætt starfandi, óbreytt",
+        seeded: is24.selfEmployed.contributionRate,
+        published: 0.2185,
+        source: "Lög nr. 129/1997 (11,5% mótframlag og 4% iðgjald) og tryggingagjald 6,35%",
+        url: "https://www.skatturinn.is/atvinnurekstur/stadgreidsla/tryggingagjald/",
+      },
+      {
+        parameter: "Skattþrep 2024, ársmörk",
+        seeded: is24.stateBands.map((b) => b.upTo),
+        published: [5353632, 15030012, null],
+        source:
+          "Skatturinn — skattþrep í staðgreiðslu 2024: 446.136 kr. og 1.252.501 kr. á mánuði",
+        url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
+      },
+      {
+        parameter: "Tekjuskattshlutföll ríkisins 2024, óbreytt frá 2025",
+        seeded: is24.stateBands.map((b) => b.rate),
+        published: [0.1655, 0.2305, 0.3135],
+        source:
+          "Skatturinn — 31,48%, 37,98% og 46,28% að meðtöldu 14,93% útsvari, sem gefur ríkishlutann",
+        url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
+      },
+      {
+        parameter: "Persónuafsláttur 2024",
+        seeded: is24.personalCredit,
+        published: 779112,
+        source: "Skatturinn — persónuafsláttur 64.926 kr. á mánuði, 779.112 kr. á ári",
+        url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/personuafslattur/",
+      },
+      {
+        parameter: "Vegið meðaltal útsvars 2024",
+        seeded: is24.regions[0].municipalRate,
+        published: 0.1493,
+        source:
+          "Skatturinn — 14,93%, sem gefur birtu staðgreiðsluhlutföllin 31,48%, 37,98% og 46,28%",
+        url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
+      },
+    ],
+  },
+  {
+    code: "PL",
+    taxYear: 2024,
+    section: "linear",
+    covers: ["rate", "zusAnnual", "healthRate", "healthDeductibleLimit"],
+    rows: [
+      {
+        parameter: "Stawka podatku liniowego, niezmieniona",
+        seeded: pl24.linear.rate,
+        published: 0.19,
+        source: "Ustawa o PIT art. 30c ust. 1",
+        url: "https://www.podatki.gov.pl/pit/",
+      },
+      {
+        parameter: "Stawka składki zdrowotnej na liniowym, niezmieniona",
+        seeded: pl24.linear.healthRate,
+        published: 0.049,
+        source: "Ustawa o świadczeniach opieki zdrowotnej art. 79a ust. 1",
+        url: "https://www.zus.pl/",
+      },
+      {
+        parameter: "Roczne składki ZUS przedsiębiorcy w 2024 r.",
+        // 12 × 1 600,32 zł, czyli 34,09% podstawy 4 694,40 zł
+        seeded: pl24.linear.zusAnnual,
+        published: 19203.84,
+        source: "ZUS — podstawa 4 694,40 zł miesięcznie w 2024 r. (60% prognozowanego wynagrodzenia)",
+        url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
+      },
+      {
+        parameter: "Limit odliczenia składki zdrowotnej na podatku liniowym, 2024",
+        seeded: pl24.linear.healthDeductibleLimit,
+        published: 11600,
+        source: "Obwieszczenie Ministra Finansów — limit 11 600 zł na 2024 r., 12 900 zł na 2025",
+        url: "https://www.podatki.gov.pl/pit/",
+      },
+      {
+        parameter: "Roczna podstawa wymiaru składek emerytalnych i rentowych, 2024",
+        seeded: pl24.employee.zusPensionDisabilityCeiling,
+        published: 234720,
+        source: "ZUS — trzydziestokrotność prognozowanego wynagrodzenia 7 824 zł na 2024 r.",
+        url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
+      },
+    ],
+  },
+  {
+    code: "PL",
+    regime: "ryczalt",
+    taxYear: 2024,
+    covers: ["rate", "zusAnnual", "healthDeductibleShare", "healthTiers"],
+    rows: [
+      {
+        parameter: "Stawka ryczałtu dla usług IT i połowa składki zdrowotnej do odliczenia",
+        seeded: [plRyczalt24.rate, plRyczalt24.healthDeductibleShare],
+        published: [0.12, 0.5],
+        source: "Ustawa o ryczałcie art. 12 ust. 1 pkt 2b lit. b i art. 11 ust. 1a",
+        url: "https://www.podatki.gov.pl/pit/ryczalt-ewidencjonowany/",
+      },
+      {
+        parameter: "Miesięczna składka zdrowotna w trzech progach przychodu, 2024",
+        seeded: plRyczalt24.healthTiers.map((t) => t.monthly),
+        published: [419.46, 699.11, 1258.39],
+        source:
+          "9% od 60%, 100% i 180% przeciętnego wynagrodzenia z IV kwartału 2023 r. (7 767,85 zł)",
+        url: "https://www.zus.pl/",
+      },
+      {
+        parameter: "Progi przychodu, niezmienione",
+        seeded: plRyczalt24.healthTiers.map((t) => t.upToRevenue),
+        published: [60000, 300000, null],
+        source: "Ustawa o świadczeniach zdrowotnych art. 81 ust. 2e",
+        url: "https://www.podatki.gov.pl/pit/ryczalt-ewidencjonowany/",
+      },
+      {
+        parameter: "Roczne składki ZUS, te same co na liniowym",
+        seeded: plRyczalt24.zusAnnual,
+        published: 19203.84,
+        source: "ZUS — podstawa 4 694,40 zł miesięcznie w 2024 r.",
+        url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
+      },
+    ],
+  },
+  {
+    code: "CZ",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: [
+      "expenseRate",
+      "expenseCap",
+      "socialBaseShare",
+      "socialRate",
+      "socialFloor",
+      "healthBaseShare",
+      "healthRate",
+      "healthFloor",
+    ],
+    rows: [
+      {
+        parameter: "Paušální výdaje a jejich strop, nezměněné",
+        seeded: [cz24.selfEmployed.expenseRate, cz24.selfEmployed.expenseCap],
+        published: [0.6, 1200000],
+        source: "§7 odst. 7 písm. b) ZDP — 60% z příjmů, nejvýše 1 200 000 Kč",
+        url: "https://www.zakonyprolidi.cz/cs/1992-586",
+      },
+      {
+        parameter: "Vyměřovací základ a sazba sociálního pojištění OSVČ, nezměněné",
+        seeded: [cz24.selfEmployed.socialBaseShare, cz24.selfEmployed.socialRate],
+        published: [0.55, 0.292],
+        source: "§5b odst. 1 a §7 odst. 1 zákona 589/1992 Sb.",
+        url: "https://www.cssz.gov.cz/osvc",
+      },
+      {
+        parameter: "Vyměřovací základ a sazba zdravotního pojištění OSVČ, nezměněné",
+        seeded: [cz24.selfEmployed.healthBaseShare, cz24.selfEmployed.healthRate],
+        published: [0.5, 0.135],
+        source: "§3a odst. 1 a §2 odst. 1 zákona 592/1992 Sb.",
+        url: "https://www.vzp.cz/platci/informace/osvc",
+      },
+      {
+        parameter: "Minimální roční vyměřovací základ OSVČ pro sociální pojištění, 2024",
+        seeded: cz24.selfEmployed.socialFloor,
+        published: 158292,
+        source:
+          "ČSSZ — minimální měsíční základ 13 191 Kč pro rok 2024, tedy 30% průměrné mzdy 43 967 Kč",
+        url: "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
+      },
+      {
+        parameter: "Minimální roční vyměřovací základ pro zdravotní pojištění, 2024",
+        seeded: cz24.selfEmployed.healthFloor,
+        published: 263802,
+        source: "Polovina průměrné mzdy, 21 983,50 Kč měsíčně pro rok 2024",
+        url: "https://www.vzp.cz/platci/informace/osvc",
+      },
+      {
+        parameter: "Hranice 23% sazby a maximální vyměřovací základ, 2024",
+        seeded: [cz24.brackets[0].upTo, cz24.socialCeiling],
+        published: [1582812, 2110416],
+        source: "36 a 48 násobek průměrné mzdy 43 967 Kč pro rok 2024",
+        url: "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
+      },
+      {
+        parameter: "Minimální příjem pro daňový bonus, 2024",
+        seeded: cz24.bonusIncomeFloor,
+        published: 113400,
+        source: "§35c odst. 4 ZDP — šestinásobek minimální mzdy 18 900 Kč pro rok 2024",
+        url: "https://www.zakonyprolidi.cz/cs/1992-586",
+      },
+    ],
+  },
+  {
+    code: "RO",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: [
+      "casRate",
+      "cassRate",
+      "casBaseMonths",
+      "casThresholdMonths",
+      "cassFloorMonths",
+      "cassCeilingMonths",
+    ],
+    rows: [
+      {
+        parameter: "Cota CAS, neschimbată în 2024",
+        seeded: ro24.selfEmployed.casRate,
+        published: 0.25,
+        source: "Codul fiscal art. 138",
+        url: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+      {
+        parameter: "Cota CASS, neschimbată în 2024",
+        seeded: ro24.selfEmployed.cassRate,
+        published: 0.1,
+        source: "Codul fiscal art. 156",
+        url: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+      {
+        parameter: "Pragurile de venit ale CAS, în salarii minime",
+        seeded: ro24.selfEmployed.casThresholdMonths,
+        published: [12, 24],
+        source: "Codul fiscal art. 148 alin. (4) — 12 și 24 de salarii minime brute",
+        url: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+      {
+        parameter: "Bazele CAS la fiecare prag, în salarii minime",
+        seeded: ro24.selfEmployed.casBaseMonths,
+        published: [12, 24],
+        source: "Codul fiscal art. 148 alin. (4)",
+        url: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+      {
+        parameter: "Plafoanele CASS, în salarii minime",
+        seeded: [ro24.selfEmployed.cassFloorMonths, ro24.selfEmployed.cassCeilingMonths],
+        published: [6, 60],
+        source: "Codul fiscal art. 170 — baza între 6 și 60 de salarii minime",
+        url: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+      {
+        parameter: "Salariul minim brut la 1 ianuarie 2024, care fixează toate plafoanele",
+        seeded: ro24.minimumWageMonthly,
+        published: 3300,
+        source:
+          "HG 900/2023 — RON 3.300 de la 1 ianuarie 2024; RON 3.700 de la 1 iulie, dar plafoanele anului sunt fixate la 1 ianuarie",
+        url: "https://legislatie.just.ro/Public/DetaliiDocument/274618",
+      },
+      {
+        parameter: "Suma scutită la salariul minim, în vigoare din 1 iulie 2024",
+        seeded: ro24.minimumWageRelief.monthly,
+        published: 300,
+        source:
+          "Codul fiscal art. 62^1 — 200 lei până la 30 iunie 2024 și 300 lei după, deci 300 pentru ultimele nouă luni",
+        url: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+      {
+        parameter: "Plafonul de venit pentru scutire",
+        seeded: ro24.minimumWageRelief.grossCeilingMonthly,
+        published: 4000,
+        source: "Codul fiscal art. 62^1 — salarii brute de cel mult 4.000 lei pe lună",
+        url: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+    ],
+  },
+  {
+    code: "HU",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["expenseRate", "exemptMonths", "socialFloorRate", "employerFloorRate"],
+    rows: [
+      {
+        parameter: "Átalányadó költséghányad és adómentes rész, változatlan",
+        seeded: [hu24.selfEmployed.expenseRate, hu24.selfEmployed.exemptMonths],
+        published: [0.4, 6],
+        source: "Szja tv. 50–53 § — 40% költséghányad, az éves minimálbér fele adómentes",
+        url: "https://nav.gov.hu/ado/szja",
+      },
+      {
+        parameter: "Járulék- és szocho-alap minimumai, a minimálbér többszöröseként",
+        seeded: [hu24.selfEmployed.socialFloorRate, hu24.selfEmployed.employerFloorRate],
+        published: [1, 1.125],
+        source: "Tbj. 39 § és Szocho tv. 8 § — a minimálbér, illetve annak 112,5%-a",
+        url: "https://nav.gov.hu/ado/jarulek",
+      },
+      {
+        parameter: "Minimálbér 2024",
+        seeded: hu24.minimumWageMonthly,
+        published: 266800,
+        source: "508/2023. (XI. 20.) Korm. rendelet — havi 266 800 forint 2024-re",
+        url: "https://njt.hu/jogszabaly/2023-508-20-22",
+      },
+      {
+        parameter: "Családi kedvezmény havi összege egy, két és három gyermek esetén, 2024",
+        seeded: hu24.familyAllowance,
+        published: [66670, 133330, 220000],
+        source:
+          "Szja tv. 29/A § (2) — az összegek 2016 óta változatlanok, 2025 júliusáig",
+        url: "https://nav.gov.hu/ado/szja/csaladi-kedvezmeny",
+      },
+      {
+        parameter: "Az szja kulcsa 2024-ben",
+        seeded: hu24.rate,
+        published: 0.15,
+        source: "Szja tv. 8 § (1) — 15%",
+        url: "https://nav.gov.hu/ado/szja",
+      },
+      {
+        parameter: "A társadalombiztosítási járulék mértéke 2024-ben",
+        seeded: hu24.employeeSocialRate,
+        published: 0.185,
+        source: "Tbj. 25 § — 18,5%",
+        url: "https://nav.gov.hu/ado/jarulek",
+      },
+      {
+        parameter: "A szociális hozzájárulási adó mértéke 2024-ben",
+        seeded: hu24.employerRate,
+        published: 0.13,
+        source: "Szocho tv. 2 § (1) — 13%",
+        url: "https://nav.gov.hu/ado/szocho",
+      },
+    ],
+  },
+  {
+    code: "CY",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["socialRate", "ghsRate"],
+    rows: [
+      {
+        parameter: "Self-employed social insurance for 2024, a point up on 2023",
+        seeded: cy24.selfEmployed.socialRate,
+        published: 0.166,
+        source:
+          "Social Insurance Services — the contribution rose from 15.6% to 16.6% on 1 January 2024",
+        url: "https://www.mlsi.gov.cy/mlsi/sid/sidv2.nsf/index_en/index_en",
+      },
+      {
+        parameter: "GHS contribution for the self-employed",
+        seeded: cy24.selfEmployed.ghsRate,
+        published: 0.04,
+        source: "Health Insurance Organisation — GHS contribution table, unchanged since 2020",
+        url: "https://www.gesy.org.cy/en-us/",
+      },
+      {
+        parameter: "Maximum insurable emoluments for 2024",
+        seeded: cy24.socialCeiling,
+        published: 62868,
+        source:
+          "Social Insurance Services announcement of 27 November 2023 — €1,209 a week, €5,239 a month, €62,868 a year",
+        url: "https://www.mlsi.gov.cy/mlsi/sid/sidv2.nsf/index_en/index_en",
+      },
+      {
+        parameter: "Employee contributions for 2024: social insurance and GHS",
+        seeded: [cy24.employeeSocialRate, cy24.ghsEmployeeRate],
+        published: [0.088, 0.0265],
+        source:
+          "Social Insurance Services — the employee's share rose from 8.3% to 8.8% on 1 January 2024; the GHS rate was unchanged",
+        url: "https://www.mlsi.gov.cy/mlsi/sid/sidv2.nsf/index_en/index_en",
+      },
+      {
+        parameter: "The income tax bands, unmoved since 2018",
+        seeded: cy24.brackets.map((b) => b.upTo),
+        published: [19500, 28000, 36300, 60000, null],
+        source: "Income Tax Law N.118(I)/2002, article 5 — the bands as they stood for 2024",
+        url: "https://www.mof.gov.cy/mof/tax/taxdep.nsf/index_en/index_en",
+      },
+    ],
+  },
+  {
+    code: "BG",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["socialRate", "expenseRate", "minimumBaseMonthly"],
+    rows: [
+      {
+        parameter: "Осигурителни вноски за самоосигуряващо се лице, непроменени",
+        seeded: bg24.selfEmployed.socialRate,
+        published: 0.278,
+        source: "КСО чл. 4а и ЗЗО — 14,8% ДОО, 5% УПФ и 8% здравно осигуряване",
+        url: "https://nra.bg/wps/portal/nra/osiguryavane",
+      },
+      {
+        parameter: "Нормативно признати разходи за свободни професии",
+        seeded: bg24.selfEmployed.expenseRate,
+        published: 0.25,
+        source: "ЗДДФЛ чл. 29, ал. 1, т. 3",
+        url: "https://nra.bg/wps/portal/nra/taxes",
+      },
+      {
+        parameter: "Минимален месечен осигурителен доход за самоосигуряващи се, 2024",
+        seeded: bg24.selfEmployed.minimumBaseMonthly,
+        published: 933,
+        source: "Закон за бюджета на държавното обществено осигуряване за 2024 г., чл. 9",
+        url: "https://nssi.bg/wp-content/uploads/zbdoo-2024.pdf",
+      },
+      {
+        parameter: "Максимален месечен осигурителен доход, 2024",
+        seeded: bg24.socialCeilingMonthly,
+        published: 3750,
+        source:
+          "Закон за бюджета на държавното обществено осигуряване за 2024 г. — 3 750 лв. за цялата година, вдигнат на 4 130 лв. от 1 април 2025",
+        url: "https://nssi.bg/wp-content/uploads/zbdoo-2024.pdf",
+      },
+      {
+        parameter: "Ставка на данъка върху доходите, 2024",
+        seeded: bg24.rate,
+        published: 0.1,
+        source: "ЗДДФЛ чл. 48 ал. 1 — 10%",
+        url: "https://nra.bg/wps/portal/nra/taxes",
+      },
+      {
+        parameter: "Осигурителни вноски за наетите лица, 2024",
+        seeded: [bg24.employeeSocialRate, bg24.employerRate],
+        published: [0.1378, 0.1892],
+        source: "КСО и ЗЗО — 13,78% за работника и 18,92% за работодателя, разпределението по фондове",
+        url: "https://nra.bg/wps/portal/nra/osiguryavane",
+      },
+    ],
+  },
+  {
+    code: "EE",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["socialRate", "minimumBaseAnnual", "maximumBaseAnnual"],
+    rows: [
+      {
+        parameter: "Sotsiaalmaksu määr, unchanged",
+        seeded: ee24.selfEmployed.socialRate,
+        published: 0.33,
+        source: "Sotsiaalmaksuseadus § 7",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax",
+      },
+      {
+        parameter: "FIE miinimumkohustuse aastane baas 2024, kuumäär 725 €",
+        seeded: ee24.selfEmployed.minimumBaseAnnual,
+        published: 8700,
+        source:
+          "EMTA — sotsiaalmaksu kuumäär 725 € for 2024, twelve times; the minimum monthly obligation of €239.25 is a third of it",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
+      },
+      {
+        parameter: "FIE maksimaalne aastane baas 2024, kümnekordne miinimumpalk 820 €",
+        seeded: ee24.selfEmployed.maximumBaseAnnual,
+        published: 98400,
+        source: "Sotsiaalmaksuseadus § 2 lg 4 — 10 × 12 × the 2024 minimum wage of €820",
+        url: "https://www.fin.ee/uudised/2024-aastal-joustuvad-seadusemuudatused",
+      },
+      {
+        parameter: "Tulumaksumäär 2024, the last year at 20%",
+        seeded: ee24.rate,
+        published: 0.2,
+        source: "EMTA — income tax rates, 20% for 2024 and 22% from 2025",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
+      },
+      {
+        parameter: "Maksuvaba tulu 2024 and the income at which it is gone",
+        seeded: [ee24.basicExemption.max, ee24.basicExemption.phaseOutFrom, ee24.basicExemption.phaseOutTo],
+        published: [7848, 14400, 25200],
+        source: "EMTA — basic exemption up to €7,848 a year, nil above €25,200 of annual income",
+        url: "https://www.emta.ee/en/private-client/taxes-and-payment/tax-incentives/calculation-basic-exemption",
+      },
+      {
+        parameter: "Töötuskindlustusmakse 2024",
+        seeded: ee24.unemploymentRate,
+        published: 0.016,
+        source: "EMTA — unemployment insurance 1.6% for the employee, unchanged for 2024",
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
+      },
+      {
+        parameter: "Kogumispensioni makse, vaikimisi määr",
+        seeded: ee24.pensionRate,
+        published: 0.02,
+        source:
+          "Kogumispensionide seadus § 9 — 2% by default; the 4% and 6% options a person may elect are not modeled",
+        url: "https://www.riigiteataja.ee/akt/KoPS",
+      },
+    ],
+  },
+  {
+    code: "GB",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["lowerLimit", "upperLimit", "mainRate", "upperRate"],
+    rows: [
+      {
+        parameter: "Class 4 rates for 2024/25, after the Spring Budget cut them from 9%",
+        seeded: [gb24.selfEmployed.mainRate, gb24.selfEmployed.upperRate],
+        published: [0.06, 0.02],
+        source: "HMRC — Rates and allowances: National Insurance contributions, 2024 to 2025",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+      },
+      {
+        parameter: "Class 4 profits limits, unmoved from 2025/26",
+        seeded: [gb24.selfEmployed.lowerLimit, gb24.selfEmployed.upperLimit],
+        published: [12570, 50270],
+        source: "HMRC — Rates and allowances: National Insurance contributions, 2024 to 2025",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+      },
+      {
+        parameter: "Personal allowance and its withdrawal limit, both frozen",
+        seeded: [gb24.personalAllowance, gb24.taperFrom],
+        published: [12570, 100000],
+        source: "HMRC — Income Tax rates and allowances, 2024 to 2025",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-income-tax/income-tax-rates-and-allowances-current-and-past",
+      },
+      {
+        parameter: "rUK rate limits for 2024/25",
+        seeded: gb24.regions[0].brackets.map((b) => b.upTo),
+        published: [37700, 125140, null],
+        source: "HMRC — Income Tax rates and allowances, 2024 to 2025",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-income-tax/income-tax-rates-and-allowances-current-and-past",
+      },
+      {
+        parameter: "Employer's secondary threshold and rate, before 2025/26 moved both",
+        seeded: [gb24.employer.threshold, gb24.employer.rate],
+        published: [9100, 0.138],
+        source: "HMRC — Class 1 secondary threshold £175 a week and 13.8% for 2024 to 2025",
+        url: "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+      },
+      {
+        parameter: "Scottish rate limits 2024/25, in taxable income",
+        seeded: gb24.regions[1].brackets.map((b) => b.upTo),
+        published: [2306, 13991, 31092, 62430, 112570, null],
+        source:
+          "Scottish Income Tax 2024 to 2025: rates and bands — £14,876, £26,561, £43,662, £75,000 and £125,140 of income, less the £12,570 allowance",
+        url: "https://www.gov.scot/publications/scottish-income-tax-2024-2025-rates-and-bands/",
+      },
+      {
+        parameter: "Scottish rates 2024/25, the year the advanced rate arrived",
+        seeded: gb24.regions[1].brackets.map((b) => b.rate),
+        published: [0.19, 0.2, 0.21, 0.42, 0.45, 0.48],
+        source: "Scottish Income Tax 2024 to 2025: rates and bands — 45p advanced rate, top rate up to 48p",
+        url: "https://www.gov.scot/publications/scottish-income-tax-2024-2025-rates-and-bands/",
+      },
+    ],
+  },
+  {
+    code: "NO",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["contributionRate"],
+    rows: [
+      {
+        parameter: "Trygdeavgift on business income for 2024",
+        seeded: no24.selfEmployed.contributionRate,
+        published: 0.11,
+        source: "Skatteetaten — national insurance contributions, income year 2024",
+        url: "https://www.skatteetaten.no/en/rates/national-insurance-contributions/?year=2024",
+      },
+      {
+        parameter: "Trygdeavgift on salary, its threshold and the levelling rate",
+        seeded: [
+          no24.nationalInsurance.employeeRate,
+          no24.nationalInsurance.threshold,
+          no24.nationalInsurance.levellingRate,
+        ],
+        published: [0.078, 69650, 0.25],
+        source: "Skatteetaten — national insurance contributions, income year 2024",
+        url: "https://www.skatteetaten.no/en/rates/national-insurance-contributions/?year=2024",
+      },
+      {
+        parameter: "Trinnskatt steps for 2024",
+        seeded: no24.bracketTax.map((b) => b.upTo),
+        published: [208050, 292850, 670000, 937900, 1350000, null],
+        source: "Skatteetaten — bracket tax, income year 2024",
+        url: "https://www.skatteetaten.no/en/rates/bracket-tax/?year=2024",
+      },
+      {
+        parameter: "Trinnskatt rates for 2024, each a tenth of a point below 2025's top three",
+        seeded: no24.bracketTax.map((b) => b.rate),
+        published: [0, 0.017, 0.04, 0.136, 0.166, 0.176],
+        source: "Skatteetaten — bracket tax, income year 2024",
+        url: "https://www.skatteetaten.no/en/rates/bracket-tax/?year=2024",
+      },
+      {
+        parameter: "Personfradrag and the minimum standard deduction for 2024",
+        seeded: [
+          no24.personalAllowance,
+          no24.standardDeduction.rate,
+          no24.standardDeduction.max,
+        ],
+        published: [88250, 0.46, 104450],
+        source: "Skatteetaten — personal allowance and minimum standard deduction, income year 2024",
+        url: "https://www.skatteetaten.no/en/rates/minimum-standard-deduction/?year=2024",
+      },
+      {
+        parameter: "Tax on ordinary income and the zone 1 employer's contribution",
+        seeded: [no24.generalRate, no24.employerRate],
+        published: [0.22, 0.141],
+        source:
+          "Skatteetaten — employer's national insurance contributions 2024, zone I; the additional 5% above NOK 850,000 that year is disclosed as unmodeled",
+        url: "https://www.skatteetaten.no/en/rates/employers-national-insurance-contributions/?year=2024",
+      },
+    ],
+  },
+  {
+    code: "CH",
+    taxYear: 2024,
+    section: "selfEmployed",
+    covers: ["scale", "minimumIncome", "minimumContribution"],
+    rows: [
+      {
+        parameter: "The declining scale's bounds and the minimum contribution for 2024",
+        seeded: [
+          ch24.selfEmployed.minimumIncome,
+          ch24.selfEmployed.scale[ch24.selfEmployed.scale.length - 1].from,
+          ch24.selfEmployed.minimumContribution,
+        ],
+        published: [9800, 58800, 514],
+        source: "BSV — Beträge gültig ab dem 1. Januar 2024 (sinkende Beitragsskala, Mindestbeiträge)",
+        url: "https://www.bsv.admin.ch/dam/bsv/de/dokumente/ahv/uebersichten/renten-und-beitraege-01012024.pdf.download.pdf/renten-und-beitraege-01012024.pdf",
+      },
+      {
+        parameter: "The incomes that scale stepped at in 2024",
+        seeded: ch24.selfEmployed.scale.map((s) => s.from),
+        published: [
+          9800, 17500, 21300, 23800, 26300, 28800, 31300, 33800, 36300, 38800, 41300, 43800,
+          46300, 48800, 51300, 53800, 56300, 58800,
+        ],
+        source:
+          "Merkblatt 2.02, Stand 1. Januar 2023 — the scale the BSV's 2024 sheet carries unchanged, its bounds being the same",
+        url: "https://www.ahv-iv.ch/p/2.02.d",
+      },
+      {
+        parameter: "Federal tariff 2024, basic rate: the incomes the statute anchors on",
+        seeded: ch24.federal.single.map((s) => s.from),
+        published: [15000, 32800, 42900, 57200, 75200, 81000, 107400, 139600, 182600, 783300],
+        source: "Art. 36 Abs. 1 DBG, EFD ordinance for tax year 2024 (Form. 58c 2024)",
+        url: "https://www.estv.admin.ch/dam/de/sd-web/WjAyOH-ZcT5b/dbst-tairfe-58c-2024-de.pdf",
+      },
+      {
+        parameter: "Federal tariff 2024, basic rate: the tax at each anchor",
+        seeded: ch24.federal.single.map((s) => s.tax),
+        published: [0, 137.05, 225.9, 603.4, 1138, 1482.5, 3224.9, 6058.5, 10788.5, 90079.5],
+        source: "Art. 36 Abs. 1 DBG, EFD ordinance for tax year 2024 (Form. 58c 2024)",
+        url: "https://www.estv.admin.ch/dam/de/sd-web/WjAyOH-ZcT5b/dbst-tairfe-58c-2024-de.pdf",
+      },
+      {
+        parameter: "Federal tariff 2024, married rate: the incomes it anchors on",
+        seeded: ch24.federal.married.map((s) => s.from),
+        published: [
+          29300, 52700, 60500, 78100, 93600, 107200, 119000, 128800, 136600, 142300, 146300,
+          148300, 150300, 928700,
+        ],
+        source: "Art. 36 Abs. 2 DBG, EFD ordinance for tax year 2024 (Form. 58c 2024)",
+        url: "https://www.estv.admin.ch/dam/de/sd-web/WjAyOH-ZcT5b/dbst-tairfe-58c-2024-de.pdf",
+      },
+      {
+        parameter: "Federal deductions for 2024, one indexation behind 2025's",
+        seeded: [
+          ch24.federal.childDeduction,
+          ch24.federal.marriedDeduction,
+          ch24.federal.childTaxRelief,
+          ch24.deductions.insurance.married,
+        ],
+        published: [6700, 2800, 259, 3600],
+        source: "ESTV Rundschreiben 2-210-D-2024-d, the 2024 column of its table of deductions",
+        url: "https://www.estv2.admin.ch/dvs/rundschreiben/dbst-rs-2-210-d-2024-de.pdf",
+      },
+      {
+        parameter: "Zug: the bands of the 2024 basic rate, cumulated",
+        seeded: tariffs(ch24, "ZG").single.map((b) => b.upTo),
+        published: [
+          1100, 3300, 6100, 10000, 15100, 20800, 26500, 34400, 45700, 58800, 73600, 93400, 118300,
+          147700, null,
+        ],
+        source: "§ 35 Abs. 1 StG ZG — Grundtarif gültig Steuerperiode 2024 (Indexstand Juni 2023)",
+        url: "https://cdn.zg.ch/dam/jcr:96c7eef4-eb2f-4f8a-a4c4-dad209249598/Grundtarif%202001%20bis%202026.pdf",
+      },
+      {
+        parameter: "Zug: the social deductions for 2024",
+        seeded: [
+          cantonOf(ch24, "ZG").deductions.personal,
+          cantonOf(ch24, "ZG").deductions.personalWithFamily,
+          cantonOf(ch24, "ZG").deductions.child,
+        ],
+        published: [11800, 23600, 12500],
+        source: "Sozialabzüge Kantonssteuern gültig Steuerperiode 2024",
+        url: "https://zg.ch/dam/jcr:736ef31a-f3e3-48f3-ad5d-9870761a47c1/Sozialabz%C3%BCge%20ab%202001-2026.pdf",
+      },
+      {
+        parameter: "Geneva: the tranches of the 2024 barème, before the rate cut",
+        seeded: bareme(ch24, "GE").brackets.map((b) => b.upTo),
+        published: [
+          18479, 22264, 24491, 26717, 28943, 34509, 38962, 43416, 47868, 76811, 125793, 169208,
+          191473, 273850, 291661, 410775, 643435, null,
+        ],
+        source: "AFC-GE, Barèmes 2024 pour les impôts sur le revenu et la fortune (indice 108.7)",
+        url: "https://www.ge.ch/document/baremes-icc-impots-revenu-fortune-avec-exemples-calcul-2024",
+      },
+      {
+        parameter: "Geneva: the rates those tranches carried, topping out at 19%",
+        seeded: bareme(ch24, "GE").brackets.map((b) => b.rate),
+        published: [
+          0, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.145, 0.15, 0.155, 0.16, 0.165, 0.17,
+          0.175, 0.18, 0.185, 0.19,
+        ],
+        source: "AFC-GE, Barèmes 2024 — the scale the November 2024 vote replaced",
+        url: "https://www.ge.ch/document/baremes-icc-impots-revenu-fortune-avec-exemples-calcul-2024",
+      },
+      {
+        parameter: "Geneva: the charge de famille for 2024",
+        seeded: cantonOf(ch24, "GE").deductions.child,
+        published: 13536,
+        source: "AFC-GE, Guide déclaration 2024 personnes physiques — charge de famille",
+        url: "https://www.ge.ch/document/guide-fiscal-2024-particuliers",
+      },
+      {
+        parameter: "Zurich: unchanged through 2024 and 2025, multipliers and all",
+        seeded: [
+          cantonOf(ch24, "ZH").canton.rate,
+          cantonOf(ch24, "ZH").commune.rate,
+          cantonOf(ch24, "ZH").deductions.child,
+        ],
+        published: [0.98, 1.19, 9300],
+        source:
+          "KRB 5931 sets 98% for both 2024 and 2025; the city held 119%; § 34 StG ZH as indexed on 1 January 2024",
+        url: "https://www.zh.ch/bin/zhweb/publish/regierungsratsbeschluss-unterlagen./2023/1020/5931_Steuerfuss_2024_2025.pdf",
       },
     ],
   },
@@ -2431,7 +3172,7 @@ const checks: CountryCheck[] = [
 
 describe("the self-employed rules, countersigned against primary sources", () => {
   for (const check of checks) {
-    describe(check.code, () => {
+    describe(`${check.code}${check.taxYear ? ` ${check.taxYear}` : ""}`, () => {
       for (const row of check.rows) {
         it(`${row.parameter} is what ${row.source} publishes`, () => {
           expect(row.seeded, row.url).toEqual(row.published);
@@ -2444,7 +3185,7 @@ describe("the self-employed rules, countersigned against primary sources", () =>
       // above; the scale and the allowances it shares with the employee rule
       // are that rule's evidence to carry, not this file's.
       it("has a countersignature for every parameter in its self-employed section", () => {
-        const rule = selfEmployedRule(check.code, check.regime);
+        const rule = selfEmployedRule(check.code, check.regime, check.taxYear);
         const params = rule.params as Record<string, object>;
         const section = check.section ? params[check.section] : params;
         expect(Object.keys(section).sort()).toEqual([...check.covers].sort());
@@ -2463,7 +3204,9 @@ describe("the self-employed rules, countersigned against primary sources", () =>
       .map((r) => `${r.countryCode}${r.regime ? `:${r.regime}` : ""} ${r.taxYear}`)
       .sort();
     expect(verified).toEqual(
-      checks.map((c) => `${c.code}${c.regime ? `:${c.regime}` : ""} 2025`).sort(),
+      checks
+        .map((c) => `${c.code}${c.regime ? `:${c.regime}` : ""} ${c.taxYear ?? 2025}`)
+        .sort(),
     );
   });
 });

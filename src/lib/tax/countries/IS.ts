@@ -7,7 +7,7 @@ import {
   type PersonContext,
 } from "./common";
 import { isk, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -198,7 +198,16 @@ const rules2025: RuleSeed[] = [
 export const IS: CountryModule = {
   country: { code: "IS", name: "Iceland", currency: "ISK", flag: "🇮🇸", active: true },
   calculator: calcIS,
-  rules: [...rules2025, ...priorYear(rules2025, { "": isParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": isParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
+        self_employed: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
+      },
+    }),
+  ],
   content: {
     regionLabel: "Municipality",
     mechanism: {

@@ -21,13 +21,18 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   status: r.status ?? "draft",
 });
 
-const ruleFor = (code: string, employmentType: EmploymentType, regime?: string) =>
+const ruleFor = (
+  code: string,
+  employmentType: EmploymentType,
+  regime?: string,
+  taxYear = 2025,
+) =>
   asDoc(
     rules.find(
       (r) =>
         r.countryCode === code &&
         r.employmentType === employmentType &&
-        r.taxYear === 2025 &&
+        r.taxYear === taxYear &&
         (r.regime ?? undefined) === regime,
     )!,
   );
@@ -66,6 +71,8 @@ interface Fixture {
   code: string;
   /** the special regime this figure is under, where it is not the general one */
   regime?: string;
+  /** the year this figure is published for; the current one unless said otherwise */
+  taxYear?: number;
   gross: number;
   household?: HouseholdShape;
   expectedNet: number;
@@ -306,10 +313,10 @@ const checkAgainstSources = (
   describe(title, () => {
     for (const f of set) {
       const who = inWords(f.household);
-      const named = f.regime ? `${f.code}:${f.regime}` : f.code;
+      const named = `${f.regime ? `${f.code}:${f.regime}` : f.code}${f.taxYear ? ` ${f.taxYear}` : ""}`;
       it(`${named}: ${who}net on gross ${f.gross} within ±${f.tolerance} of ${f.expectedNet} (${f.source})`, () => {
         const r = calculate(
-          ruleFor(f.code, employmentType, f.regime),
+          ruleFor(f.code, employmentType, f.regime, f.taxYear),
           householdOf(f.gross, employmentType, f.household),
         );
         expect(Math.abs(r.netAnnual - f.expectedNet), "net").toBeLessThanOrEqual(f.tolerance);
@@ -1961,6 +1968,272 @@ const derivedEmployeeFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "§ 33/35 StG ZG (Mehrpersonentarif, persönlicher Abzug CHF 24 000)",
   },
+  // The prior year, now that somebody has checked it. Each of these is the same
+  // derivation as its 2025 neighbour run against the year's own published
+  // tables — which is what the year-over-year delta on every country page is
+  // computed from, and what it was worth nothing while the 2024 side was a
+  // draft nobody had checked.
+  {
+    code: "GB",
+    taxYear: 2024,
+    gross: 60000,
+    // income tax and employee NI were frozen into 2025/26; what moved is the
+    // employer's side, 13.8% above £9,100 rather than 15% above £5,000
+    expectedNet: 45357.4,
+    expectedTax: 11432,
+    expectedContributions: 3210.6,
+    expectedEmployerCost: 67024.2,
+    tolerance: 0.6,
+    source: "HMRC rates and allowances 2024/25 + Class 1 NI thresholds for that year",
+  },
+  {
+    code: "GB",
+    taxYear: 2024,
+    gross: 60000,
+    household: { region: "SCO" },
+    expectedNet: 43561.09,
+    expectedTax: 13228.31,
+    tolerance: 0.6,
+    source: "Scottish Income Tax 2024 to 2025: rates and bands (advanced rate introduced at £75,000)",
+  },
+  {
+    code: "CH",
+    taxYear: 2024,
+    gross: 120000,
+    expectedNet: 94249.24,
+    expectedTax: 18070.76,
+    expectedContributions: 7680,
+    tolerance: 0.6,
+    source: "Art. 36 DBG (Tarif 2024) + § 35 StG ZH, unchanged from its 1 January 2024 indexation",
+  },
+  {
+    code: "CH",
+    taxYear: 2024,
+    gross: 120000,
+    household: { region: "GE" },
+    // the year before Geneva cut its rates: the same salary paid CHF 2,388 more
+    expectedNet: 87024.6,
+    expectedTax: 25295.4,
+    tolerance: 0.6,
+    source: "AFC-GE, Barèmes 2024 (indice 108.7), top rate still 19%",
+  },
+  {
+    code: "CH",
+    taxYear: 2024,
+    gross: 120000,
+    household: { region: "ZG" },
+    expectedNet: 102097.88,
+    expectedTax: 10222.12,
+    tolerance: 0.6,
+    source: "§ 35 StG ZG — Grundtarif gültig Steuerperiode 2024 (Indexstand Juni 2023)",
+  },
+  {
+    code: "CH",
+    taxYear: 2024,
+    gross: 120000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    expectedNet: 103484.15,
+    expectedTax: 8835.85,
+    tolerance: 0.6,
+    source: "Art. 36 DBG 2024 (Kinderabzug CHF 6 700, Ermässigung CHF 259) + § 34 StG ZH",
+  },
+  {
+    code: "NO",
+    taxYear: 2024,
+    gross: 800000,
+    expectedNet: 569786.4,
+    expectedTax: 167813.6,
+    expectedContributions: 62400,
+    // below the NOK 850,000 at which 2024's extra 5% employer levy began, so
+    // the one figure that rule does not model cannot reach this fixture
+    expectedEmployerCost: 912800,
+    tolerance: 0.6,
+    source: "Skatteetaten satser 2024: personfradrag 88 250, minstefradrag 104 450, trygdeavgift 7,8%",
+  },
+  {
+    code: "NO",
+    taxYear: 2024,
+    gross: 300000,
+    expectedNet: 251266.4,
+    expectedTax: 25333.6,
+    expectedContributions: 23400,
+    tolerance: 0.6,
+    source: "Skatteetaten satser 2024: trinnskatt trinn 1 og 2 (1,7% og 4,0%)",
+  },
+  {
+    code: "EE",
+    taxYear: 2024,
+    gross: 60000,
+    // the last year of the 20% rate: the same salary paid €1,157 less tax than
+    // it does under 2025's 22%
+    expectedNet: 46272,
+    expectedTax: 11568,
+    expectedContributions: 2160,
+    expectedEmployerCost: 80280,
+    tolerance: 0.6,
+    source: "Maksu- ja Tolliamet — 20% withholding rate for 2024",
+  },
+  {
+    code: "GB",
+    taxYear: 2024,
+    gross: 130000,
+    // through the taper, which was frozen at £100,000 in 2024 as in 2025: the
+    // allowance is gone entirely by £125,140 either year
+    expectedNet: 80686.4,
+    expectedTax: 44703,
+    expectedContributions: 4610.6,
+    expectedEmployerCost: 146684.2,
+    tolerance: 0.6,
+    source: "HMRC — income limit for the personal allowance £100,000 in 2024 to 2025",
+  },
+  {
+    code: "CZ",
+    taxYear: 2024,
+    gross: 500000,
+    household: { ...MARRIED, ...TWO_CHILDREN },
+    // the child credits are the one part of the Czech system the consolidation
+    // package left alone, so they stand at 2025's figures in 2024 too
+    expectedNet: 435364,
+    expectedTax: 6636,
+    expectedContributions: 58000,
+    expectedEmployerCost: 669000,
+    tolerance: 0.6,
+    source: "§35c ZDP — 15 204 a 22 320 Kč na první a druhé dítě, beze změny v roce 2024",
+  },
+  {
+    code: "PL",
+    taxYear: 2024,
+    gross: 300000,
+    household: { ...MARRIED, spouseGrossAnnual: 60000 },
+    // joint filing halves the base, and the 2024 ceiling still stops the
+    // primary earner's pension contributions at 234,720 zł
+    expectedNet: 244736.77,
+    expectedTax: 44638.25,
+    expectedContributions: 70624.98,
+    expectedEmployerCost: 433728,
+    tolerance: 0.6,
+    source: "Ustawa o PIT art. 6 ust. 2 (wspólne rozliczenie) + ZUS 2024",
+  },
+  {
+    code: "IS",
+    taxYear: 2024,
+    gross: 12000000,
+    household: { ...MARRIED, spouseGrossAnnual: 1000000 },
+    // the one thing marriage changes in an Icelandic assessment: the credit the
+    // lower earner cannot use passes to the higher, all 476,904 kr. of it
+    expectedNet: 9708706.08,
+    expectedTax: 2771293.92,
+    expectedContributions: 520000,
+    expectedEmployerCost: 15320500,
+    tolerance: 0.6,
+    source: "Lög nr. 90/2003 67. gr. — ónýttur persónuafsláttur færist milli hjóna",
+  },
+  {
+    code: "IS",
+    taxYear: 2024,
+    gross: 12000000,
+    // the withholding percentages Skatturinn printed for 2024 were 31.48,
+    // 37.98 and 46.28 — the state rates unchanged, the average útsvar a
+    // hundredth of a point lower, and both band limits lower with it
+    expectedNet: 8271802.08,
+    expectedTax: 3248197.92,
+    expectedContributions: 480000,
+    expectedEmployerCost: 14142000,
+    tolerance: 0.6,
+    source: "Skatturinn — skattþrep í staðgreiðslu 2024, persónuafsláttur 779.112 kr.",
+  },
+  {
+    code: "PL",
+    taxYear: 2024,
+    gross: 300000,
+    // above the ceiling on the pension and disability contributions, which
+    // stood at 234,720 zł in 2024 against 260,190 in 2025
+    expectedNet: 185630.11,
+    expectedTax: 56630.57,
+    expectedContributions: 57739.32,
+    expectedEmployerCost: 361440,
+    tolerance: 0.6,
+    source: "ZUS — roczna podstawa wymiaru składek 234 720 zł na 2024 r.",
+  },
+  {
+    code: "CZ",
+    taxYear: 2024,
+    gross: 2000000,
+    // the 23% rate started at 36 × the 2024 average wage of 43,967 Kč, some
+    // 93,000 Kč below where it starts in 2025
+    expectedNet: 1465464.96,
+    expectedTax: 302535.04,
+    expectedContributions: 232000,
+    expectedEmployerCost: 2676000,
+    tolerance: 0.6,
+    source: "ČSSZ — průměrná mzda 43 967 Kč pro rok 2024; §16 a §35ba ZDP",
+  },
+  {
+    code: "RO",
+    taxYear: 2024,
+    gross: 39600,
+    // a minimum-wage salary, which is the only place either Romanian relief
+    // reaches: RON 300 a month exempt from tax and both contributions, and the
+    // personal deduction at its full 20% of the January minimum wage
+    expectedNet: 25452,
+    expectedTax: 1548,
+    expectedContributions: 12600,
+    expectedEmployerCost: 40410,
+    tolerance: 0.6,
+    source: "Codul fiscal art. 62^1 (300 lei din 1 iulie 2024) și art. 77; salariul minim RON 3.300",
+  },
+  {
+    code: "HU",
+    taxYear: 2024,
+    gross: 6000000,
+    household: TWO_CHILDREN,
+    // the family allowance before July 2025 lifted it: 133,330 forint a month
+    // per child rather than 200,000, worth 480,000 forint of tax a year less
+    expectedNet: 4469988,
+    expectedTax: 420012,
+    expectedContributions: 1110000,
+    expectedEmployerCost: 6780000,
+    tolerance: 0.6,
+    source: "Szja tv. 29/A § — családi kedvezmény 133 330 Ft/hó/gyermek két gyermek esetén, 2024",
+  },
+  {
+    code: "CY",
+    taxYear: 2024,
+    gross: 80000,
+    // the ceiling is the whole of the difference: social insurance stopped at
+    // €62,868 in 2024 rather than 2025's €66,612, and nothing else moved
+    expectedNet: 57140.95,
+    expectedTax: 15206.67,
+    expectedContributions: 7652.38,
+    expectedEmployerCost: 90521.14,
+    tolerance: 0.6,
+    source: "Social Insurance Services — maximum insurable earnings €62,868 for 2024",
+  },
+  {
+    code: "BG",
+    taxYear: 2024,
+    gross: 100000,
+    // above the ceiling, where the flat rate stops being flat: contributions
+    // were charged on BGN 45,000 of the salary in 2024 rather than 49,560
+    expectedNet: 84419.1,
+    expectedTax: 9379.9,
+    expectedContributions: 6201,
+    expectedEmployerCost: 108514,
+    tolerance: 0.6,
+    source: "ЗБДОО 2024 — максимален осигурителен доход 3 750 лв. на месец",
+  },
+  {
+    code: "EE",
+    taxYear: 2024,
+    gross: 20000,
+    // inside the taper, where the exemption falls by €0.7267 for each euro of
+    // aastatulu above €14,400
+    expectedNet: 16179.73,
+    expectedTax: 3100.27,
+    expectedContributions: 720,
+    tolerance: 0.6,
+    source: "Maksu- ja Tolliamet — basic exemption €7,848 for 2024, zero above €25,200",
+  },
 ];
 
 checkAgainstSources(
@@ -2742,6 +3015,142 @@ const selfEmployedFixtures: Fixture[] = [
     tolerance: 0.6,
     source: "Merkblatt 2.02, sinkende Beitragsskala (CHF 28 000 – 30 500: 5,864%)",
   },
+  {
+    code: "GB",
+    taxYear: 2024,
+    gross: 60000,
+    // Class 4 fell to 6% in April 2024 and stayed there, so a sole trader's
+    // 2024 and 2025 come out alike where an employee's employer cost does not
+    expectedNet: 46111.4,
+    expectedTax: 11432,
+    expectedContributions: 2456.6,
+    tolerance: 0.6,
+    source: "HMRC rates and allowances: NIC, Class 4 at 6% for 2024/25",
+  },
+  {
+    code: "NO",
+    taxYear: 2024,
+    gross: 300000,
+    expectedNet: 218687.4,
+    expectedTax: 48312.6,
+    expectedContributions: 33000,
+    tolerance: 0.6,
+    source: "Skatteetaten satser 2024: trygdeavgift næringsinntekt 11,0%",
+  },
+  {
+    code: "CH",
+    taxYear: 2024,
+    gross: 120000,
+    expectedNet: 90174.25,
+    expectedTax: 17825.75,
+    expectedContributions: 12000,
+    tolerance: 0.6,
+    source: "BSV Beträge ab 1. Januar 2024 (10% ab CHF 58 800) + Art. 36 DBG 2024",
+  },
+  {
+    code: "IS",
+    taxYear: 2024,
+    gross: 12000000,
+    expectedNet: 6943333.68,
+    expectedTax: 2434666.32,
+    expectedContributions: 2622000,
+    tolerance: 0.6,
+    source: "Skatturinn — staðgreiðsla 2024; tryggingagjald og lífeyrir sjálfstætt starfandi",
+  },
+  {
+    code: "PL",
+    taxYear: 2024,
+    gross: 300000,
+    // the flat ZUS a trader pays and the 11,600 zł ceiling on deducting the
+    // health contribution, both a year behind 2025's
+    expectedNet: 215889.88,
+    expectedTax: 51147.27,
+    expectedContributions: 32962.85,
+    tolerance: 0.6,
+    source: "ZUS 2024 (podstawa 4 694,40 zł) + limit odliczenia składki zdrowotnej 11 600 zł",
+  },
+  {
+    code: "CZ",
+    taxYear: 2024,
+    gross: 800000,
+    // the minimum bases are what bite on freelance income, and 2024 was the
+    // year the social one rose from a quarter of the average wage to 30%
+    expectedNet: 695834.73,
+    expectedTax: 17160,
+    expectedContributions: 87005.27,
+    tolerance: 0.6,
+    source: "ČSSZ a VZP — minimální základy OSVČ 2024: 13 191 Kč a 21 983,50 Kč měsíčně",
+  },
+  {
+    code: "RO",
+    taxYear: 2024,
+    gross: 60000,
+    // the pension base is a step function of the minimum wage, not of income:
+    // twelve months of RON 3,300 rather than 2025's RON 4,050
+    expectedNet: 39690,
+    expectedTax: 4410,
+    expectedContributions: 15900,
+    tolerance: 0.6,
+    source: "Codul fiscal art. 148 și 170 — baza CAS 12 salarii minime, CASS pe venit",
+  },
+  {
+    code: "HU",
+    taxYear: 2024,
+    gross: 12000000,
+    // the átalányadó exemption is half a year of the minimum wage, so it moved
+    // with it: 1,600,800 forint in 2024 against 1,744,800 in 2025
+    expectedNet: 8892120,
+    expectedTax: 839880,
+    expectedContributions: 2268000,
+    tolerance: 0.6,
+    source: "Szja tv. 50–53 § — átalányadó, mentes fél év minimálbér (266 800 Ft/hó, 2024)",
+  },
+  {
+    code: "CY",
+    taxYear: 2024,
+    gross: 80000,
+    expectedNet: 53251.54,
+    expectedTax: 13112.37,
+    expectedContributions: 13636.09,
+    tolerance: 0.6,
+    source: "Social Insurance Services — self-employed 16.6% to €62,868, GHS 4%, for 2024",
+  },
+  {
+    code: "BG",
+    taxYear: 2024,
+    gross: 12000,
+    // under the minimum insurable income, which stood at BGN 933 a month in
+    // 2024: the contribution is a fixed sum rather than a rate on the income
+    expectedNet: 8298.76,
+    expectedTax: 588.75,
+    expectedContributions: 3112.49,
+    tolerance: 0.6,
+    source: "ЗБДОО 2024 — минимален осигурителен доход за самоосигуряващи се 933 лв.",
+  },
+  {
+    code: "EE",
+    taxYear: 2024,
+    gross: 40000,
+    // the social tax is charged on the profit itself here — above the minimum
+    // base of €8,700 and far below the €98,400 ten minimum wages stop it at
+    expectedNet: 21440,
+    expectedTax: 5360,
+    expectedContributions: 13200,
+    tolerance: 0.6,
+    source: "Maksu- ja Tolliamet — social tax 33%, monthly rate €725 for 2024",
+  },
+  {
+    code: "CH",
+    taxYear: 2024,
+    gross: 45000,
+    // the 2024 scale steps at CHF 43,800 rather than 2025's CHF 43,000, so the
+    // same profit is charged 7.469% where the current year charges 7.222%
+    expectedNet: 38440.63,
+    expectedTax: 3198.32,
+    expectedContributions: 3361.05,
+    tolerance: 0.6,
+    source: "Merkblatt 2.02 Stand 1. Januar 2023, whose bounds the BSV's 2024 sheet confirms",
+  },
 ];
 
 checkAgainstSources(
@@ -2826,6 +3235,19 @@ const regimeFixtures: Fixture[] = [
 checkAgainstSources("special regimes — employee", "employee", regimeFixtures);
 
 const selfEmployedRegimeFixtures: Fixture[] = [
+  {
+    code: "PL",
+    regime: "ryczalt",
+    taxYear: 2024,
+    gross: 400000,
+    // the health contribution is a fixed sum per revenue tier, and every tier
+    // is 9% of a share of the previous year's average wage — so all three moved
+    expectedNet: 320905.98,
+    expectedTax: 44789.5,
+    expectedContributions: 34304.52,
+    tolerance: 0.6,
+    source: "Składka zdrowotna 2024 — 1 258,39 zł miesięcznie powyżej 300 000 zł przychodu",
+  },
   {
     code: "PL",
     regime: "ryczalt",

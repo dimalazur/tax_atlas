@@ -10,7 +10,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { bracketRows, pc, pln, pln0 } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -329,7 +329,28 @@ const rules2025: RuleSeed[] = [
 export const PL: CountryModule = {
   country: { code: "PL", name: "Poland", currency: "PLN", flag: "🇵🇱", active: true },
   calculator: calcPL,
-  rules: [...rules2025, ...priorYear(rules2025, { "": plParams2024, ryczalt: plRyczaltParams2024 }, { ryczalt: ryczaltEligibility(9218200) })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(
+      rules2025,
+      { "": plParams2024, ryczalt: plRyczaltParams2024 },
+      {
+        verifiedAt: "2026-08-31",
+        eligibility: { ryczalt: ryczaltEligibility(9218200) },
+        sourceUrl: {
+          employee:
+            "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
+          self_employed:
+            "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
+        },
+        notes: {
+          "": [
+            "The ceiling on the pension and disability contributions was 234,720 zł in 2024, and a trader's flat ZUS 19,203.84 zł against 2025's 21,287.52.",
+          ],
+        },
+      },
+    ),
+  ],
   content: {
     mechanism: {
       employee: [

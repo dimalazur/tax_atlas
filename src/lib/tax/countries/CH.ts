@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, municipalNote } from "./common";
 import { bracketRows, chf, chf0, pc } from "./format";
-import { priorYearTranscribed } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -616,10 +616,19 @@ export const CH: CountryModule = {
   calculator: calcCH,
   rules: [
     ...rules2025,
-    ...priorYearTranscribed(rules2025, { "": chParams2024 }, {}, {
-      "": [
-        "Zurich's scale and deductions were indexed on 1 January 2024 and stood unchanged for 2025, so only the Confederation's tariff, Zug's annual indexation and Geneva's pre-reform rates differ from the current year.",
-      ],
+    ...priorYearVerified(rules2025, { "": chParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://www.estv.admin.ch/dam/de/sd-web/WjAyOH-ZcT5b/dbst-tairfe-58c-2024-de.pdf",
+        self_employed:
+          "https://www.bsv.admin.ch/dam/bsv/de/dokumente/ahv/uebersichten/renten-und-beitraege-01012024.pdf.download.pdf/renten-und-beitraege-01012024.pdf",
+      },
+      sourceName: { self_employed: "Bundesamt für Sozialversicherungen — Beträge gültig ab 1. Januar 2024" },
+      notes: {
+        "": [
+          "Zurich's scale and deductions were indexed on 1 January 2024 and stood unchanged for 2025, so only the Confederation's tariff, Zug's annual indexation and Geneva's pre-reform rates differ from the current year.",
+        ],
+      },
     }),
   ],
   content: {

@@ -1,7 +1,7 @@
 import type { RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, sum, type PersonContext } from "./common";
 import { pc, ron } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -204,8 +204,12 @@ const roParams: ROParams = {
   },
 };
 
-// Every threshold below follows the minimum wage, which for 2024 was RON 3,300
-// on 1 January. Nothing else in the employee's arithmetic moved.
+// 2024 moved twice, and the two figures below are pinned by different rules.
+// The contribution bases follow the minimum wage in force on 1 January, which
+// art. 170 of the Fiscal Code says in so many words, so RON 3,300 is the
+// statutory figure however far July's RON 3,700 reached. The exempt sum is a
+// mid-year change like any other and takes the standing convention: 300 lei,
+// the amount in force from 1 July over the last six months of the year.
 const roParams2024: ROParams = {
   ...roParams,
   minimumWageMonthly: 3300,
@@ -260,16 +264,18 @@ export const RO: CountryModule = {
   calculator: calcRO,
   rules: [
     ...rules2025,
-    ...priorYear(
-      rules2025,
-      { "": roParams2024 },
-      {},
-      {
+    ...priorYearVerified(rules2025, { "": roParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+        self_employed: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      },
+      notes: {
         "": [
-          "The minimum wage rose from RON 3,300 to RON 3,700 on 1 July 2024, and the sum exempt at it from 200 to 300 lei; a rule that holds one figure for the year carries the one in force on 1 January, which is also the one the 2024 contribution ceilings are set by.",
+          "The minimum wage rose from RON 3,300 to RON 3,700 on 1 July 2024 and the sum exempt at it from 200 to 300 lei. The contribution bases carry the January figure because art. 170 pins them to it; the exempt sum carries the July one, on the standing convention that a rule holding one figure for the year takes the one in force for the last nine months.",
         ],
       },
-    ),
+    }),
   ],
   content: {
     mechanism: {

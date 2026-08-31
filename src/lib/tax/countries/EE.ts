@@ -1,7 +1,7 @@
 import type { RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { eur, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -88,10 +88,19 @@ const eeParams: EEParams = {
   },
 };
 
-// 2024 was the last year of the 20% flat rate.
+// 2024 was the last year of the 20% flat rate — and the reconstruction carried
+// the current year's contribution bases back with it, which the verification
+// pass corrected: the monthly rate the minimum obligation is charged on stood
+// at €725 rather than €820, and the minimum wage that caps a sole trader's
+// obligation at €820 rather than €886.
 const eeParams2024: EEParams = {
   ...eeParams,
   rate: 0.2,
+  selfEmployed: {
+    ...eeParams.selfEmployed,
+    minimumBaseAnnual: 8700,
+    maximumBaseAnnual: 98400,
+  },
 };
 
 const rules2025: RuleSeed[] = [
@@ -134,7 +143,23 @@ const rules2025: RuleSeed[] = [
 export const EE: CountryModule = {
   country: { code: "EE", name: "Estonia", currency: "EUR", flag: "🇪🇪", active: true },
   calculator: calcEE,
-  rules: [...rules2025, ...priorYear(rules2025, { "": eeParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": eeParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee:
+          "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
+        self_employed:
+          "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
+      },
+      notes: {
+        "": [
+          "2024 was the last year of the 20% rate, and the last of the €725 monthly rate the minimum social tax obligation is charged on.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

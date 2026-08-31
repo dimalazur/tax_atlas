@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RegionOption, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, gbp, gbp0, pc } from "./format";
-import { priorYearTranscribed } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -172,7 +172,7 @@ const rules2025: RuleSeed[] = [
     verifiedAt: "2026-08-30",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
-      "The UK tax year runs 6 April to 5 April; the rule labelled 2025 carries the 2025/26 figures, on the convention that a rule holding one set for the year carries the one in force for the last nine months of it.",
+      "The UK tax year runs 6 April to 5 April; each rule carries the figures for the tax year beginning in the year it is labelled with — 2025/26 for 2025, 2024/25 for 2024 — on the convention that a rule holding one set for the year carries the one in force for the last nine months of it.",
       "The personal allowance is withdrawn by £1 for every £2 of income above £100,000, producing a 60% effective band between £100,000 and £125,140.",
       "England, Wales and Northern Ireland share one scale; Scotland's own six bands are offered as a region. National Insurance and the allowance are UK-wide either way.",
       "Spouses are taxed independently; the marriage allowance transfer of £1,260, the High Income Child Benefit Charge, and student loan repayments are not modeled.",
@@ -203,7 +203,23 @@ const rules2025: RuleSeed[] = [
 export const GB: CountryModule = {
   country: { code: "GB", name: "United Kingdom", currency: "GBP", flag: "🇬🇧", active: true },
   calculator: calcGB,
-  rules: [...rules2025, ...priorYearTranscribed(rules2025, { "": gbParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": gbParams2024 }, {
+      verifiedAt: "2026-08-31",
+      notes: {
+        "": [
+          "Income tax and employee National Insurance were frozen into 2025/26; what moved was the employer's threshold and rate, and Scotland's starter and basic bands.",
+        ],
+      },
+      // the current year's self-employed page shows only the current year; the
+      // rates publication is the one that keeps the older tables
+      sourceUrl: {
+        self_employed:
+          "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+      },
+    }),
+  ],
   content: {
     regionLabel: "Where in the UK",
     mechanism: {

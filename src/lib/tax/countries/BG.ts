@@ -6,7 +6,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS } from "./common";
 import { bgn, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -141,7 +141,18 @@ const rules2025: RuleSeed[] = [
 export const BG: CountryModule = {
   country: { code: "BG", name: "Bulgaria", currency: "BGN", flag: "🇧🇬", active: true },
   calculator: calcBG,
-  rules: [...rules2025, ...priorYear(rules2025, { "": bgParams2024 })],
+  rules: [...rules2025, ...priorYearVerified(rules2025, { "": bgParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://nssi.bg/wp-content/uploads/zbdoo-2024.pdf",
+        self_employed: "https://nssi.bg/wp-content/uploads/zbdoo-2024.pdf",
+      },
+      notes: {
+        "": [
+          "Both bounds stood at BGN 3,750 and BGN 933 for the whole of 2024; the rises to 4,130 and 1,077 came on 1 April 2025, so no mid-year figure had to be chosen for this year.",
+        ],
+      },
+    })],
   content: {
     mechanism: {
       employee: [

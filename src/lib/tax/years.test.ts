@@ -55,9 +55,19 @@ describe("historical rule data", () => {
     }
   }
 
-  it("prior-year rules are seeded as draft until verified", () => {
+  // A prior year starts life a draft — transcribed from a table, its arithmetic
+  // run against nothing. It stops being one only when somebody checks it, and
+  // then it must say when: a verified year with no date of its own would
+  // inherit the seed run's, which is a claim about the database rather than
+  // about the check.
+  it("leaves a prior year a draft until it is checked, and dates it when it is", () => {
     for (const r of rules.filter((r) => r.taxYear === PRIOR_TAX_YEAR)) {
-      expect(r.status).toBe("draft");
+      const where = `${r.countryCode} ${r.employmentType}`;
+      if (r.status === "verified") {
+        expect(Number.isFinite(Date.parse(r.verifiedAt ?? "")), where).toBe(true);
+      } else {
+        expect(r.status, where).toBe("draft");
+      }
     }
   });
 

@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -173,7 +173,14 @@ const rules2025: RuleSeed[] = [
 export const CY: CountryModule = {
   country: { code: "CY", name: "Cyprus", currency: "EUR", flag: "🇨🇾", active: true },
   calculator: calcCY,
-  rules: [...rules2025, ...priorYear(rules2025, { "": cyParams2024 })],
+  rules: [...rules2025, ...priorYearVerified(rules2025, { "": cyParams2024 }, {
+      verifiedAt: "2026-08-31",
+      notes: {
+        "": [
+          "The bands and rates stood in 2024 where they stand now; what differed is the maximum insurable emoluments, €62,868 rather than €66,612, and the contribution rates that rose to their present level on 1 January 2024.",
+        ],
+      },
+    })],
   content: {
     mechanism: {
       employee: [

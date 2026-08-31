@@ -1,7 +1,7 @@
 import type { RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { huf, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -176,7 +176,21 @@ const rules2025: RuleSeed[] = [
 export const HU: CountryModule = {
   country: { code: "HU", name: "Hungary", currency: "HUF", flag: "🇭🇺", active: true },
   calculator: calcHU,
-  rules: [...rules2025, ...priorYear(rules2025, { "": huParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": huParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://nav.gov.hu/ado/szja/csaladi-kedvezmeny",
+        self_employed: "https://nav.gov.hu/ado/szja",
+      },
+      notes: {
+        "": [
+          "The family allowance stood at 66,670, 133,330 and 220,000 forint a month per child through the whole of 2024, where it had stood since 2016; the half-again rise came on 1 July 2025.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [

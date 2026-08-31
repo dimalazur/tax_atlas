@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, nok, nok0, pc } from "./format";
-import { priorYearTranscribed } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -157,10 +157,18 @@ export const NO: CountryModule = {
   calculator: calcNO,
   rules: [
     ...rules2025,
-    ...priorYearTranscribed(rules2025, { "": noParams2024 }, {}, {
-      "": [
-        "The additional employer's contribution of 5% on pay above NOK 850,000, in force for 2024 and abolished since, is not included in the employer cost.",
-      ],
+    ...priorYearVerified(rules2025, { "": noParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee: "https://www.skatteetaten.no/en/rates/?year=2024",
+        self_employed:
+          "https://www.skatteetaten.no/en/rates/national-insurance-contributions/?year=2024",
+      },
+      notes: {
+        "": [
+          "The additional employer's contribution of 5% on pay above NOK 850,000, in force for 2024 and abolished since, is not included in the employer cost.",
+        ],
+      },
     }),
   ],
   content: {

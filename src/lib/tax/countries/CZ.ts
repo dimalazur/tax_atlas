@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, sum, type PersonContext } from "./common";
 import { bracketRows, czk, pc } from "./format";
-import { priorYear } from "./history";
+import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -212,7 +212,23 @@ const rules2025: RuleSeed[] = [
 export const CZ: CountryModule = {
   country: { code: "CZ", name: "Czechia", currency: "CZK", flag: "🇨🇿", active: true },
   calculator: calcCZ,
-  rules: [...rules2025, ...priorYear(rules2025, { "": czParams2024 })],
+  rules: [
+    ...rules2025,
+    ...priorYearVerified(rules2025, { "": czParams2024 }, {
+      verifiedAt: "2026-08-31",
+      sourceUrl: {
+        employee:
+          "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
+        self_employed:
+          "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
+      },
+      notes: {
+        "": [
+          "Every base here follows the 2024 average wage of CZK 43,967 — the 23% rate at 36 times it, the contribution ceiling at 48 — and the minimum base for a trade's social insurance rose that year from a quarter of it to 30%.",
+        ],
+      },
+    }),
+  ],
   content: {
     mechanism: {
       employee: [
