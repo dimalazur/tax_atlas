@@ -238,17 +238,25 @@ export const SI: CountryModule = {
     }),
   ],
   content: {
-    mechanism: {
-      employee: [
-        "Five bands from 16% to 50%, and the top one starts at €78,016 of tax base — low enough that Slovenia's marginal rate reaches its maximum on a salary many countries would still be taxing in the middle.",
-        "The general allowance is €5,260, but below €16,832 of pay a further slice is added that shrinks by €1.17 for every euro earned — so through that stretch each extra euro of pay costs its own tax plus 16 to 26% of an allowance disappearing.",
-        "Two health charges sit outside the percentages: a compulsory €37.17 a month taken from net pay, and since July 2025 long-term care insurance of 1% from each side.",
-      ],
-      self_employed: [
-        "A sole trader pays both halves of the social contribution — 40.2% including long-term care — and then the same five-band scale on the profit that is left.",
-        "The contribution base is bounded below at 60% of the average wage and above at three and a half times it, so a business earning under about €17,000 pays a fixed sum rather than a rate, and a very large one stops paying more.",
-        "Because contributions are deductible and the allowance is measured against the profit after them, a small trade can reach a zero tax bill while still owing several thousand euros in contributions.",
-      ],
+    // long-term care insurance began in July 2025 and no part of 2024 carries
+    // it, so the health charges — and every figure the indexation moved — are
+    // read off the year's own parameters rather than one year's law
+    mechanism: (params, et) => {
+      const p = params as SIParams;
+      const ltc = p.longTermCareRate > 0;
+      if (et === "self_employed")
+        return [
+          `A sole trader pays both halves of the social contribution — ${pc(p.selfEmployed.rate + 2 * p.longTermCareRate, 1)}${ltc ? " including long-term care" : ""} — and then the same five-band scale on the profit that is left.`,
+          `The contribution base is bounded below at 60% of the average wage and above at three and a half times it, so a business earning under about ${eur0(p.selfEmployed.minimumBaseMonthly * 12)} pays a fixed sum rather than a rate, and a very large one stops paying more.`,
+          "Because contributions are deductible and the allowance is measured against the profit after them, a small trade can reach a zero tax bill while still owing several thousand euros in contributions.",
+        ];
+      return [
+        `Five bands from 16% to 50%, and the top one starts at ${eur0(p.brackets[3].upTo!)} of tax base — low enough that Slovenia's marginal rate reaches its maximum on a salary many countries would still be taxing in the middle.`,
+        `The general allowance is ${eur0(p.generalAllowance.flat)}, but below ${eur0(p.generalAllowance.threshold)} of pay a further slice is added that shrinks by ${eur(p.generalAllowance.extraSlope)} for every euro earned — so through that stretch each extra euro of pay costs its own tax plus 16 to 26% of an allowance disappearing.`,
+        ltc
+          ? `Two health charges sit outside the percentages: a compulsory ${eur(p.healthLevyMonthly)} a month taken from net pay, and since July 2025 long-term care insurance of ${pc(p.longTermCareRate, 0)} from each side.`
+          : `One health charge sits outside the percentages: a compulsory ${eur(p.healthLevyMonthly)} a month taken from net pay. Long-term care insurance arrived only in July 2025, so no part of this year carries it.`,
+      ];
     },
     bracketTable: (params) => ({
       title: "Income tax (dohodnina)",

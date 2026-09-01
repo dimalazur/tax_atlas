@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { countries, rules, type RuleSeed } from "./data";
-import { countryContent } from "./countries";
+import { countryContent, explainRule } from "./countries";
 import type { TaxRuleDoc } from "./types";
 
 // A country module now holds its own calculator, params and content, so the
 // compiler polices most of what this suite used to. What is left is what types
-// cannot say: that the prose is actually written, for both kinds of worker.
+// cannot say: that the prose is actually written — for both kinds of worker,
+// and for every year, now that a year's prose may be computed from its params.
 
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
@@ -15,14 +16,60 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
 });
 
 describe("country page content", () => {
-  it("explains every seeded country's mechanism, for both kinds of worker", () => {
-    for (const country of countries) {
-      const content = countryContent[country.code];
-      expect(content, country.code).toBeTruthy();
-      for (const et of ["employee", "self_employed"] as const) {
-        expect(content.mechanism[et].length, `${country.code} ${et}`).toBeGreaterThan(0);
-      }
+  it("explains every rule of every year, whichever regime and kind of worker", () => {
+    for (const rule of rules) {
+      const label = [rule.countryCode, rule.taxYear, rule.employmentType, rule.regime]
+        .filter(Boolean)
+        .join(" ");
+      expect(explainRule(asDoc(rule)).mechanism.length, label).toBeGreaterThan(0);
     }
+  });
+
+  // The countries whose two years work differently — a relief one year had and
+  // the other replaced, a band that did not exist yet, an allowance shaped
+  // another way — must say so in prose, not only in the arithmetic beside it.
+  // Pinned here so a fork cannot quietly regress to one shared text.
+  const forked: [string, RuleSeed["employmentType"]][] = [
+    ["IT", "employee"],
+    ["IT", "self_employed"],
+    ["FI", "employee"],
+    ["FI", "self_employed"],
+    ["NL", "employee"],
+    ["LV", "employee"],
+    ["SI", "employee"],
+    ["SI", "self_employed"],
+    ["MT", "self_employed"],
+    ["SK", "employee"],
+    ["NO", "employee"],
+    ["NO", "self_employed"],
+    ["HR", "employee"],
+    ["HR", "self_employed"],
+    ["AT", "employee"],
+  ];
+  for (const [code, et] of forked) {
+    it(`${code} ${et}: each year describes its own law`, () => {
+      const years = rules.filter(
+        (r) => r.countryCode === code && r.employmentType === et && !r.regime,
+      );
+      expect(years.length).toBe(2);
+      const [a, b] = years.map((r) => explainRule(asDoc(r)).mechanism);
+      expect(a).not.toEqual(b);
+    });
+  }
+
+  it("Italy's 2024 prose describes the payslip relief its 2025 prose must not", () => {
+    const year = (y: number) =>
+      explainRule(
+        asDoc(
+          rules.find(
+            (r) =>
+              r.countryCode === "IT" && r.employmentType === "employee" && r.taxYear === y,
+          )!,
+        ),
+      ).mechanism.join(" ");
+    expect(year(2024)).toMatch(/esonero/i);
+    expect(year(2024)).toMatch(/trattamento integrativo/i);
+    expect(year(2025)).not.toMatch(/esonero/i);
   });
 
   it("renders a rate table and parameters from each country's own rule", () => {

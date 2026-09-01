@@ -25,9 +25,21 @@ export interface ParameterRow {
   value: string;
 }
 
+/**
+ * How a system works, in plain language. Most countries work the same way in
+ * every year they carry and state their prose once, as a record. A country
+ * whose years differ mechanically — a relief one year had and the other
+ * replaced, a band that did not exist yet — writes a function of the year's
+ * own parameters instead, the same way the bracket table and the parameter
+ * rows already answer for the year they are shown with.
+ */
+export type MechanismProse =
+  | Record<EmploymentType, string[]>
+  | ((params: unknown, employmentType: EmploymentType) => string[]);
+
 export interface CountryContent {
   /** how this country's system works, in plain language */
-  mechanism: Record<EmploymentType, string[]>;
+  mechanism: MechanismProse;
   /** what this country's region options mean, as a form label */
   regionLabel?: string;
   bracketTable: (
@@ -44,7 +56,8 @@ export interface CountryContent {
 
 /** a special regime replaces the general explanation, bracket table and parameters */
 export interface RegimeContent {
-  mechanism: string[];
+  /** as a country's: one text, or a function of the year's parameters */
+  mechanism: string[] | ((params: unknown) => string[]);
   bracketTable: (params: unknown) => BracketTable | null;
   parameters: (params: unknown) => ParameterRow[];
 }

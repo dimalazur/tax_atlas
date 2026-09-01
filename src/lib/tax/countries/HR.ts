@@ -240,18 +240,22 @@ export const HR: CountryModule = {
   ],
   content: {
     regionLabel: "Local income tax rates",
-    mechanism: {
-      employee: [
+    // the threshold, the allowance and the contribution floor all moved with
+    // the year, so the prose reads them off the year's own parameters
+    mechanism: (params, et) => {
+      const p = params as HRParams;
+      if (et === "self_employed")
+        return [
+          `A trade taxed on income pays both halves itself — ${pc(p.pensionRate, 0)} pension and ${pc(p.selfEmployed.healthRate, 1)} health — and then the same local rates on what is left.`,
+          `Those contributions are never charged on less than the base the annual Naredba prescribes, so a trade earning under about ${eur0(p.selfEmployed.baseMonthly * 12)} pays a fixed sum rather than a rate.`,
+          "The allowance and the children's coefficients work exactly as they do for an employee, which is where a small trade recovers some of what the contribution floor costs it.",
+        ];
+      return [
         "Since the surtax was abolished, the rates themselves are local: each unit picks its own pair within statutory bands, and where none was picked the default 20% and 30% apply — which is most of the country.",
-        "The higher rate starts at €60,000 of annual taxable base, so on ordinary pay the whole bill is one flat rate on what is left after the pension contribution and the allowance.",
-        "The personal allowance is €600 a month and children multiply it — the first adds half again, the third doubles it — which makes Croatian family relief unusually large as a share of an ordinary wage.",
-        "Health insurance is not deducted from the employee at all: the employer's 16.5% carries it, which is why a Croatian payslip shows only 20% withheld and the employer's cost sits well above the gross.",
-      ],
-      self_employed: [
-        "A trade taxed on income pays both halves itself — 20% pension and 16.5% health — and then the same local rates on what is left.",
-        "Those contributions are never charged on less than the base the annual Naredba prescribes, so a trade earning under about €14,000 pays a fixed sum rather than a rate.",
-        "The allowance and the children's coefficients work exactly as they do for an employee, which is where a small trade recovers some of what the contribution floor costs it.",
-      ],
+        `The higher rate starts at ${eur0(p.threshold)} of annual taxable base, so on ordinary pay the whole bill is one flat rate on what is left after the pension contribution and the allowance.`,
+        `The personal allowance is ${eur0(p.allowanceBase)} a month and children multiply it — the first adds half again, the third doubles it — which makes Croatian family relief unusually large as a share of an ordinary wage.`,
+        `Health insurance is not deducted from the employee at all: the employer's ${pc(p.employerHealthRate, 1)} carries it, which is why a Croatian payslip shows only ${pc(p.pensionRate, 0)} withheld and the employer's cost sits well above the gross.`,
+      ];
     },
     bracketTable: (params, _et, regionCode) => {
       const p = params as HRParams;

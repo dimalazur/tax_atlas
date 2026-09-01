@@ -172,18 +172,24 @@ export const NO: CountryModule = {
     }),
   ],
   content: {
-    mechanism: {
-      employee: [
-        "Norway taxes the same salary twice, by different readings: 22% on ordinary income — what is left after the deductions — and the bracket tax on personal income, the salary untouched, in five steps from 1.7% to 17.7%.",
-        "The deductions are two: a minimum standard deduction of 46% of salary capped at NOK 92,000, and a personal allowance of NOK 108,550 — and neither ever reaches the bracket tax or the contribution.",
-        "The national insurance contribution is 7.7% of gross pay, but never more than a quarter of what exceeds NOK 99,650, so it phases in rather than arriving all at once.",
-        "The employer pays 14.1% on top of everything, and spouses are assessed entirely separately — marriage and children change nothing on a Norwegian tax return.",
-      ],
-      self_employed: [
-        "A sole trader meets the same two income taxes as an employee, but the minimum standard deduction is a deduction on salaries — business profit never gets it, which costs about NOK 20,000 of tax on an ordinary income.",
-        "The contribution runs at 10.9% instead of 7.7% — the surcharge buys no unemployment cover — and unlike most of Europe it is not deductible from the income the 22% then taxes.",
-        "There is no employer's side at all, and no minimum base: a small profit pays a quarter of what exceeds the threshold, exactly as a small salary does.",
-      ],
+    // every figure here is indexed annually — the deduction cap, the allowance,
+    // the contribution's rate and threshold, the bracket steps — so the prose
+    // quotes the year's own parameters rather than one year's krone amounts
+    mechanism: (params, et) => {
+      const p = params as NOParams;
+      const steps = p.bracketTax;
+      if (et === "self_employed")
+        return [
+          "A sole trader meets the same two income taxes as an employee, but the minimum standard deduction is a deduction on salaries — business profit never gets it, which costs about 20,000 kr of tax on an ordinary income.",
+          `The contribution runs at ${pc(p.selfEmployed.contributionRate, 1)} instead of ${pc(p.nationalInsurance.employeeRate, 1)} — the surcharge buys no unemployment cover — and unlike most of Europe it is not deductible from the income the ${pc(p.generalRate, 0)} then taxes.`,
+          "There is no employer's side at all, and no minimum base: a small profit pays a quarter of what exceeds the threshold, exactly as a small salary does.",
+        ];
+      return [
+        `Norway taxes the same salary twice, by different readings: ${pc(p.generalRate, 0)} on ordinary income — what is left after the deductions — and the bracket tax on personal income, the salary untouched, in five steps from ${pc(steps[1].rate, 1)} to ${pc(steps[steps.length - 1].rate, 1)}.`,
+        `The deductions are two: a minimum standard deduction of ${pc(p.standardDeduction.rate, 0)} of salary capped at ${nok0(p.standardDeduction.max)}, and a personal allowance of ${nok0(p.personalAllowance)} — and neither ever reaches the bracket tax or the contribution.`,
+        `The national insurance contribution is ${pc(p.nationalInsurance.employeeRate, 1)} of gross pay, but never more than a quarter of what exceeds ${nok0(p.nationalInsurance.threshold)}, so it phases in rather than arriving all at once.`,
+        `The employer pays ${pc(p.employerRate, 1)} on top of everything, and spouses are assessed entirely separately — marriage and children change nothing on a Norwegian tax return.`,
+      ];
     },
     bracketTable: (params) => ({
       title: "Bracket tax (trinnskatt)",

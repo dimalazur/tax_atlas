@@ -1,7 +1,7 @@
 import { progressiveTax, selectRegion } from "../brackets";
 import type { Bracket, RegionOption, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
-import { bracketRows, eur, pc } from "./format";
+import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule, ParamKinds, ParameterRow } from "./types";
 
@@ -428,19 +428,34 @@ export const IT: CountryModule = {
   paramKinds,
   content: {
     regionLabel: "Region (surcharges)",
-    mechanism: {
-      employee: [
+    // the two years work differently — 2024 relieved the payslip itself and
+    // paid the trattamento integrativo, 2025 pays credits through the return —
+    // so the prose answers for the year it is shown with, off its own params
+    mechanism: (params, et) => {
+      const p = params as ITParams;
+      if (et === "self_employed")
+        return [
+          "The ordinary regime taxes professional income on the same IRPEF scale after the Gestione Separata contribution, without the employment credit.",
+          `That contribution stops at the year's massimale, so income above ${eur0(p.selfEmployed.contributionCeiling)} carries income tax alone.`,
+          "The regime forfettario — a 5% or 15% substitute tax for small revenues — is not modeled here, and is usually far better for those who qualify.",
+        ];
+      const relief = p.contributionRelief;
+      // the prose wants "7 points", not the "7%" the pc helper would write
+      const points = (b: { points: number }) => Math.round(b.points * 100);
+      return [
         "IRPEF runs on three brackets — 23%, 35% and 43% — applied to income after INPS contributions, which come off the gross first.",
         "The detrazione da lavoro dipendente is a tax credit that shrinks as income rises and reaches zero at €50,000, which is what makes low Italian salaries taxed far more lightly than the headline 23% suggests.",
-        "A second credit introduced for 2025 is worth a flat €1,000 between €20,000 and €32,000 and then straight-lines away, so it has run out by €40,000.",
+        ...(relief
+          ? [
+              `The payslip itself was relieved: the esonero contributivo cut the employee's own INPS share by ${points(relief.bands[relief.bands.length - 1])} points where monthly pay stayed under ${eur0(relief.bands[relief.bands.length - 1].upTo)} — ${points(relief.bands[0])} under ${eur0(relief.bands[0].upTo)} — on every instalment but the tredicesima. It was not renewed: what later years pay instead arrives as credits through the tax return.`,
+              `The extra payment was the trattamento integrativo, a flat ${eur0(p.furtherCredit.amount)} that stops dead at ${eur0(p.furtherCredit.taperTo)} of income: one euro past the threshold costs the whole of it.`,
+            ]
+          : [
+              `A second credit is worth a flat ${eur0(p.furtherCredit.amount)} between ${eur0(p.furtherCredit.from)} and ${eur0(p.furtherCredit.taperFrom)} and then straight-lines away, so it has run out by ${eur0(p.furtherCredit.taperTo)}.`,
+            ]),
         "On top of IRPEF sit a regional and a municipal surcharge. The regional one is a scale of its own, not a single rate: Lombardy runs from 1.23% to 1.73% and Lazio from 1.73% to 3.33%, so where you live is worth a few hundred euro a year.",
         "There is no joint filing: a couple is two separate assessments, and support for children arrives as the Assegno Unico benefit rather than through the tax return.",
-      ],
-      self_employed: [
-        "The ordinary regime taxes professional income on the same IRPEF scale after the Gestione Separata contribution, without the employment credit.",
-        "That contribution stops at the year's massimale, so income above roughly €120,600 carries income tax alone.",
-        "The regime forfettario — a 5% or 15% substitute tax for small revenues — is not modeled here, and is usually far better for those who qualify.",
-      ],
+      ];
     },
     bracketTable: (params) => ({
       title: "IRPEF brackets",

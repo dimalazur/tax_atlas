@@ -259,17 +259,27 @@ export const LV: CountryModule = {
     }),
   ],
   content: {
-    mechanism: {
-      employee: [
-        "Two rates since the 2025 reform — 25.5% up to €105,300 and 33% above it — with three further points on anything past €200,000.",
-        "The non-taxable minimum is €510 a month for everyone. Until 2025 it shrank as pay rose, which made the effective curve much steeper in the middle; the flat figure is the single biggest change the reform made to an ordinary payslip.",
-        "The employee's 10.5% never stops. Above the contribution ceiling it is relabelled solidarity tax and withheld at exactly the same rate, and the refund that brings the combined rate down to 25% goes to the employer — so a Latvian high earner sees no ceiling at all.",
-      ],
-      self_employed: [
-        "A sole trader pays 31.07% on the minimum wage and 10% pension insurance on everything earned above it, which makes the contribution burden fall sharply as a share of income as the business grows.",
-        "Income tax then runs on what is left, at the same 25.5% and 33% an employee meets, after the same non-taxable minimum and dependant allowances.",
-        "Below twelve minimum wages a year only the 10% pension contribution is owed — the one point where a small Latvian business is cheaper to run than a Latvian job.",
-      ],
+    // the 2025 reform is the whole difference between the two years — two flat
+    // rates instead of three, and one minimum for everyone instead of a taper —
+    // so the scale and the allowance are read off the year's own parameters
+    mechanism: (params, et) => {
+      const p = params as LVParams;
+      const [first, second] = p.brackets;
+      if (et === "self_employed")
+        return [
+          `A sole trader pays ${pc(p.selfEmployed.rate, 2)} on the minimum wage and ${pc(p.selfEmployed.pensionRate, 0)} pension insurance on everything earned above it, which makes the contribution burden fall sharply as a share of income as the business grows.`,
+          "Income tax then runs on what is left, at the same rates an employee meets, after the same non-taxable minimum and dependant allowances.",
+          `Below twelve minimum wages a year only the ${pc(p.selfEmployed.pensionRate, 0)} pension contribution is owed — the one point where a small Latvian business is cheaper to run than a Latvian job.`,
+        ];
+      return [
+        p.nonTaxable.kind === "flat"
+          ? `Two rates since the 2025 reform — ${pc(first.rate, 1)} up to ${eur0(first.upTo!)} and ${pc(second.rate, 0)} above it — with three further points on anything past ${eur0(second.upTo!)}.`
+          : `Three rates — ${pc(first.rate, 0)} to ${eur0(first.upTo!)}, ${pc(second.rate, 0)} to ${eur0(second.upTo!)} and ${pc(p.brackets[2].rate, 0)} above that — which the 2025 reform later collapsed into two.`,
+        p.nonTaxable.kind === "flat"
+          ? `The non-taxable minimum is ${eur0(p.nonTaxable.monthly)} a month for everyone. Until 2025 it shrank as pay rose, which made the effective curve much steeper in the middle; the flat figure is the single biggest change the reform made to an ordinary payslip.`
+          : `The non-taxable minimum was differentiated: ${eur0(p.nonTaxable.maxAnnual)} a year granted whole up to ${eur0(p.nonTaxable.fullTo)} of taxable income, then withdrawn at ${p.nonTaxable.k} per further euro until nothing was left from ${eur0(p.nonTaxable.zeroAt)} — a taper that made the effective curve much steeper in the middle than the rates suggest.`,
+        `The employee's ${pc(p.employeeRate, 1)} never stops. Above the contribution ceiling it is relabelled solidarity tax and withheld at exactly the same rate, and the refund that brings the combined rate down to ${pc(p.solidarityRate, 0)} goes to the employer — so a Latvian high earner sees no ceiling at all.`,
+      ];
     },
     bracketTable: (params) => ({
       title: "Income tax (IIN)",

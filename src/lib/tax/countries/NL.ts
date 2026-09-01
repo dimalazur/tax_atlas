@@ -373,16 +373,20 @@ export const NL: CountryModule = {
     ),
   ],
   content: {
-    mechanism: {
-      employee: [
-        "Box 1 income tax has three brackets, but the real shape comes from two credits: the general tax credit (algemene heffingskorting), which phases out with income, and the labour tax credit (arbeidskorting), which builds up and then phases out.",
+    // 2024 still had two brackets, the first split in two only from 2025, so
+    // the count is read off the year's own table rather than written down
+    mechanism: (params, et) => {
+      const p = params as NLParams;
+      if (et === "self_employed")
+        return [
+          "The self-employed deduct the entrepreneur allowance (zelfstandigenaftrek) and the SME profit exemption before the same box 1 brackets and credits.",
+          "They pay the income-related Zvw health contribution themselves; there is no mandatory pension or unemployment insurance.",
+        ];
+      return [
+        `Box 1 income tax has ${p.brackets.length === 3 ? "three" : "two"} brackets, but the real shape comes from two credits: the general tax credit (algemene heffingskorting), which phases out with income, and the labour tax credit (arbeidskorting), which builds up and then phases out.`,
         "The Netherlands taxes individuals — marriage does not change the household's total tax, and there is no child-driven income tax relief in this model.",
         "Employee social insurance is folded into the first bracket's rate; the employer pays insurance premiums on top.",
-      ],
-      self_employed: [
-        "The self-employed deduct the entrepreneur allowance (zelfstandigenaftrek) and the SME profit exemption before the same box 1 brackets and credits.",
-        "They pay the income-related Zvw health contribution themselves; there is no mandatory pension or unemployment insurance.",
-      ],
+      ];
     },
     bracketTable: (params) => ({
       title: "Box 1 brackets",

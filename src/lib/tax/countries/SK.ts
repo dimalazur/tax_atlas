@@ -275,17 +275,26 @@ export const SK: CountryModule = {
     }),
   ],
   content: {
-    mechanism: {
-      employee: [
-        "Two rates — 19% and 25% — but the 25% band starts at €48,441 of tax base, so most Slovak payslips only ever meet the first one.",
-        "The personal allowance is worth €5,753.79 until the tax base passes €25,426, then falls by 25 cents per euro until it is gone at exactly the point the higher rate begins. Through that stretch the real marginal rate is close to 24%, not 19%.",
-        "Children are worth €100 a month each as a credit against the tax, refundable if it exceeds the bill — but since 2025 it too shrinks, by a tenth of every euro of tax base above €25,740, which lands on the same incomes the allowance taper does.",
-      ],
-      self_employed: [
-        "A trader deducts 60% of income as flat-rate expenses, capped at €20,000 a year — generous at ordinary incomes and worth steadily less above about €33,000 of revenue, where the cap starts biting.",
-        "Contributions of 33.15% social and 15% health are charged not on the profit but on the profit divided by 1.486, the statutory coefficient that stops the deduction and the contribution chasing each other.",
-        "That base is bounded below by half the average wage, so a small business owes about €344 a month whatever it earned, and above by the same ceiling an employee meets.",
-      ],
+    // the child bonus's own taper exists only from 2025 — and 2024 paid €140 a
+    // month, not €100 — so the credit is described from the year's parameters
+    mechanism: (params, et) => {
+      const p = params as SKParams;
+      if (et === "self_employed")
+        return [
+          `A trader deducts ${pc(p.selfEmployed.expenseRate, 0)} of income as flat-rate expenses, capped at ${eur0(p.selfEmployed.expenseCap)} a year — generous at ordinary incomes and worth steadily less above about €33,000 of revenue, where the cap starts biting.`,
+          `Contributions of ${pc(p.selfEmployed.socialRate, 2)} social and ${pc(p.selfEmployed.healthRate, 0)} health are charged not on the profit but on the profit divided by ${p.selfEmployed.coefficient}, the statutory coefficient that stops the deduction and the contribution chasing each other.`,
+          `That base is bounded below by half the average wage, so a small business owes about ${eur0((p.selfEmployed.socialRate + p.selfEmployed.healthRate) * p.selfEmployed.minimumBaseMonthly)} a month whatever it earned, and above by the same ceiling an employee meets.`,
+        ];
+      const bonus = p.childBonus;
+      return [
+        `Two rates — 19% and 25% — but the 25% band starts at ${eur0(p.brackets[0].upTo!)} of tax base, so most Slovak payslips only ever meet the first one.`,
+        `The personal allowance is worth ${eur(p.allowance.max)} until the tax base passes ${eur0(p.allowance.from)}, then falls by 25 cents per euro until it is gone at exactly the point the higher rate begins. Through that stretch the real marginal rate is close to 24%, not 19%.`,
+        `Children are worth ${eur0(bonus.perChildMonthly)} a month each as a credit against the tax, refundable if it exceeds the bill${
+          bonus.reduceFrom !== null
+            ? ` — but since 2025 it too shrinks, by a tenth of every euro of tax base above ${eur0(bonus.reduceFrom)}, which lands on the same incomes the allowance taper does.`
+            : " — and in 2024 it shrank nowhere: the highest earner kept it whole."
+        }`,
+      ];
     },
     bracketTable: (params) => ({
       title: "Income tax",

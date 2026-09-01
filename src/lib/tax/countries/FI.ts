@@ -395,18 +395,35 @@ export const FI: CountryModule = {
   ],
   content: {
     regionLabel: "Municipality and church tax",
-    mechanism: {
-      employee: [
-        "Four separate charges sit on the same base: a six-band state scale, a municipal rate averaging 7.54%, the medical care contribution, and church tax for those who belong to a church.",
-        "Against all four runs the work income credit — 18% of earned income up to €3,225 — and it unwinds twice, at 2.22% from €24,250 and at 3.44% from €42,550. That second taper is why the Finnish marginal rate climbs steadily between the bands.",
-        "The basic deduction takes small incomes out of tax altogether, and the public broadcasting tax adds a flat €160 once net earned income passes €15,150.",
-        "Only 7.74% of pay is withheld as pension and unemployment insurance; the daily allowance contribution adds 0.84% once pay reaches €16,862, and the employer carries about 20% on top.",
-      ],
-      self_employed: [
-        "An entrepreneur insures themselves under YEL at 24.10% of a confirmed income they declare, and everything downstream — pension, sick pay, unemployment cover — follows that figure rather than what the business actually earned.",
-        "Below €9,208.43 there is no obligation at all, which is the one point in the Finnish system where earning less costs nothing extra.",
-        "The income tax then works exactly as an employee's, credit included, so the difference between the two regimes is almost entirely on the insurance side.",
-      ],
+    // 2024's credit unwound the other way round — the second stage gentler,
+    // not steeper — and the earned income deduction still ran beside it, so
+    // the prose reads the year's own parameters rather than one year's law
+    mechanism: (params, et) => {
+      const p = params as FIParams;
+      if (et === "self_employed")
+        return [
+          `An entrepreneur insures themselves under YEL at ${pc(p.selfEmployed.yelRate, 2)} of a confirmed income they declare, and everything downstream — pension, sick pay, unemployment cover — follows that figure rather than what the business actually earned.`,
+          `Below ${eur(p.selfEmployed.yelMinimum)} there is no obligation at all, which is the one point in the Finnish system where earning less costs nothing extra.`,
+          "The income tax then works exactly as an employee's, credit included, so the difference between the two regimes is almost entirely on the insurance side.",
+        ];
+      const avg = p.regions.find((r) => r.default)!;
+      const c = p.workCredit;
+      const e = p.earnedIncomeDeduction;
+      return [
+        `Four separate charges sit on the same base: a six-band state scale, a municipal rate averaging ${pc(avg.municipalRate, 2)}, the medical care contribution, and church tax for those who belong to a church.`,
+        `Against all four runs the work income credit — ${pc(c.rate)} of earned income up to ${eur0(c.max)} — and it unwinds twice, at ${pc(c.reduceRate, 2)} from ${eur0(c.reduceFrom)} and at ${pc(c.higherRate, 2)} from ${eur0(c.higherFrom)}. ${
+          c.higherRate > c.reduceRate
+            ? "That second, steeper taper is why the Finnish marginal rate climbs steadily between the bands."
+            : "The second stage is the gentler one, so the withdrawal eases off at the top instead of biting harder."
+        }`,
+        ...(e
+          ? [
+              `Beside it still ran the earned income deduction — ${pc(e.rate)} of what the work paid between ${eur0(e.from)} and ${eur0(e.to)} and ${pc(e.upperRate)} above it, at most ${eur0(e.max)}, withdrawn at ${pc(e.reduceRate, 1)} of net earned income past ${eur0(e.reduceFrom)}. It was abolished from 2025 and its relief folded into the credit.`,
+            ]
+          : []),
+        `The basic deduction takes small incomes out of tax altogether, and the public broadcasting tax adds a flat ${eur0(p.broadcastTax.max)} once net earned income passes ${eur0(p.broadcastTax.from)}.`,
+        `Only ${pc(p.pensionRate + p.unemploymentRate, 2)} of pay is withheld as pension and unemployment insurance; the daily allowance contribution adds ${pc(p.dailyAllowance.rate, 2)} once pay reaches ${eur0(p.dailyAllowance.from)}, and the employer carries about ${pc(p.employerRate, 0)} on top.`,
+      ];
     },
     bracketTable: (params, _et, regionCode) => {
       const p = params as FIParams;

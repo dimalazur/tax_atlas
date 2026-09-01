@@ -138,7 +138,8 @@ export function explainRule(rule: TaxRuleDoc, regionCode?: string): RuleExplanat
   const regime = rule.regime ? regimeContent[ruleKey(rule.countryCode, rule.regime)] : undefined;
   if (regime)
     return {
-      mechanism: regime.mechanism,
+      mechanism:
+        typeof regime.mechanism === "function" ? regime.mechanism(rule.params) : regime.mechanism,
       bracketTable: regime.bracketTable(rule.params),
       parameters: regime.parameters(rule.params),
       regimeSpecific: true,
@@ -146,7 +147,10 @@ export function explainRule(rule: TaxRuleDoc, regionCode?: string): RuleExplanat
 
   const content = countryContent[rule.countryCode];
   return {
-    mechanism: content?.mechanism[rule.employmentType] ?? [],
+    mechanism:
+      typeof content?.mechanism === "function"
+        ? content.mechanism(rule.params, rule.employmentType)
+        : (content?.mechanism[rule.employmentType] ?? []),
     bracketTable: content?.bracketTable(rule.params, rule.employmentType, regionCode) ?? null,
     parameters: content?.parameters(rule.params, rule.employmentType, regionCode) ?? [],
     regimeSpecific: false,
@@ -159,6 +163,7 @@ export type {
   Calculator,
   CountryContent,
   CountryModule,
+  MechanismProse,
   ParamKinds,
   ParameterRow,
   Regime,

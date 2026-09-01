@@ -234,18 +234,22 @@ export const MT: CountryModule = {
     }),
   ],
   content: {
-    mechanism: {
-      employee: [
+    // the Class 2 ceiling moved between the years, so the figure the trade's
+    // contribution stops at is computed from the year's own parameters
+    mechanism: (params, et) => {
+      const p = params as MTParams;
+      if (et === "self_employed")
+        return [
+          `A self-occupied person pays Class 2 contributions at ${pc(p.classTwo.rate, 0)} of income, up to a maximum income of ${eur(p.classTwo.maximumIncome)} — so the contribution stops at ${eur(p.classTwo.rate * p.classTwo.maximumIncome)} however large the business.`,
+          "That is half again what an employee pays, but it replaces both sides of the payslip rather than only one.",
+          "The income tax tables are the same three as an employee's, and contributions are no more deductible here than there.",
+        ];
+      return [
         "Malta has three rate tables rather than one, and which applies is a question about the household: single, married, or parent for someone bringing up children alone.",
         "Each band is written as a rate on the whole of income less a fixed sum, which is why the tables look odd and behave exactly like ordinary bands.",
         "The married table is a joint assessment on the couple's combined income, so it helps a single-earner household and can cost a two-earner one — which is why a couple may elect to be computed separately instead.",
         "Contributions are 10% for the employee and 10% for the employer, each capped, and neither is deductible from chargeable income.",
-      ],
-      self_employed: [
-        "A self-occupied person pays Class 2 contributions at 15% of income, up to a maximum income of €28,303.35 — so the contribution stops at €4,245.50 however large the business.",
-        "That is half again what an employee pays, but it replaces both sides of the payslip rather than only one.",
-        "The income tax tables are the same three as an employee's, and contributions are no more deductible here than there.",
-      ],
+      ];
     },
     bracketTable: (params) => ({
       title: "Income tax — single rates",

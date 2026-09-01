@@ -356,20 +356,24 @@ export const AT: CountryModule = {
     }),
   ],
   content: {
-    mechanism: {
-      employee: [
+    // the Freigrenze and the Zuschlag's three figures were indexed between the
+    // years, so the prose quotes them from the year's own parameters
+    mechanism: (params, et) => {
+      const p = params as ATParams;
+      if (et === "self_employed")
+        return [
+          "The same scale applies to profit after GSVG contributions, with the basic Gewinnfreibetrag exempting 15% of profit up to its cap.",
+          "There is no 13th/14th salary and so no 6% rate — the concession belongs to employment income.",
+        ];
+      return [
         "The employee's own contributions run to 18.07% of ordinary pay, but the unemployment share inside that is waived on low monthly pay and phased back in over two bands above it, so a modest salary keeps up to 2.95% more of itself than the headline rate suggests.",
         "Seven brackets take the marginal rate from 0% to 55%, applied to income after social insurance — but only to the twelve ordinary monthly salaries.",
         "The 13th and 14th salaries (Urlaubs- and Weihnachtsgeld) are taxed at just 6% within the Jahressechstel, which is why an Austrian net is noticeably higher than the scale alone implies — though that 6% is only the second band of §67(1), and a large enough 13th salary meets 27% and then 35.75%.",
         "The Verkehrsabsetzbetrag and the Familienbonus Plus are credits deducted from the tax itself, so each child is worth up to €2,000 off the bill.",
-        "Where the Jahressechstel is €2,570 or less the 13th and 14th salaries are not taxed at all — a Freigrenze, so a euro over it puts the whole of them back on the scale.",
-        "Below €29,743 of assessed income the traffic credit carries a Zuschlag of up to €790, which is withdrawn evenly from €19,424 upwards rather than stopping at a cliff.",
+        `Where the Jahressechstel is ${eur(p.specialPaymentExemptUpTo)} or less the 13th and 14th salaries are not taxed at all — a Freigrenze, so a euro over it puts the whole of them back on the scale.`,
+        `Below ${eur(p.trafficSupplement.goneAt)} of assessed income the traffic credit carries a Zuschlag of up to ${eur(p.trafficSupplement.amount)}, which is withdrawn evenly from ${eur(p.trafficSupplement.upTo)} upwards rather than stopping at a cliff.`,
         "Assessment is individual — Austria has no joint taxation for couples.",
-      ],
-      self_employed: [
-        "The same scale applies to profit after GSVG contributions, with the basic Gewinnfreibetrag exempting 15% of profit up to its cap.",
-        "There is no 13th/14th salary and so no 6% rate — the concession belongs to employment income.",
-      ],
+      ];
     },
     bracketTable: (params) => ({
       title: "Einkommensteuer brackets",
