@@ -388,14 +388,15 @@ export const LU: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": luParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://wdocs-pub.chd.lu/docs/compilation/docpa/pdf/8343_Dossier_Complet.pdf",
-        self_employed:
-          "https://gouvernement.lu/dam-assets/documents/actualites/2024/01/10-adaption-parametres-sociaux/paramtres-sociaux-janvier-2024.pdf",
-      },
-      sourceName: {
-        employee: "art. 118 et 120bis L.I.R. dans leur teneur de l'année d'imposition 2024 (projet de loi 8343)",
-        self_employed: "IGSS — paramètres sociaux valables au 1er janvier 2024 (indice 944,43)",
+      source: {
+        employee: {
+          url: "https://wdocs-pub.chd.lu/docs/compilation/docpa/pdf/8343_Dossier_Complet.pdf",
+          name: "art. 118 et 120bis L.I.R. dans leur teneur de l'année d'imposition 2024 (projet de loi 8343)",
+        },
+        self_employed: {
+          url: "https://gouvernement.lu/dam-assets/documents/actualites/2024/01/10-adaption-parametres-sociaux/paramtres-sociaux-janvier-2024.pdf",
+          name: "IGSS — paramètres sociaux valables au 1er janvier 2024 (indice 944,43)",
+        },
       },
       notes: {
         "": [

@@ -261,10 +261,21 @@ export const SK: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": skParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://podpora.financnasprava.sk/763429-N%C3%A1rok-na-da%C5%88ov%C3%BD-bonus-v-roku-2024",
-        self_employed:
-          "https://www.socpoist.sk/news/nove-vymeriavacie-zaklady-pre-platenie-poistneho-od-1-januara-2024-su-zname-prvykrat-ich-treba",
+      // The current year cites the FAQ article on the child bonus, so the prior
+      // year follows it to the same subject — but 2024's article has since been
+      // taken down, and the directorate's own numbered note stands in its place:
+      // it gives both of the year's rates and says the claim is bounded by a
+      // share of the tax base. The brackets, the allowance and the two 2024
+      // ceilings are elsewhere, as they are in the current year's row too.
+      source: {
+        employee: {
+          url: "https://www.financnasprava.sk/_img/pfsedit/Dokumenty_PFS/Zverejnovanie_dok/Aktualne/DP/Zavis_cinnost/2024/2024.09.16_002_ZC_2024_IM_bonus_dieta.pdf",
+          name: "Finančné riaditeľstvo SR, 2/ZČ/2024/IM — daňový bonus na dieťa v roku 2024: 140 € mesačne do 18 rokov, 50 € nad 18",
+        },
+        self_employed: {
+          url: "https://www.socpoist.sk/news/nove-vymeriavacie-zaklady-pre-platenie-poistneho-od-1-januara-2024-su-zname-prvykrat-ich-treba",
+          name: "Sociálna poisťovňa — nové vymeriavacie základy pre platenie poistného od 1. januára 2024",
+        },
       },
       notes: {
         "": [

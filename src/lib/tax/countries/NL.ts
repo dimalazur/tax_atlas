@@ -362,12 +362,10 @@ export const NL: CountryModule = {
       {
         verifiedAt: "2026-08-31",
         eligibility: { ruling30: ruling30Eligibility(nlRuling30Params2024) },
-        sourceUrl: bothTypes(
-          "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2024-lh2091b42fd.pdf",
-        ),
-        sourceName: bothTypes(
-          "Belastingdienst — tarieven, bedragen en percentages loonheffingen vanaf 1 januari 2024",
-        ),
+        source: bothTypes({
+          url: "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2024-lh2091b42fd.pdf",
+          name: "Belastingdienst — tarieven, bedragen en percentages loonheffingen vanaf 1 januari 2024",
+        }),
         notes: {
           "": [
             "2024 still had two bands rather than three: 36.97% to €75,518 and 49.5% above, the first of them split in two only from 2025.",

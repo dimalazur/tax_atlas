@@ -306,12 +306,11 @@ export const IE: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": ieParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        self_employed:
-          "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
-      },
-      sourceName: {
-        self_employed: "Department of Social Protection — PRSI contribution rates and user guide (SW14) 2024",
+      source: {
+        self_employed: {
+          url: "https://assets.gov.ie/290551/43f9992f-04fb-4094-9a1a-06ef7f5e9ce4.pdf",
+          name: "Department of Social Protection — PRSI contribution rates and user guide (SW14) 2024",
+        },
       },
       notes: {
         "": [

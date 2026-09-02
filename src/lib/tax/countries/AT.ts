@@ -337,15 +337,15 @@ export const AT: CountryModule = {
       // the BMF's calculator answers for the current year only; the Steuerbuch
       // it publishes alongside is the book for the 2024 assessment, and holds
       // every income-tax figure this rule carries
-      sourceUrl: {
-        employee:
-          "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
-        self_employed: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
-      },
-      sourceName: {
-        employee: "Bundesministerium für Finanzen — Das Steuerbuch 2025, Veranlagung 2024",
-        self_employed:
-          "Dachverband der Sozialversicherungsträger — Beitragsrechtliche Werte 2024 / §10 EStG 1988",
+      source: {
+        employee: {
+          url: "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
+          name: "Bundesministerium für Finanzen — Das Steuerbuch 2025, Veranlagung 2024",
+        },
+        self_employed: {
+          url: "https://www.sozialversicherung.at/cdscontent/load?contentid=10008.797716",
+          name: "Dachverband der Sozialversicherungsträger — Beitragsrechtliche Werte 2024 / §10 EStG 1988",
+        },
       },
       notes: {
         "": [

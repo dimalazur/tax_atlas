@@ -618,12 +618,16 @@ export const CH: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": chParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://www.estv.admin.ch/dam/de/sd-web/WjAyOH-ZcT5b/dbst-tairfe-58c-2024-de.pdf",
-        self_employed:
-          "https://www.bsv.admin.ch/dam/bsv/de/dokumente/ahv/uebersichten/renten-und-beitraege-01012024.pdf.download.pdf/renten-und-beitraege-01012024.pdf",
+      source: {
+        employee: {
+          url: "https://www.estv.admin.ch/dam/de/sd-web/WjAyOH-ZcT5b/dbst-tairfe-58c-2024-de.pdf",
+          name: "ESTV — Tabelle für die Berechnung der direkten Bundessteuer der natürlichen Personen, Tarife 2024",
+        },
+        self_employed: {
+          url: "https://www.bsv.admin.ch/dam/bsv/de/dokumente/ahv/uebersichten/renten-und-beitraege-01012024.pdf.download.pdf/renten-und-beitraege-01012024.pdf",
+          name: "Bundesamt für Sozialversicherungen — Beträge gültig ab 1. Januar 2024",
+        },
       },
-      sourceName: { self_employed: "Bundesamt für Sozialversicherungen — Beträge gültig ab 1. Januar 2024" },
       notes: {
         "": [
           "Zurich's scale and deductions were indexed on 1 January 2024 and stood unchanged for 2025, so only the Confederation's tariff, Zug's annual indexation and Geneva's pre-reform rates differ from the current year.",

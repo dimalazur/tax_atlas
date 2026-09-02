@@ -222,11 +222,18 @@ export const SI: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": siParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee:
-          "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
-        self_employed:
-          "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/osnove_za_placilo_ter_zneski_prispevkov_za_socialno_varnost/",
+      // FURS keeps one page per subject and revises it in place, so neither of
+      // these names may claim a year the page does not stand behind — the link
+      // is where the year's figures were read, not where they still are.
+      source: {
+        employee: {
+          url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
+          name: "FURS — letna odmera dohodnine",
+        },
+        self_employed: {
+          url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/prispevki_za_socialno_varnost/osnove_za_placilo_ter_zneski_prispevkov_za_socialno_varnost/",
+          name: "FURS — osnove za plačilo ter zneski prispevkov za socialno varnost",
+        },
       },
       notes: {
         "": [

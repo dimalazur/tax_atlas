@@ -377,13 +377,15 @@ export const FI: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": fiParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://finlex.fi/fi/laki/alkup/2023/20231193",
-        self_employed: "https://www.etk.fi/ajankohtaista/tyoelakemaksut-vuonna-2024/",
-      },
-      sourceName: {
-        employee: "Laki vuoden 2024 tuloveroasteikosta (1193/2023) ja tuloverolaki 105 a, 106 ja 125 §",
-        self_employed: "Eläketurvakeskus — työeläkemaksut vuonna 2024 / YEL-työtulon rajat",
+      source: {
+        employee: {
+          url: "https://finlex.fi/fi/laki/alkup/2023/20231193",
+          name: "Laki vuoden 2024 tuloveroasteikosta (1193/2023) ja tuloverolaki 105 a, 106 ja 125 §",
+        },
+        self_employed: {
+          url: "https://www.etk.fi/ajankohtaista/tyoelakemaksut-vuonna-2024/",
+          name: "Eläketurvakeskus — työeläkemaksut vuonna 2024 / YEL-työtulon rajat",
+        },
       },
       notes: {
         "": [

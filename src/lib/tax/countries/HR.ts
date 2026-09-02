@@ -223,12 +223,15 @@ export const HR: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": hrParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://porezna-uprava.gov.hr/hr/porezne-promjene-2023-2024/4751",
-        self_employed: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
-      },
-      sourceName: {
-        self_employed: "Narodne novine — Naredba o iznosima osnovica za obračun doprinosa za 2024.",
+      source: {
+        employee: {
+          url: "https://porezna-uprava.gov.hr/hr/porezne-promjene-2023-2024/4751",
+          name: "Porezna uprava — porezne promjene 2023./2024.",
+        },
+        self_employed: {
+          url: "https://narodne-novine.nn.hr/clanci/sluzbeni/2023_12_150_2163.html",
+          name: "Narodne novine — Naredba o iznosima osnovica za obračun doprinosa za 2024.",
+        },
       },
       notes: {
         "": [

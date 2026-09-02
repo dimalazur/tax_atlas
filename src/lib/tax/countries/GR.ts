@@ -185,13 +185,15 @@ export const GR: CountryModule = {
       // what moved into 2024 is entirely contributions — the scale and the credit
       // did not — so both rules are pinned to the circulars that set them, and
       // both are named for the agency that issued those
-      sourceUrl: {
-        employee: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrapha/egkyklios-5-31012024",
-        self_employed: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrafa/egkyklios-4-30012024",
-      },
-      sourceName: {
-        employee: "e-ΕΦΚΑ, εγκύκλιος 5/2024",
-        self_employed: "e-ΕΦΚΑ, εγκύκλιος 4/2024",
+      source: {
+        employee: {
+          url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrapha/egkyklios-5-31012024",
+          name: "e-ΕΦΚΑ, εγκύκλιος 5/2024",
+        },
+        self_employed: {
+          url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrafa/egkyklios-4-30012024",
+          name: "e-ΕΦΚΑ, εγκύκλιος 4/2024",
+        },
       },
       notes: {
         "": [

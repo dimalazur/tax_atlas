@@ -337,13 +337,13 @@ export const PL: CountryModule = {
       {
         verifiedAt: "2026-08-31",
         eligibility: { ryczalt: ryczaltEligibility(9218200) },
-        sourceUrl: bothTypes(
-          "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
-        ),
         // what moved into 2024 is the contribution side, so both rules are
         // pinned to ZUS — and named for it, since the current year's rows cite
         // the ministry's rate tables instead and those names would be false here
-        sourceName: bothTypes("ZUS — nowe wysokości składek na ubezpieczenia społeczne w 2024 r."),
+        source: bothTypes({
+          url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
+          name: "ZUS — nowe wysokości składek na ubezpieczenia społeczne w 2024 r.",
+        }),
         notes: {
           "": [
             "The ceiling on the pension and disability contributions was 234,720 zł in 2024, and a trader's flat ZUS 19,203.84 zł against 2025's 21,287.52.",

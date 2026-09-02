@@ -2,7 +2,7 @@ import { progressiveTax } from "../brackets";
 import type { Bracket, RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { bracketRows, eur, eur0, pc } from "./format";
-import { priorYearVerified } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -240,14 +240,10 @@ export const LV: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": lvParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://likumi.lv/ta/id/295500",
-        self_employed: "https://likumi.lv/ta/id/295500",
-      },
-      sourceName: {
-        employee: "MK noteikumi Nr. 676 (2024. gada redakcija)",
-        self_employed: "MK noteikumi Nr. 676 (2024. gada redakcija)",
-      },
+      source: bothTypes({
+        url: "https://likumi.lv/ta/id/295500",
+        name: "MK noteikumi Nr. 676 (2024. gada redakcija)",
+      }),
       notes: {
         "": [
           "The non-taxable minimum in 2024 was differentiated, not flat: €6,000 a year up to €6,000 of taxable income, withdrawn at the Cabinet's coefficient of 0.38462 per further euro, and nothing at all from €21,600.",

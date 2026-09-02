@@ -379,6 +379,9 @@ function calcESBeckham(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 // shared.
 const ORDEN_COTIZACION = "https://www.boe.es/buscar/act.php?id=BOE-A-2025-3780";
 
+// 2024's order, which the year's three rules share the same way
+const ORDEN_COTIZACION_2024 = "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691";
+
 const GENERAL = {
   sourceName: "Orden PJC/178/2025 — bases y tipos de cotización 2025 / Ley 35/2006",
   sourceUrl: ORDEN_COTIZACION,
@@ -449,14 +452,15 @@ export const ES: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": params2024, beckham: beckhamParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: bothTypes("https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691"),
-      sourceName: bothTypes(
-        "Orden PJC/51/2024 — bases y tipos de cotización 2024 / Ley 35/2006",
-      ),
+      source: bothTypes({
+        url: ORDEN_COTIZACION_2024,
+        name: "Orden PJC/51/2024 — bases y tipos de cotización 2024 / Ley 35/2006",
+      }),
       // the impatriate regime's own rates did not move; what 2024 held
       // differently is only the bases the same Orden fixes
       regimeSource: {
         beckham: {
+          url: ORDEN_COTIZACION_2024,
           name: "Orden PJC/51/2024 — bases de cotización 2024; los tipos del art. 25.1.f TRLIRNR no variaron",
         },
       },

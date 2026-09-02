@@ -153,14 +153,14 @@ export const EE: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": eeParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: bothTypes(
-        "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
-      ),
       // The current year has a dated notice to point at; 2024 has none — the
       // board published no `2024-aasta-maksumuudatused` — so this stays on the
       // rolling rates page under a name that claims no year, rather than
       // borrowing the 2025 notice's.
-      sourceName: bothTypes("Maksu- ja Tolliamet — tax rates"),
+      source: bothTypes({
+        url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
+        name: "Maksu- ja Tolliamet — tax rates",
+      }),
       notes: {
         "": [
           "2024 was the last year of the 20% rate, and the last of the €725 monthly rate the minimum social tax obligation is charged on.",

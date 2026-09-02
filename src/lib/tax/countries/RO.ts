@@ -216,6 +216,21 @@ const roParams2024: ROParams = {
   minimumWageRelief: { monthly: 300, grossCeilingMonthly: 4000 },
 };
 
+// Both years read the same two places in the Fiscal Code — nothing in the
+// mechanism moved between them — so a citation has to distinguish them by the
+// minimum wage everything else is a multiple of, and the government decision
+// that sets it is a dated PDF rather than a consolidated text that restates
+// itself every year. The statute is named beside it, since the rates and the
+// multiples are the law's and not the decision's.
+const CF_EMPLOYEE = "Codul fiscal (Legea 227/2015), art. 77 și titlul V";
+const CF_SELF_EMPLOYED = "Codul fiscal (Legea 227/2015), art. 148 și art. 170";
+
+const HG_SALARIU_2025 = "https://static.anaf.ro/static/10/Anaf/legislatie/HG_1506_2024.pdf";
+const SALARIU_2025 = "HG nr. 1.506/2024 — salariul minim brut de 4.050 lei de la 1 ianuarie 2025";
+
+const HG_SALARIU_2024 = "https://static.anaf.ro/static/10/Anaf/legislatie/HG_900_2023.pdf";
+const SALARIU_2024 = "HG nr. 900/2023 — salariul minim brut de 3.300 lei, în vigoare în ianuarie 2024";
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "RO",
@@ -223,8 +238,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Salariat (impozit 10%)",
     params: roParams,
-    sourceName: "Codul fiscal (Legea 227/2015), art. 77 și titlul V",
-    sourceUrl: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2025.htm",
+    sourceName: `${SALARIU_2025} / ${CF_EMPLOYEE}`,
+    sourceUrl: HG_SALARIU_2025,
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [
@@ -244,8 +259,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "PFA (sistem real)",
     params: roParams,
-    sourceName: "Codul fiscal (Legea 227/2015), art. 148 și art. 170",
-    sourceUrl: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2025.htm",
+    sourceName: `${SALARIU_2025} / ${CF_SELF_EMPLOYED}`,
+    sourceUrl: HG_SALARIU_2025,
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [
@@ -266,9 +281,12 @@ export const RO: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": roParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
-        self_employed: "https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2024.htm",
+      // 3.300 lei is the figure standing in January, which is the one art. 170
+      // pins the contribution bases to — so it is the year's own decision the
+      // rule cites, not July's.
+      source: {
+        employee: { url: HG_SALARIU_2024, name: `${SALARIU_2024} / ${CF_EMPLOYEE}` },
+        self_employed: { url: HG_SALARIU_2024, name: `${SALARIU_2024} / ${CF_SELF_EMPLOYED}` },
       },
       notes: {
         "": [

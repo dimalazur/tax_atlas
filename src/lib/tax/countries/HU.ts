@@ -1,7 +1,7 @@
 import type { RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { huf, pc } from "./format";
-import { priorYearVerified } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -180,10 +180,16 @@ export const HU: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": huParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://nav.gov.hu/ado/szja/csaladi-kedvezmeny",
-        self_employed: "https://nav.gov.hu/ado/szja",
-      },
+      // One booklet carries both of the year's figures — the family allowance in
+      // its three steps, and the 266 800 forint monthly minimum wage the
+      // self-employed floors are set by — so both rules cite it. Neither page
+      // it replaces published them: the family-allowance URL answers 200 with
+      // NAV's "oldal nem található" body, which is worse than a 404 because
+      // nothing flags it, and the other was the income tax topic index.
+      source: bothTypes({
+        url: "https://nav.gov.hu/pfile/file?path=%2Fugyfeliranytu%2Fnezzen-utana%2Finf_fuz%2Finformacios-fuzetek---2024%2F73.-Szja-adoalap-kedvezmenyek-2024.-02.-08",
+        name: "NAV, 73. információs füzet — Szja adóalap-kedvezmények (2024. 02. 08.)",
+      }),
       notes: {
         "": [
           "The family allowance stood at 66,670, 133,330 and 220,000 forint a month per child through the whole of 2024, where it had stood since 2016; the half-again rise came on 1 July 2025.",

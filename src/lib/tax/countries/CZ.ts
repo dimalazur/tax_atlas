@@ -216,11 +216,22 @@ export const CZ: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": czParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee:
-          "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
-        self_employed:
-          "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
+      // Both years' statutes are the same standing acts, so the link had to move
+      // to the year and the name with it: what 2024 held differently is the
+      // average wage of 43 967 Kč this overview publishes, which is what the
+      // 23% threshold is 36× of, the contribution ceiling 48× and the health
+      // minimum half — and the OSVČ social minimum of 13 191 Kč a month, which
+      // it prints outright. The statute is named alongside, since the rates and
+      // the multiples themselves are the law's and not the board's.
+      source: {
+        employee: {
+          url: "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
+          name: "ČSSZ — přehled nejdůležitějších údajů pro sociální zabezpečení pro rok 2024 (průměrná mzda 43 967 Kč) / §16 ZDP",
+        },
+        self_employed: {
+          url: "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",
+          name: "ČSSZ — přehled nejdůležitějších údajů pro sociální zabezpečení pro rok 2024 (minimální měsíční vyměřovací základ OSVČ 13 191 Kč) / §7 ZDP",
+        },
       },
       notes: {
         "": [

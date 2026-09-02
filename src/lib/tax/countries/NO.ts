@@ -120,8 +120,10 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Lønnstaker (skatt på alminnelig inntekt og trinnskatt)",
     params: noParams,
-    sourceName: "Skatteetaten",
-    sourceUrl: "https://www.skatteetaten.no/en/rates/",
+    // the year is part of the address here, and has to be: the same page
+    // without it answers for whatever year is current, which is 2026 by now
+    sourceName: "Skatteetaten — bracket tax, rates for 2025",
+    sourceUrl: "https://www.skatteetaten.no/en/rates/bracket-tax/?year=2025",
     status: "verified",
     verifiedAt: "2026-08-30",
     assumptions: [
@@ -139,8 +141,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Selvstendig næringsdrivende (enkeltpersonforetak)",
     params: noParams,
-    sourceName: "Skatteetaten",
-    sourceUrl: "https://www.skatteetaten.no/en/rates/national-insurance-contributions/",
+    sourceName: "Skatteetaten — National Insurance contributions, rates for 2025",
+    sourceUrl: "https://www.skatteetaten.no/en/rates/national-insurance-contributions/?year=2025",
     status: "verified",
     verifiedAt: "2026-08-30",
     assumptions: [
@@ -159,10 +161,19 @@ export const NO: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": noParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://www.skatteetaten.no/en/rates/?year=2024",
-        self_employed:
-          "https://www.skatteetaten.no/en/rates/national-insurance-contributions/?year=2024",
+      // Skatteetaten's rates index publishes nothing itself — it is a list of
+      // links — so the year goes on the two pages that carry the figures. Both
+      // take the year as a query parameter and answer for it: 208 050 to
+      // 1 350 000 in five steps here, 7,8 % and 11 % over 69 650 beside it.
+      source: {
+        employee: {
+          url: "https://www.skatteetaten.no/en/rates/bracket-tax/?year=2024",
+          name: "Skatteetaten — bracket tax, rates for 2024",
+        },
+        self_employed: {
+          url: "https://www.skatteetaten.no/en/rates/national-insurance-contributions/?year=2024",
+          name: "Skatteetaten — National Insurance contributions, rates for 2024",
+        },
       },
       notes: {
         "": [

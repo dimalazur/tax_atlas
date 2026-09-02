@@ -366,14 +366,15 @@ export const DE: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": params2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://www.recht.bund.de/bgbl/1/2024/386/regelungstext.pdf",
-        self_employed: "https://www.gesetze-im-internet.de/svbezgrv_2024/",
-      },
-      sourceName: {
-        employee:
-          "Gesetz zur steuerlichen Freistellung des Existenzminimums 2024, BGBl. 2024 I Nr. 386",
-        self_employed: "Sozialversicherungsrechengrößen-Verordnung 2024 / §241, §242a SGB V",
+      source: {
+        employee: {
+          url: "https://www.recht.bund.de/bgbl/1/2024/386/regelungstext.pdf",
+          name: "Gesetz zur steuerlichen Freistellung des Existenzminimums 2024, BGBl. 2024 I Nr. 386",
+        },
+        self_employed: {
+          url: "https://www.gesetze-im-internet.de/svbezgrv_2024/",
+          name: "Sozialversicherungsrechengrößen-Verordnung 2024 / §241, §242a SGB V",
+        },
       },
       notes: {
         "": [

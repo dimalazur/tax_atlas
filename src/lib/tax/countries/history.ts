@@ -63,6 +63,22 @@ export const bothTypes = <T>(value: T): Record<EmploymentType, T> => ({
 });
 
 /**
+ * A document and what it is called — one thing, never two. The name is the
+ * anchor text a reader sees under "Source" and the link is where it takes them,
+ * so a name that describes some other publication is a false caption on a true
+ * link, and reads as provenance all the same.
+ *
+ * `name` is required for that reason: repointing a prior year at the document
+ * that publishes it means saying what the document is, and the alternative —
+ * moving the link and leaving the current year's name behind it — is the one
+ * mistake this shape exists to make unsayable.
+ */
+export interface Citation {
+  url: string;
+  name: string;
+}
+
+/**
  * The prior year once somebody has checked it: every figure read against a
  * source that publishes it for that year, and the arithmetic run against a
  * calculator or worked by hand as a fixture. Such a rule keeps neither the
@@ -72,28 +88,32 @@ export const bothTypes = <T>(value: T): Record<EmploymentType, T> => ({
  * The date is the year's own, never the current rule's: what was checked is
  * the 2024 table, on the day it was checked.
  */
+export interface CheckedPriorYear {
+  verifiedAt: string;
+  /**
+   * Where the prior year is published, by employment type — which is how the
+   * sources divide: an employee's scale and a trade's contributions are two
+   * documents, and it is usually the second that stops reaching back. A side
+   * left out keeps the current year's citation whole, which is right where the
+   * same page publishes both years — but only where the name is true of both
+   * too, which provenance.test.ts is what checks.
+   */
+  source?: Partial<Record<EmploymentType, Citation>>;
+  /**
+   * A special regime is a separate article of a separate law and is usually
+   * published somewhere its country's general rule is not, so it gets its own
+   * citation here, keyed by regime id, and that wins over the by-type map above.
+   */
+  regimeSource?: Record<string, Citation>;
+  /** both by regime, as the other two helpers key theirs */
+  eligibility?: Record<string, EligibilityCheck[]>;
+  notes?: Record<string, string[]>;
+}
+
 export function priorYearVerified(
   seeds: RuleSeed[],
   params: Record<string, unknown>,
-  checked: {
-    verifiedAt: string;
-    /**
-     * Where the prior year is published, by employment type — which is how the
-     * sources divide: an employee's scale and a trade's contributions are two
-     * documents, and it is usually the second that stops reaching back.
-     */
-    sourceUrl?: Partial<Record<EmploymentType, string>>;
-    sourceName?: Partial<Record<EmploymentType, string>>;
-    /**
-     * A special regime is a separate article of a separate law and is usually
-     * published somewhere its country's general rule is not, so it gets its own
-     * source here, keyed by regime id, and that wins over the pair above.
-     */
-    regimeSource?: Record<string, { url?: string; name?: string }>;
-    /** both by regime, as the other two helpers key theirs */
-    eligibility?: Record<string, EligibilityCheck[]>;
-    notes?: Record<string, string[]>;
-  },
+  checked: CheckedPriorYear,
 ): RuleSeed[] {
   return derivePriorYear(
     seeds,
@@ -102,11 +122,11 @@ export function priorYearVerified(
     checked.notes ?? {},
     CHECKED,
   ).map((r) => {
-    const own = checked.regimeSource?.[r.regime ?? ""];
+    const citation = checked.regimeSource?.[r.regime ?? ""] ?? checked.source?.[r.employmentType];
     return {
       ...r,
-      sourceUrl: own?.url ?? checked.sourceUrl?.[r.employmentType] ?? r.sourceUrl,
-      sourceName: own?.name ?? checked.sourceName?.[r.employmentType] ?? r.sourceName,
+      sourceUrl: citation?.url ?? r.sourceUrl,
+      sourceName: citation?.name ?? r.sourceName,
       status: "verified" as const,
       verifiedAt: checked.verifiedAt,
     };

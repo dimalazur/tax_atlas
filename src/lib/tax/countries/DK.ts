@@ -239,12 +239,10 @@ export const DK: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": dkParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: bothTypes(
-        "https://skm.dk/tal-og-metode/satser/regulering-af-beloebsgraenser/beloebsgraenser-i-skattelovgivningen-der-reguleres-efter-personskattelovens-20-2023-2024",
-      ),
-      sourceName: bothTypes(
-        "Skatteministeriet — beløbsgrænser reguleret efter personskattelovens § 20, 2023-2024",
-      ),
+      source: bothTypes({
+        url: "https://skm.dk/tal-og-metode/satser/regulering-af-beloebsgraenser/beloebsgraenser-i-skattelovgivningen-der-reguleres-efter-personskattelovens-20-2023-2024",
+        name: "Skatteministeriet — beløbsgrænser reguleret efter personskattelovens § 20, 2023-2024",
+      }),
       notes: {
         "": [
           "Municipal and church rates are carried over from the current year rather than transcribed for 2024; what the state charges beside them — 12.01% bottom tax, 15% top tax and the 52.07% ceiling on the two together — is 2024's own and unchanged.",

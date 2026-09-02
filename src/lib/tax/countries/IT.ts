@@ -406,14 +406,15 @@ export const IT: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": itParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-12-30;216",
-        self_employed:
-          "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2024.01.gestione-separata-le-aliquote-contributive-per-il-2024.html",
-      },
-      sourceName: {
-        employee: "d.lgs. 216/2023 — scaglioni e detrazione di lavoro dipendente per il 2024",
-        self_employed: "INPS, circolare 24/2024 — gestione separata, aliquote e massimale 2024",
+      source: {
+        employee: {
+          url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-12-30;216",
+          name: "d.lgs. 216/2023 — scaglioni e detrazione di lavoro dipendente per il 2024",
+        },
+        self_employed: {
+          url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2024.01.gestione-separata-le-aliquote-contributive-per-il-2024.html",
+          name: "INPS, circolare 24/2024 — gestione separata, aliquote e massimale 2024",
+        },
       },
       notes: {
         "": [

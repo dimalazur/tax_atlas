@@ -263,10 +263,10 @@ export const SE: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": seParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: bothTypes(
-        "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
-      ),
-      sourceName: bothTypes("Skatteverket — belopp och procent, inkomstår 2024"),
+      source: bothTypes({
+        url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2024.4.7da1d2e118be03f8e4f4a88.html",
+        name: "Skatteverket — belopp och procent, inkomstår 2024",
+      }),
       notes: {
         "": [
           "The jobbskatteavdrag climbed at 16.43% rather than 19.9% above 3.24 price base amounts in 2024, stopped at 2.608 rather than 2.776, and was still withdrawn again at 3% of income over 13.54 price base amounts — a taper abolished from 2025.",

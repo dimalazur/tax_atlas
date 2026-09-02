@@ -144,12 +144,12 @@ export const BG: CountryModule = {
   calculator: calcBG,
   rules: [...rules2025, ...priorYearVerified(rules2025, { "": bgParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: bothTypes("https://nssi.bg/wp-content/uploads/zbdoo-2024.pdf"),
       // the budget act is where both bounds are set, and it is not the NRA's —
       // so the name cannot be carried over from the current year's rows
-      sourceName: bothTypes(
-        "Закон за бюджета на държавното обществено осигуряване за 2024 г. (ДВ, бр. 106/2023) — осигурителен доход",
-      ),
+      source: bothTypes({
+        url: "https://nssi.bg/wp-content/uploads/zbdoo-2024.pdf",
+        name: "Закон за бюджета на държавното обществено осигуряване за 2024 г. (ДВ, бр. 106/2023) — осигурителен доход",
+      }),
       notes: {
         "": [
           "Both bounds stood at BGN 3,750 and BGN 933 for the whole of 2024; the rises to 4,130 and 1,077 came on 1 April 2025, so no mid-year figure had to be chosen for this year.",

@@ -215,14 +215,15 @@ export const MT: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": mtParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://mtca.gov.mt/personal-tax/tax-rates/tax-ratesindividuals/2024",
-        self_employed:
-          "https://mtca.gov.mt/personal-tax/fss/social-security-contribution-rates/class-2---social-security-contribution-rates/2024",
-      },
-      sourceName: {
-        employee: "Malta Tax and Customs Administration",
-        self_employed: "Malta Tax and Customs Administration",
+      source: {
+        employee: {
+          url: "https://mtca.gov.mt/personal-tax/tax-rates/tax-ratesindividuals/2024",
+          name: "Malta Tax and Customs Administration",
+        },
+        self_employed: {
+          url: "https://mtca.gov.mt/personal-tax/fss/social-security-contribution-rates/class-2---social-security-contribution-rates/2024",
+          name: "Malta Tax and Customs Administration",
+        },
       },
       notes: {
         "": [

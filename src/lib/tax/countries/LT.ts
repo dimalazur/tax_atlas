@@ -241,13 +241,18 @@ export const LT: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": ltParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokescio-pakeitimai-nuo-2024-m.",
-        self_employed: "https://sodra.lt/imokos/vykdau-individualia-veikla",
-      },
       // the contribution ceilings and bases are Sodra's to publish, not the tax
       // inspectorate's, and the 2024 rule links where they are
-      sourceName: { self_employed: "Valstybinio socialinio draudimo fondo valdyba (Sodra)" },
+      source: {
+        employee: {
+          url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokescio-pakeitimai-nuo-2024-m.",
+          name: "VMI — gyventojų pajamų mokesčio pakeitimai nuo 2024 m.",
+        },
+        self_employed: {
+          url: "https://sodra.lt/imokos/vykdau-individualia-veikla",
+          name: "Valstybinio socialinio draudimo fondo valdyba (Sodra)",
+        },
+      },
       notes: {
         "": [
           "Both ceilings follow the €1,902.70 average wage announced for 2024 — the 32% rate and the employee's contributions at sixty times it, a trade's at forty-three.",

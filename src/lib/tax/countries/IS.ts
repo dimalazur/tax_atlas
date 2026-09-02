@@ -208,10 +208,12 @@ export const IS: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": isParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: bothTypes("https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/"),
       // the year's own page, which is why the name has to move with the URL:
       // 446.136 and 1.252.501 a month at 31,48 / 37,98 / 46,28
-      sourceName: bothTypes("Skatturinn — skattþrep í staðgreiðslu 2024"),
+      source: bothTypes({
+        url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
+        name: "Skatturinn — skattþrep í staðgreiðslu 2024",
+      }),
     }),
   ],
   content: {

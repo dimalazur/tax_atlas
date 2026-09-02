@@ -285,10 +285,10 @@ export const PT: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": ptParams2024, ifici: ptIficiParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: bothTypes(
-        "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202412.aspx",
-      ),
-      sourceName: bothTypes("art. 68.º CIRS na redação da Lei n.º 33/2024, de 7 de agosto"),
+      source: bothTypes({
+        url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202412.aspx",
+        name: "art. 68.º CIRS na redação da Lei n.º 33/2024, de 7 de agosto",
+      }),
       // the IFICI rate replaces the scale, so Lei 33/2024 says nothing about
       // it; the only figure that moved for that regime is the dedução
       // específica, which art. 25.º sets

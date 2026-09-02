@@ -126,27 +126,37 @@ describe("buildSeedDocuments over the real seed data", () => {
     expect(frontDoors).toEqual([]);
   });
 
-  // A prior year takes its source from the current year's rule unless the
-  // country overrides it, and `priorYearVerified` overrides the URL and the
-  // name separately — so repointing only the URL leaves 2024 wearing a name
-  // written for 2025's document. An inherited name is fine where it names an
+  // A prior year takes its citation from the current year's rule unless the
+  // country gives it one of its own, so a name written for 2025's document can
+  // end up over a 2024 rule. An inherited name is fine where it names an
   // authority or a standing statute, which is true of both years; what it may
   // never do is carry a year later than the rule's own, because a publication
-  // named for 2025 is not the one a 2024 link reaches. The lookback is the
+  // named for 2025 is not one a 2024 rule should be citing. The lookback is the
   // point: "Legea 227/2015" and "Zákon č. 586/1992 Sb." are the law itself.
-  it("never lets a prior year inherit a name dated later than the year it describes", () => {
+  //
+  // This asks nothing about the link. An earlier version only looked where the
+  // URL had moved, on the reasoning that an unmoved link is the same document
+  // and keeps its own name — but that is the case where the name is most
+  // plainly wrong, because a 2024 rule left on a "bijdragennota 2025" is citing
+  // a document written about the other year, not merely mislabelling one.
+  //
+  // Two names read later on purpose, because two countries date a document by
+  // something other than the income it taxes, and both say so in the name
+  // itself. No test can tell those from a stale one by reading — that is why
+  // they are written down here rather than pattern-matched around.
+  const DATED_BY_SOMETHING_ELSE: Record<string, string> = {
+    "AT::employee": "the 2025 edition of the Steuerbuch, for the 2024 assessment — it says Veranlagung 2024",
+    "BE::employee": "aanslagjaar 2025 is Belgium's name for income year 2024, which is this rule's year",
+  };
+
+  it("never lets a prior year carry a name dated later than the year it describes", () => {
     const key = (r: TaxRuleDoc) => `${r.countryCode}:${r.regime ?? ""}:${r.employmentType}`;
-    const currentYear = new Map(
-      docs.rules.filter((r) => r.taxYear !== PRIOR_TAX_YEAR).map((r) => [key(r), r]),
-    );
     const borrowed = docs.rules
-      .filter((r) => r.taxYear === PRIOR_TAX_YEAR)
-      .filter((r) => {
-        const sibling = currentYear.get(key(r));
-        if (!sibling || sibling.sourceUrl === r.sourceUrl) return false;
-        if (sibling.sourceName !== r.sourceName) return false;
-        return [...r.sourceName.matchAll(/\b(\d{4})\b/g)].some((m) => Number(m[1]) > r.taxYear);
-      })
+      .filter((r) => r.taxYear === PRIOR_TAX_YEAR && !DATED_BY_SOMETHING_ELSE[key(r)])
+      .filter((r) =>
+        // a year, not any four digits: Luxembourg cites projet de loi 8343
+        [...r.sourceName.matchAll(/\b(20\d{2})\b/g)].some((m) => Number(m[1]) > r.taxYear),
+      )
       .map((r) => `${key(r)} — ${r.sourceName}`);
     expect(borrowed).toEqual([]);
   });

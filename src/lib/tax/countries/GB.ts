@@ -214,9 +214,11 @@ export const GB: CountryModule = {
       },
       // the current year's self-employed page shows only the current year; the
       // rates publication is the one that keeps the older tables
-      sourceUrl: {
-        self_employed:
-          "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+      source: {
+        self_employed: {
+          url: "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",
+          name: "HM Revenue & Customs — rates and allowances: National Insurance contributions",
+        },
       },
     }),
   ],

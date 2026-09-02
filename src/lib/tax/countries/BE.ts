@@ -271,13 +271,19 @@ export const BE: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": beParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee:
-          "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
-      },
-      sourceName: {
-        employee:
-          "Belgisch Staatsblad — bericht automatische indexering inzake inkomstenbelastingen, aanslagjaar 2025",
+      source: {
+        employee: {
+          url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
+          name: "Belgisch Staatsblad — bericht automatische indexering inzake inkomstenbelastingen, aanslagjaar 2025",
+        },
+        // The same page as the current year's, because RSVZ keeps one and
+        // revises it — but not the same name: "bijdragennota 2025" is a
+        // document about the other year, and inheriting it left a 2024 rule
+        // citing one. What the page is called is all either year can claim.
+        self_employed: {
+          url: "https://www.rsvz.be/nl/publicaties/sociale-bijdragen",
+          name: "RSVZ — bedragen van de sociale bijdragen voor zelfstandigen",
+        },
       },
       notes: {
         "": [

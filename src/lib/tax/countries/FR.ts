@@ -191,13 +191,15 @@ export const FR: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": frBase2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://bofip.impots.gouv.fr/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20250414",
-        self_employed: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000049620955",
-      },
-      sourceName: {
-        employee: "BOI-IR-LIQ-20-10 — barème pour l'imposition des revenus de l'année 2024",
-        self_employed: "Décret n° 2024-484 du 30 mai 2024 — cotisations du micro-entrepreneur",
+      source: {
+        employee: {
+          url: "https://bofip.impots.gouv.fr/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20250414",
+          name: "BOI-IR-LIQ-20-10 — barème pour l'imposition des revenus de l'année 2024",
+        },
+        self_employed: {
+          url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000049620955",
+          name: "Décret n° 2024-484 du 30 mai 2024 — cotisations du micro-entrepreneur",
+        },
       },
       notes: {
         "": [
