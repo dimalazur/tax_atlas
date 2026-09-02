@@ -58,9 +58,19 @@ interface Countersigned {
   published: Figure;
   /** the document and the article inside it, precise enough to look the number up */
   source: string;
-  /** where that authority publishes; a deep link where one exists, its own site where not */
+  /** the document itself: a deep link, never an authority's front door */
   url: string;
 }
+
+/**
+ * The same row, for a figure whose own authority publishes something else:
+ * `published` is what the document says *instead of* what we ship. It cannot be
+ * signed — a countersignature quoting a number its document contradicts is the
+ * defect this file exists to catch — but the divergence is a fact about the
+ * world too, and one that should fail here the day somebody resolves it, so the
+ * row can go back where it belongs.
+ */
+type Diverging = Countersigned;
 
 interface CountryCheck {
   code: string;
@@ -74,6 +84,8 @@ interface CountryCheck {
   /** every key of that section a row below accounts for */
   covers: string[];
   rows: Countersigned[];
+  /** the figures this country cannot sign, and what its authority says instead */
+  diverging?: Diverging[];
 }
 
 const selfEmployedRule = (code: string, regime?: string, taxYear = 2025) => {
@@ -423,11 +435,14 @@ const checks: CountryCheck[] = [
         url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legge:2020-02-05;3",
       },
       {
-        parameter: "Aliquota contributiva a carico del lavoratore dipendente",
+        parameter: "Aliquota IVS a carico del lavoratore dipendente, 2024",
+        // la circolare che spiega l'esonero del 2024 lo calcola proprio su
+        // questa quota, e per farlo la scrive: 9,19% nei periodi di paga 2024
         seeded: it24.employeeSocialRate,
         published: 0.0919,
-        source: "INPS — aliquota IVS a carico del dipendente, invariata nel 2024",
-        url: "https://www.inps.it/",
+        source:
+          "INPS, circolare 11/2024 — «la quota di contribuzione IVS a carico del lavoratore sia pari al 9,19%»",
+        url: "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2024.01.circolare-numero-11-del-16-01-2024_14436.html",
       },
       // Le tre tabelle regionali del 2024 sono quelle del 2025, ma sono state
       // lette per l'anno d'imposta 2024 e non trascinate dall'anno corrente —
@@ -529,15 +544,17 @@ const checks: CountryCheck[] = [
         parameter: "Cotisation pension de l'indépendant 2024 — les deux parts",
         seeded: lu24.selfEmployed.pensionRate,
         published: 0.16,
-        source: "Code de la sécurité sociale art. 170, inchangé en 2024",
-        url: "https://ccss.public.lu/",
+        source: "CCSS, avis aux non-salariés du 16.03.2024 — taux au 01.01.2024, «Assurance pension 16,00 %»",
+        url: "https://ccss.public.lu/dam-assets/publications/2024/ccss-20240316-avis-60-fr-de.pdf",
       },
       {
         parameter: "Cotisation maladie de l'indépendant 2024",
+        // l'avis imprime les deux lignes séparément: 6,10% est notre somme
         seeded: lu24.selfEmployed.healthRate,
         published: 0.061,
-        source: "Code de la sécurité sociale art. 32, inchangé en 2024",
-        url: "https://ccss.public.lu/",
+        source:
+          "CCSS, avis aux non-salariés du 16.03.2024 — maladie-maternité 5,60% et majoration de 0,50% pour prestations en espèces",
+        url: "https://ccss.public.lu/dam-assets/publications/2024/ccss-20240316-avis-60-fr-de.pdf",
       },
       {
         parameter: "Salaire social minimum mensuel 2024, travailleur non qualifié",
@@ -719,8 +736,9 @@ const checks: CountryCheck[] = [
         parameter: "Taxa contributiva do trabalhador e da entidade empregadora",
         seeded: [pt24.employeeSocialRate, pt24.employerRate],
         published: [0.11, 0.2375],
-        source: "Código Contributivo, art. 53.º — inalteradas em 2024",
-        url: "https://www.seg-social.pt/",
+        source:
+          "Código dos Regimes Contributivos, art. 53.º — «34,75 %, cabendo 23,75 % à entidade empregadora e 11 % ao trabalhador», artigo sem alterações desde 2009",
+        url: "https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2009-34514575-43543475",
       },
     ],
   },
@@ -977,11 +995,24 @@ const checks: CountryCheck[] = [
         url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
       },
       {
-        parameter: "Werknemersbijdrage sociale zekerheid en basisvoet van de werkgever",
-        seeded: [be24.socialRate, be24.employerRate],
-        published: [0.1307, 0.25],
-        source: "RSZ — 13,07 % werknemersbijdrage en de basiswerkgeversbijdrage, ongewijzigd in 2024",
-        url: "https://www.socialsecurity.be/",
+        parameter: "Werknemersbijdrage sociale zekerheid 2024",
+        // de instructies dragen het kwartaal waarop ze slaan, maar tellen de
+        // werknemersbijdrage niet op: 7,50 + 3,55 + 1,15 + 0,87 is onze som
+        seeded: be24.socialRate,
+        published: 0.1307,
+        source:
+          "RSZ, administratieve instructies 2024/1 — werknemersbijdragen 7,50 % pensioenen, 3,55 % ziekte en invaliditeit, 1,15 % geneeskundige verzorging, 0,87 % werkloosheid",
+        url: "https://www.socialsecurity.be/employer/instructions/dmfa/nl/2024-1/instructions/socialsecuritycontributions/contributions.html",
+      },
+      {
+        parameter: "Basiswerkgeversbijdrage van de private profitsector",
+        // de instructies rekenen met 24,92 % en houden de structurele
+        // vermindering apart; 25 % is het vaste percentage waarin de RSZ ze
+        // al heeft verwerkt, en het percentage dat het model draagt
+        seeded: be24.employerRate,
+        published: 0.25,
+        source: "RSZ — «De werkgeversbijdrage bedraagt voor de private profitsector 25%»",
+        url: "https://www.socialsecurity.be/site_nl/employer/infos/employers_nsso/which-contributions.htm",
       },
     ],
   },
@@ -1277,25 +1308,29 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Cotisation pension de l'indépendant — les deux parts",
+        // l'indépendant porte les deux parts, mais l'avis n'imprime que le
+        // taux global: le partage 8% + 8% est notre lecture, pas la sienne
         seeded: lu.selfEmployed.pensionRate,
         published: 0.16,
-        source: "Code de la sécurité sociale art. 170 — 8% assuré et 8% employeur, à charge de l'indépendant",
-        url: "https://ccss.public.lu/",
+        source: "CCSS, avis aux non-salariés du 14.03.2025 — taux au 01.01.2025, «Assurance pension 16,00 %»",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250314-avis-60-fr-de.pdf",
       },
       {
         parameter: "Cotisation maladie de l'indépendant — en nature et en espèces",
         // 5.60% in kind and 0.50% in cash, both halves together
         seeded: lu.selfEmployed.healthRate,
         published: 0.061,
-        source: "Code de la sécurité sociale art. 32 — taux applicables aux non-salariés",
-        url: "https://ccss.public.lu/",
+        source:
+          "CCSS, avis aux non-salariés du 14.03.2025 — maladie-maternité 5,60% et majoration de 0,50% pour prestations en espèces",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250314-avis-60-fr-de.pdf",
       },
       {
         parameter: "Salaire social minimum mensuel, travailleur non qualifié",
         seeded: lu.selfEmployed.minimumBaseMonthly,
         published: 2703.74,
-        source: "Paramètres sociaux valables au 1er mai 2025 (indice 968,04)",
-        url: "https://ccss.public.lu/",
+        source:
+          "CCSS, avis aux employeurs du 11.07.2025 — «Minimum cotisable 18 ans et plus non qualifié (SSM) 2.703,74 €», indice 968,04",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250711-avis-80-99-fr-de.pdf",
       },
       {
         parameter: "Tarif de base 2025 — limites des tranches",
@@ -1362,24 +1397,30 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Cotisations du salarié — pension et maladie",
+        // l'avis imprime la maladie en deux lignes, 2,80% et 0,25%: 3,05%
+        // est la somme que le paramètre porte
         seeded: [lu.pensionRate, lu.healthRate],
         published: [0.08, 0.0305],
-        source: "CCSS — 8% pension, 2,80% maladie en nature et 0,25% en espèces",
-        url: "https://ccss.public.lu/",
+        source:
+          "CCSS, avis aux employeurs du 17.01.2025 — part assuré: pension 8,00%, maladie 2,80%, majoration 0,25%",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250117-avis-80-99-fr-de.pdf",
       },
       {
-        parameter: "Assurance dépendance — taux et abattement mensuel",
-        seeded: [lu.dependency.rate, lu.dependency.abatementMonthly],
-        published: [0.014, 675.93],
-        source: "Code de la sécurité sociale art. 378 — abattement d'un quart du SSM",
-        url: "https://ccss.public.lu/",
+        parameter: "Abattement mensuel de l'assurance dépendance — un quart du SSM",
+        // le taux de 1,40% est dans l'avis de janvier, l'abattement dans
+        // celui de juillet: une ligne par document, chacune avec le sien
+        seeded: lu.dependency.abatementMonthly,
+        published: 675.93,
+        source:
+          "CCSS, avis aux employeurs du 11.07.2025 — «un abattement correspondant à ¼ du salaire social minimum (675,93 EUR)»",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250711-avis-80-99-fr-de.pdf",
       },
       {
-        parameter: "Plafond cotisable mensuel — cinq fois le salaire social minimum",
-        seeded: lu.ceilingMonthly,
-        published: 13518.7,
-        source: "Paramètres sociaux valables au 1er mai 2025 (indice 968,04)",
-        url: "https://ccss.public.lu/",
+        parameter: "Taux de l'assurance dépendance",
+        seeded: lu.dependency.rate,
+        published: 0.014,
+        source: "CCSS, avis aux employeurs du 17.01.2025 — «Assurance dépendance 1,40 %»",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250117-avis-80-99-fr-de.pdf",
       },
       {
         parameter: "Frais d'obtention et dépenses spéciales forfaitaires",
@@ -1398,8 +1439,21 @@ const checks: CountryCheck[] = [
           lu.employer.mutual,
         ],
         published: [0.08, 0.0305, 0.007, 0.0014, 0.0007],
-        source: "CCSS — taux 2025; la mutualité varie de 0,07% à 2,64% selon la classe de risque",
-        url: "https://ccss.public.lu/",
+        source:
+          "CCSS, avis aux employeurs du 17.01.2025 — part employeur: pension 8,00%, maladie 2,80% + 0,25%, accident 0,700%, santé au travail 0,14%, mutualité classe 1 0,07%",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250117-avis-80-99-fr-de.pdf",
+      },
+    ],
+    diverging: [
+      {
+        parameter: "Plafond cotisable mensuel — cinq fois le salaire social minimum",
+        // 279,30 × 5 × 968,04/100 côté CCSS, l'indice appliqué avant l'arrondi;
+        // cinq fois le SSM déjà arrondi côté paramètre. Deux centimes d'écart,
+        // et une signature de moins tant qu'ils ne sont pas réconciliés.
+        seeded: lu.ceilingMonthly,
+        published: 13518.68,
+        source: "CCSS, avis aux employeurs du 11.07.2025 — «Maximum cotisable (5 x SSM) 13.518,68 €»",
+        url: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250711-avis-80-99-fr-de.pdf",
       },
     ],
   },
@@ -1483,8 +1537,9 @@ const checks: CountryCheck[] = [
         parameter: "Self-employed General Healthcare System contribution",
         seeded: cy.selfEmployed.ghsRate,
         published: 0.04,
-        source: "General Healthcare System Law 89(I)/2001, as amended — full implementation rates",
-        url: "https://www.gesy.org.cy/",
+        source:
+          "Health Insurance Organisation, GHS financing — «Self-employed | 2,55% | 4,00%», the full-implementation rate set by the General Healthcare System (Amending) Law of 2017",
+        url: "https://www.gesy.org.cy/en-us/hiofinancing",
       },
       {
         parameter: "Income tax bands",
@@ -1531,8 +1586,9 @@ const checks: CountryCheck[] = [
         parameter: "Annual income ceiling for GHS contributions",
         seeded: cy.ghsCeiling,
         published: 180000,
-        source: "General Healthcare System Law 89(I)/2001, as amended",
-        url: "https://www.gesy.org.cy/",
+        source:
+          "Health Insurance Organisation, GHS financing — «the total maximum annual amount on which contributions will be paid is € 180,000»",
+        url: "https://www.gesy.org.cy/en-us/hiofinancing",
       },
       {
         parameter: "Cap on the deduction for contributions — one fifth of income",
@@ -1656,57 +1712,78 @@ const checks: CountryCheck[] = [
         // 180.58 pension + 5.82 sickness in cash + 58.25 in kind
         seeded: gr.selfEmployed.contributionMonthly,
         published: 244.65,
-        source: "Εγκύκλιος e-ΕΦΚΑ — αναπροσαρμογή εισφορών 2025 κατά 2,7%",
-        url: "https://www.efka.gov.gr/",
+        source:
+          "Εγκύκλιος e-ΕΦΚΑ 2/2025 — 1η ασφαλιστική κατηγορία, «180,58 5,82 58,25 244,65», εισφορές 2025 προσαυξημένες κατά 2,7%",
+        url: "https://www.e-efka.gov.gr/sites/default/files/2025-01/%CE%95%CE%B3%CE%BA%CF%8D%CE%BA%CE%BB%CE%B9%CE%BF%CF%82%202-2025.pdf",
       },
       {
         parameter: "Εισφορά ανεργίας μη μισθωτών, μηνιαίως",
         seeded: gr.selfEmployed.unemploymentMonthly,
         published: 10,
-        source: "Εγκύκλιος e-ΕΦΚΑ — πρόσθετη εισφορά υπέρ ανεργίας σε κάθε κατηγορία",
-        url: "https://www.efka.gov.gr/",
+        source:
+          "Εγκύκλιος e-ΕΦΚΑ 2/2025 — «συνεισπράττονται επιπλέον εισφορές υπέρ του Κλάδου Ανεργίας (ΟΑΕΔ) ύψους 10€»",
+        url: "https://www.e-efka.gov.gr/sites/default/files/2025-01/%CE%95%CE%B3%CE%BA%CF%8D%CE%BA%CE%BB%CE%B9%CE%BF%CF%82%202-2025.pdf",
       },
       {
         parameter: "Κλίμακα φορολογίας εισοδήματος — όρια κλιμακίων",
         seeded: gr.brackets.map((b) => b.upTo),
         published: [10000, 20000, 30000, 40000, null],
-        source: "άρθρο 15 παρ. 1 ν. 4172/2013",
-        url: "https://www.aade.gr/",
+        source:
+          "ΑΑΔΕ, Εγχειρίδιο ερωτήσεων-απαντήσεων (Μάιος 2026) — κλίμακα φορολογικού έτους 2025, άρθρο 15 παρ. 1 ν. 4172/2013",
+        url: "https://www.aade.gr/sites/default/files/2026-05/egxeiridio_erotiseon_apantiseon_forologias_may_2026_0.pdf",
       },
       {
         parameter: "Κλίμακα φορολογίας εισοδήματος — συντελεστές",
         seeded: gr.brackets.map((b) => b.rate),
         published: [0.09, 0.22, 0.28, 0.36, 0.44],
-        source: "άρθρο 15 παρ. 1 ν. 4172/2013",
-        url: "https://www.aade.gr/",
+        source:
+          "ΑΑΔΕ, Εγχειρίδιο ερωτήσεων-απαντήσεων (Μάιος 2026) — πέντε κλιμάκια με ανώτερο συντελεστή 44% πάνω από 40.000 ευρώ, φορολογικό έτος 2025",
+        url: "https://www.aade.gr/sites/default/files/2026-05/egxeiridio_erotiseon_apantiseon_forologias_may_2026_0.pdf",
       },
       {
         parameter: "Μείωση φόρου κατά αριθμό εξαρτώμενων τέκνων",
         seeded: gr.credit.amounts,
         published: [777, 900, 1120, 1340, 1580, 1780],
-        source: "άρθρο 16 παρ. 1 ν. 4172/2013",
-        url: "https://www.aade.gr/",
+        source:
+          "ΑΑΔΕ, Εγχειρίδιο ερωτήσεων-απαντήσεων (Μάιος 2026) — άρθρο 16 παρ. 1 ν. 4172/2013, από 777 έως 1.780 ευρώ",
+        url: "https://www.aade.gr/sites/default/files/2026-05/egxeiridio_erotiseon_apantiseon_forologias_may_2026_0.pdf",
       },
       {
         parameter: "Όριο και ρυθμός περιορισμού της μείωσης φόρου",
         seeded: [gr.credit.reduceFrom, gr.credit.reducePer, gr.credit.reduceBy],
         published: [12000, 1000, 20],
-        source: "άρθρο 16 παρ. 2 ν. 4172/2013 — 20 ευρώ ανά 1.000 ευρώ άνω των 12.000",
-        url: "https://www.aade.gr/",
+        source:
+          "ΑΑΔΕ, Εγχειρίδιο ερωτήσεων-απαντήσεων (Μάιος 2026) — άρθρο 16 παρ. 2 ν. 4172/2013, 20 ευρώ ανά 1.000 ευρώ άνω των 12.000",
+        url: "https://www.aade.gr/sites/default/files/2026-05/egxeiridio_erotiseon_apantiseon_forologias_may_2026_0.pdf",
       },
       {
-        parameter: "Ποσοστά εισφορών μισθωτού και εργοδότη από 1.1.2025",
-        seeded: [gr.employeeRate, gr.employerRate],
-        published: [0.13367, 0.2179],
-        source: "e-ΕΦΚΑ — μείωση κατά μία ποσοστιαία μονάδα από 1.1.2025",
-        url: "https://www.efka.gov.gr/",
+        parameter: "Ποσοστό εισφοράς εργοδότη από 1.1.2025",
+        seeded: gr.employerRate,
+        published: 0.2179,
+        source:
+          "Εγκύκλιος e-ΕΦΚΑ 38/2024 — ΚΠΚ 101 (ΜΙΚΤΑ, ΙΚΑ-ΤΕΑΜ), «13,37 21,79 35,16», ισχύς από 1/1/2025",
+        url: "https://www.e-efka.gov.gr/sites/default/files/2024-12/%CE%95%CE%93%CE%9A.%2038_2024_%CE%9C%CE%95%CE%99%CE%A9%CE%A3%CE%97%20%CE%91%CE%A3%CE%A6.%20%CE%95%CE%99%CE%A3%CE%A6%CE%9F%CE%A1%CE%A9%CE%9D%20%CE%99%CE%94%CE%99%CE%A9%CE%A4.%20%CE%94%CE%99%CE%9A%CE%91%CE%99%CE%9F%CE%A5%202025%20%28971%CE%A546%CE%9C%CE%91%CE%A0%CE%A3-348%29.pdf",
       },
       {
         parameter: "Ανώτατο όριο ασφαλιστέων αποδοχών, μηνιαίως",
         seeded: gr.socialCeilingMonthly,
         published: 7572.62,
-        source: "Εγκύκλιος e-ΕΦΚΑ — ανώτατο όριο για το 2025",
-        url: "https://www.efka.gov.gr/",
+        source:
+          "Εγκύκλιος e-ΕΦΚΑ 3/2025 — «διαμορφώνεται … από 01.01.2025, στο ποσό των 7.572,62 ευρώ (€) μηνιαίως»",
+        url: "https://www.e-efka.gov.gr/sites/default/files/2025-02/EGK_3_2025.pdf",
+      },
+    ],
+    diverging: [
+      {
+        parameter: "Ποσοστό εισφοράς μισθωτού από 1.1.2025",
+        // η εγκύκλιος τυπώνει 13,37% και οι κλάδοι της το επιβεβαιώνουν στο
+        // άθροισμα: 6,67 + 1,65 + 0,40 + 1,20 + 0,10 + 0,35 + 3,00. Τα τρία
+        // χιλιοστά που κρατά ο κανόνας μας δεν τα δημοσιεύει κανείς
+        seeded: gr.employeeRate,
+        published: 0.1337,
+        source:
+          "Εγκύκλιος e-ΕΦΚΑ 38/2024 — ΚΠΚ 101 (ΜΙΚΤΑ, ΙΚΑ-ΤΕΑΜ), «13,37 21,79 35,16», ισχύς από 1/1/2025",
+        url: "https://www.e-efka.gov.gr/sites/default/files/2024-12/%CE%95%CE%93%CE%9A.%2038_2024_%CE%9C%CE%95%CE%99%CE%A9%CE%A3%CE%97%20%CE%91%CE%A3%CE%A6.%20%CE%95%CE%99%CE%A3%CE%A6%CE%9F%CE%A1%CE%A9%CE%9D%20%CE%99%CE%94%CE%99%CE%A9%CE%A4.%20%CE%94%CE%99%CE%9A%CE%91%CE%99%CE%9F%CE%A5%202025%20%28971%CE%A546%CE%9C%CE%91%CE%A0%CE%A3-348%29.pdf",
       },
     ],
   },
@@ -2207,8 +2284,9 @@ const checks: CountryCheck[] = [
         parameter: "Minimali mėnesinė alga, nuo kurios PSD mokama bet kokiu atveju",
         seeded: lt.selfEmployed.minimumHealthBaseMonthly,
         published: 1038,
-        source: "LRV 2024 m. nutarimas dėl MMA nuo 2025 m. sausio 1 d.",
-        url: "https://socmin.lrv.lt/",
+        source:
+          "LRV 2024-08-28 nutarimas Nr. 709 — «Patvirtinti 2025 metais taikomą … minimaliąją mėnesinę algą – 1038 eurus»",
+        url: "https://e-seimas.lrs.lt/portal/legalAct/lt/TAD/0eccee1365fc11efad96fef38de4d94a",
       },
       {
         parameter: "Valstybinio socialinio draudimo įmoka (VSD)",
@@ -2229,15 +2307,17 @@ const checks: CountryCheck[] = [
         parameter: "Darbuotojo VSD įmokų „lubos“ — 60 VDU",
         seeded: lt.socialCeiling,
         published: 126532.8,
-        source: "Sodra — 60 × 2 108,88 Eur VDU, 2025 m.",
-        url: "https://sodra.lt/",
+        source: "VMI, GPM ir Sodros lentelė 2025 m. — «2025 m. 1 VDU – 2 108,88 Eur; 60 VDU – 126 532,80 Eur»",
+        url: "https://www.vmi.lt/evmi/documents/20142/391008/Lentel%C4%97_GPM_Sodra_2025m.pdf",
       },
       {
         parameter: "Darbdavio įmokos pagal neterminuotą sutartį",
+        // 1,77% yra I nelaimingų atsitikimų grupės suma: nedarbo 1,31 +
+        // nelaimingų atsitikimų 0,14 + garantinis 0,16 + ilgalaikio darbo 0,16
         seeded: lt.employerRate,
         published: 0.0177,
-        source: "Sodra — 2025 m. įmokų tarifai draudėjams",
-        url: "https://sodra.lt/",
+        source: "Sodra — 2025 m. įmokų tarifai draudėjams, neterminuota darbo sutartis, I grupė",
+        url: "https://sodra.lt/imoku-tarifai/imoku-tarifai-taikomi-uz-samdomus-darbuotojus",
       },
       {
         parameter: "Neapmokestinamasis pajamų dydis — didžiausias mėnesio dydis",
@@ -2575,10 +2655,14 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Aliquota IVS a carico del lavoratore dipendente, 2025",
+        // l'aliquota del FPLD non si rinnova ogni anno: si legge dove l'INPS
+        // la scrive per esteso, e nessuna norma del 2025 l'ha toccata — la
+        // l. 207/2024 ha soppresso l'esonero, non la quota su cui si applicava
         seeded: it25.employeeSocialRate,
         published: 0.0919,
-        source: "INPS, circolare 108/2025, allegato 1 — 33% del FPLD, di cui 9,19% al lavoratore",
-        url: "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/07/Circolare_14972/Allegati/16189_Circolare-numero-108-del-02-07-2025_Allegato-n-1.pdf",
+        source:
+          "INPS, circolare 82/2022 — IVS del FPLD al 33%, «di cui il 23,81% a carico del datore di lavoro e il 9,19% a carico del lavoratore»",
+        url: "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2022.07.circolare-numero-82-del-14-07-2022_13885.html",
       },
       {
         parameter: "Addizionale regionale 2025 — Lombardia",
@@ -2913,8 +2997,9 @@ const checks: CountryCheck[] = [
         // figure that applies is the aanslagjaar 2025 one
         seeded: be.childTaxCredit,
         published: 550,
-        source: "Circulaire 2026/C/6 over de bevriezing van de indexering van fiscale uitgaven",
-        url: "https://financien.belgium.be/",
+        source:
+          "FOD Financiën — «1 kind ten laste Maximum 550 euro», bedragen «van toepassing op de inkomsten van 2025 en 2026 vanwege de bevriezing van de indexering»",
+        url: "https://fin.belgium.be/nl/particulieren/belastingaangifte/persoonlijke-situatie/personen-ten-laste/kinderen",
       },
     ],
   },
@@ -3087,8 +3172,9 @@ const checks: CountryCheck[] = [
         parameter: "Нормативно признати разходи, свободни професии",
         seeded: bg.selfEmployed.expenseRate,
         published: 0.25,
-        source: "чл. 29 ал. 1 т. 3 ЗДДФЛ",
-        url: "https://nra.bg/",
+        source:
+          "НАП, свободни професии — «Нормативно признатите разходи са 25%, за доходи от упражняване на свободна професия» (чл. 29, ал. 1, т. 3 ЗДДФЛ)",
+        url: "https://nra.bg/wps/portal/nra/taxes/godishen-danak-varhu-dohdite/svobodni-profesii",
       },
       {
         parameter: "Минимален месечен осигурителен доход за самоосигуряващите се, от 1 април 2025",
@@ -3131,8 +3217,9 @@ const checks: CountryCheck[] = [
         parameter: "Данъчна ставка",
         seeded: bg.rate,
         published: 0.1,
-        source: "чл. 48 ЗДДФЛ",
-        url: "https://nra.bg/",
+        source:
+          "НАП, свободни професии — «Размерът на данъка върху общата годишна данъчна основа е 10%» (чл. 48, ал. 1 ЗДДФЛ)",
+        url: "https://nra.bg/wps/portal/nra/taxes/godishen-danak-varhu-dohdite/svobodni-profesii",
       },
     ],
   },
@@ -3282,15 +3369,17 @@ const checks: CountryCheck[] = [
         // 9% of 60%, 100% and 180% of 8,549.18 zł, the Q4 2024 average wage
         seeded: ryczalt.healthTiers.map((t) => t.monthly),
         published: [461.66, 769.43, 1384.97],
-        source: "Obwieszczenie Prezesa GUS z 22 stycznia 2025 r. + art. 81 ustawy zdrowotnej",
-        url: "https://www.zus.pl/",
+        source:
+          "ZUS — składka zdrowotna ryczałtowca w 2025 r.: 461,66 zł, 769,43 zł i 1.384,97 zł, po 9% od 60%, 100% i 180% kwoty 8.549,18 zł",
+        url: "https://www.zus.pl/-/informacja-w-sprawie-podstawy-wymiaru-sk%C5%82adki-oraz-kwoty-sk%C5%82adki-na-ubezpieczenie-zdrowotne-w-2025-r.-dla-niekt%C3%B3rych-grup-ubezpieczonych",
       },
       {
         parameter: "Progi przychodu dla składki zdrowotnej",
         seeded: ryczalt.healthTiers.map((t) => t.upToRevenue),
         published: [60000, 300000, null],
-        source: "art. 81 ust. 2e ustawy o świadczeniach opieki zdrowotnej",
-        url: "https://www.zus.pl/",
+        source:
+          "art. 81 ust. 2e ustawy o świadczeniach opieki zdrowotnej, tekst jednolity Dz.U. 2024 poz. 146",
+        url: "https://dziennikustaw.gov.pl/D2024000014601.pdf",
       },
       {
         parameter: "Odliczenie połowy składki zdrowotnej od przychodu",
@@ -3302,11 +3391,12 @@ const checks: CountryCheck[] = [
       {
         parameter: "Roczne składki ZUS (duży ZUS z chorobowym i FP)",
         // the same figure the linear regime carries, since the social
-        // contributions do not depend on which income tax was chosen
+        // contributions do not depend on which income tax was chosen —
+        // twelve months of 1,773.96 zł, 34.09% of the 5,203.80 zł base
         seeded: ryczalt.zusAnnual,
         published: 21287.52,
-        source: "ZUS — składki na ubezpieczenia społeczne w 2025 r.",
-        url: "https://www.zus.pl/",
+        source: "ZUS — podstawa 5 203,80 zł miesięcznie w 2025 r. (60% prognozowanego wynagrodzenia)",
+        url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2025-r.",
       },
     ],
   },
@@ -3327,15 +3417,16 @@ const checks: CountryCheck[] = [
         seeded: pl.linear.zusAnnual,
         // 1,773.96 a month on the 5,203.80 declared base, twelve months
         published: 21287.52,
-        source: "ZUS — składki na ubezpieczenia społeczne w 2025 r.",
-        url: "https://www.zus.pl/",
+        source: "ZUS — podstawa 5 203,80 zł miesięcznie w 2025 r. (60% prognozowanego wynagrodzenia)",
+        url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2025-r.",
       },
       {
         parameter: "Stawka składki zdrowotnej na podatku liniowym",
         seeded: pl.linear.healthRate,
         published: 0.049,
-        source: "Ustawa o świadczeniach opieki zdrowotnej, art. 79a",
-        url: "https://www.zus.pl/",
+        source:
+          "art. 79a ust. 1 ustawy o świadczeniach opieki zdrowotnej, tekst jednolity Dz.U. 2024 poz. 146",
+        url: "https://dziennikustaw.gov.pl/D2024000014601.pdf",
       },
       {
         parameter: "Limit odliczenia składki zdrowotnej w 2025 r.",
@@ -3810,8 +3901,9 @@ const checks: CountryCheck[] = [
         parameter: "Stawka składki zdrowotnej na liniowym, niezmieniona",
         seeded: pl24.linear.healthRate,
         published: 0.049,
-        source: "Ustawa o świadczeniach opieki zdrowotnej art. 79a ust. 1",
-        url: "https://www.zus.pl/",
+        source:
+          "art. 79a ust. 1 ustawy o świadczeniach opieki zdrowotnej, tekst jednolity Dz.U. 2024 poz. 146 — 4,9% w obu latach",
+        url: "https://dziennikustaw.gov.pl/D2024000014601.pdf",
       },
       {
         parameter: "Roczne składki ZUS przedsiębiorcy w 2024 r.",
@@ -3855,8 +3947,8 @@ const checks: CountryCheck[] = [
         seeded: plRyczalt24.healthTiers.map((t) => t.monthly),
         published: [419.46, 699.11, 1258.39],
         source:
-          "9% od 60%, 100% i 180% przeciętnego wynagrodzenia z IV kwartału 2023 r. (7 767,85 zł)",
-        url: "https://www.zus.pl/",
+          "ZUS — składka zdrowotna ryczałtowca w 2024 r.: 419,46 zł, 699,11 zł i 1.258,39 zł, po 9% od 60%, 100% i 180% kwoty 7.767,85 zł",
+        url: "https://www.zus.pl/-/informacja-w-sprawie-podstawy-wymiaru-sk%C5%82adki-oraz-kwoty-sk%C5%82adki-na-ubezpieczenie-zdrowotne-w-2024-r.-dla-niekt%C3%B3rych-grup-ubezpieczonych",
       },
       {
         parameter: "Progi przychodu, niezmienione",
@@ -5007,13 +5099,15 @@ const checks: CountryCheck[] = [
         url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrafa/egkyklios-4-30012024",
       },
       {
-        parameter: "Εισφορές μισθωτού και εργοδότη, 2024",
-        // a point higher in total than 2025's, the half point on each side
-        // being the healthcare cut that took effect on 1 January 2025
-        seeded: [gr24.employeeRate, gr24.employerRate],
-        published: [0.13867, 0.2229],
-        source: "e-ΕΦΚΑ εγκύκλιος 38/2024 — μείωση κλάδου υγείας 0,5 % ανά πλευρά από 01.01.2025",
-        url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrapha/egkyklios-38-24122024",
+        parameter: "Εισφορά εργοδότη, 2024",
+        // μισό μονάδας πάνω από το 2025 σε κάθε πλευρά: τόσο έκοψε ο κλάδος
+        // υγείας από 1/1/2025. Ο πίνακας ΚΠΚ της 7/2023 ίσχυε «επ' αόριστον»
+        // και είναι εκείνος που κυβέρνησε ολόκληρο το 2024
+        seeded: gr24.employerRate,
+        published: 0.2229,
+        source:
+          "Εγκύκλιος e-ΕΦΚΑ 7/2023 — ΚΠΚ 101 (ΜΙΚΤΑ, ΙΚΑ-ΤΕΑΜ), «13,87 22,29 36,16», ενεργοί ΚΠΚ από 1.1.2023",
+        url: "https://www.e-efka.gov.gr/sites/default/files/2023-01/EGK_7_2023.pdf",
       },
       {
         parameter: "Ανώτατο όριο ασφαλιστέων αποδοχών, 2024",
@@ -5026,8 +5120,9 @@ const checks: CountryCheck[] = [
         parameter: "Κλίμακα φορολογίας εισοδήματος 2024, αμετάβλητη",
         seeded: [...gr24.brackets.map((b) => b.upTo), ...gr24.brackets.map((b) => b.rate)],
         published: [10000, 20000, 30000, 40000, null, 0.09, 0.22, 0.28, 0.36, 0.44],
-        source: "άρθρο 15 παρ. 1 ν. 4172/2013 — κλίμακα αμετάβλητη για το 2024",
-        url: "https://www.aade.gr/",
+        source:
+          "ΑΑΔΕ, Εγχειρίδιο ερωτήσεων-απαντήσεων (Μάιος 2025) — κλίμακα φορολογικού έτους 2024, άρθρο 15 παρ. 1 ν. 4172/2013",
+        url: "https://www.aade.gr/sites/default/files/2025-05/egxeiridio_forologika_themata_2025.pdf",
       },
       {
         parameter: "Μείωση φόρου κατά αριθμό τέκνων και η απομείωσή της, 2024",
@@ -5039,20 +5134,49 @@ const checks: CountryCheck[] = [
           gr24.credit.exemptFromChildren,
         ],
         published: [777, 900, 1120, 1340, 1580, 1780, 12000, 1000, 20, 5],
+        // τα ποσά της παρ. 1 είναι εκείνα που άλλαξε το άρθρο 43 ν. 5045/2023
+        // από το φορολογικό έτος 2024· η εξαίρεση των πέντε τέκνων στέκει στην
+        // παρ. 2 και είναι παλαιότερη — δύο διατάξεις, όχι μία
         source:
-          "άρθρο 16 ν. 4172/2013 όπως ισχύει με ν. 5045/2023 — μείωση φόρου κατά τέκνα, απομείωση 20 € ανά 1.000 €",
-        url: "https://www.aade.gr/",
+          "ΑΑΔΕ, Εγχειρίδιο ερωτήσεων-απαντήσεων (Μάιος 2025) — άρθρο 16 παρ. 1 ν. 4172/2013 όπως αντικαταστάθηκε με το άρθρο 43 ν. 5045/2023, και παρ. 2 για την απομείωση",
+        url: "https://www.aade.gr/sites/default/files/2025-05/egxeiridio_forologika_themata_2025.pdf",
+      },
+    ],
+    diverging: [
+      {
+        parameter: "Ποσοστό εισφοράς μισθωτού, 2024",
+        // τα ίδια τρία χιλιοστά με το 2025: ο πίνακας γράφει 13,87 και στα
+        // δύο έτη, ο κανόνας μας μισή μονάδα πιο πάνω κάθε φορά
+        seeded: gr24.employeeRate,
+        published: 0.1387,
+        source:
+          "Εγκύκλιος e-ΕΦΚΑ 7/2023 — ΚΠΚ 101 (ΜΙΚΤΑ, ΙΚΑ-ΤΕΑΜ), «13,87 22,29 36,16», ενεργοί ΚΠΚ από 1.1.2023",
+        url: "https://www.e-efka.gov.gr/sites/default/files/2023-01/EGK_7_2023.pdf",
       },
     ],
   },
 ];
 
+/** how a check names itself: the country, the regime where it has one, the year */
+const label = (check: CountryCheck) =>
+  `${check.code}${check.regime ? `:${check.regime}` : ""} ${check.taxYear ?? 2025}`;
+
 describe("the self-employed rules, countersigned against primary sources", () => {
   for (const check of checks) {
-    describe(`${check.code}${check.taxYear ? ` ${check.taxYear}` : ""}`, () => {
+    describe(label(check), () => {
       for (const row of check.rows) {
         it(`${row.parameter} is what ${row.source} publishes`, () => {
           expect(row.seeded, row.url).toEqual(row.published);
+        });
+      }
+
+      // A figure we could not sign is still a claim, only the other way round:
+      // the rule and its authority disagree, and here is by how much. Written
+      // as a row rather than a comment so that the day somebody reconciles the
+      // two, this fails and asks for its countersignature back.
+      for (const row of check.diverging ?? []) {
+        it(`${row.parameter} still differs from what ${row.source} publishes`, () => {
+          expect(row.seeded, row.url).not.toEqual(row.published);
         });
       }
 
@@ -5070,6 +5194,21 @@ describe("the self-employed rules, countersigned against primary sources", () =>
     });
   }
 
+  // A row is only worth the document it points at, and a homepage is not a
+  // document: it publishes nothing, so it can never be found wrong, which is
+  // exactly what makes it useless as evidence. Italy's employee IVS rate stood
+  // on inps.it's front door for a year and read as checked. This is a shape
+  // check, not a reachability one — link rot is another file's problem — but a
+  // URL with nothing after the origin cannot be publishing a figure.
+  it("cites a document, never a front door", () => {
+    const homepages = checks.flatMap((check) =>
+      [...check.rows, ...(check.diverging ?? [])]
+        .filter((row) => new URL(row.url).pathname === "/")
+        .map((row) => `${label(check)} — ${row.parameter}: ${row.url}`),
+    );
+    expect(homepages).toEqual([]);
+  });
+
   // The employee regimes were checked against national calculators; these have
   // none to check against, which is why they are checked parameter by parameter
   // instead. Read off the seed rather than listed here, so a seventh
@@ -5080,10 +5219,6 @@ describe("the self-employed rules, countersigned against primary sources", () =>
       .filter((r) => r.employmentType === "self_employed" && r.status === "verified")
       .map((r) => `${r.countryCode}${r.regime ? `:${r.regime}` : ""} ${r.taxYear}`)
       .sort();
-    expect(verified).toEqual(
-      checks
-        .map((c) => `${c.code}${c.regime ? `:${c.regime}` : ""} ${c.taxYear ?? 2025}`)
-        .sort(),
-    );
+    expect(verified).toEqual(checks.map(label).sort());
   });
 });
