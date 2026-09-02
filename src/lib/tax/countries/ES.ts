@@ -373,9 +373,15 @@ function calcESBeckham(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
-const AEAT = {
-  sourceName: "Agencia Tributaria",
-  sourceUrl: "https://sede.agenciatributaria.gob.es/",
+// One order carries both sides of the Spanish payslip: art. 9 the general
+// regime's tope máximo and its 23,60/4,70 split, art. 18 the RETA's fifteen
+// tramos. The two rules cite it for different articles, so only the address is
+// shared.
+const ORDEN_COTIZACION = "https://www.boe.es/buscar/act.php?id=BOE-A-2025-3780";
+
+const GENERAL = {
+  sourceName: "Orden PJC/178/2025 — bases y tipos de cotización 2025 / Ley 35/2006",
+  sourceUrl: ORDEN_COTIZACION,
 };
 
 const rules2025: RuleSeed[] = [
@@ -385,7 +391,7 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Standard (state + regional scale)",
     params: params2025,
-    ...AEAT,
+    ...GENERAL,
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "State scale plus the chosen community's autonomic scale; the default is the supplementary scale used where a community sets none.",
@@ -402,8 +408,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Autónomo (estimación directa simplificada)",
     params: params2025,
-    sourceName: "Seguridad Social / Agencia Tributaria",
-    sourceUrl: "https://portal.seg-social.gob.es/",
+    sourceName: "Orden PJC/178/2025, art. 18 — tramos y tipos del RETA 2025",
+    sourceUrl: ORDEN_COTIZACION,
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "RETA quota charged at the tramo's minimum base times the year's total rate (common and professional contingencies, cese de actividad, formación profesional and the MEI); the tramo is fixed for the year rather than regularised against actual income.",
@@ -421,8 +427,8 @@ const rules2025: RuleSeed[] = [
     regimeName: "Beckham law (régimen de impatriados)",
     eligibility: beckhamEligibility,
     params: beckhamParams2025,
-    sourceName: "Agencia Tributaria — art. 93 Ley 35/2006",
-    sourceUrl: "https://sede.agenciatributaria.gob.es/",
+    sourceName: "art. 93 Ley 35/2006, texto consolidado a 1 de enero de 2025",
+    sourceUrl: "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764&p=20250101&tn=1#a93",
     status: "verified",
     verifiedAt: "2026-08-31",
     assumptions: [

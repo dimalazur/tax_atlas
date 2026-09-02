@@ -279,9 +279,16 @@ function deZoneRows(p: DEParams): BracketRow[] {
   });
 }
 
+// the tariff this file reimplements, in the form the ministry publishes it:
+// the PAP's own GFB, 932,30, 176,64, 2397, 1015,13, 10911,92 and 19246,67 are
+// the constants of `params2025.zones`, and its BBGRV and BBGKVPV the two
+// ceilings beside them. The January version is the operative one — the
+// Steuerfortentwicklungsgesetz moved the 2025 tariff after the November PAP.
 const SOURCE = {
-  sourceName: "Bundesministerium der Finanzen",
-  sourceUrl: "https://www.bmf-steuerrechner.de/",
+  sourceName:
+    "Bundesministerium der Finanzen — geänderter Programmablaufplan für die maschinelle Berechnung der Lohnsteuer 2025",
+  sourceUrl:
+    "https://www.bundesfinanzministerium.de/Content/DE/Downloads/Steuern/Steuerarten/Lohnsteuer/Programmablaufplan/2025-01-22-geaenderte-PAP-2025-anlage-1.pdf?__blob=publicationFile&v=2",
 };
 
 const rules2025: RuleSeed[] = [

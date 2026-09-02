@@ -10,7 +10,7 @@ import type {
 } from "../types";
 import { COMMON_ASSUMPTIONS, sum } from "./common";
 import { bracketRows, pc, pln, pln0 } from "./format";
-import { priorYearVerified } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -278,8 +278,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Umowa o pracę (skala podatkowa)",
     params: plParams,
-    sourceName: "Ministerstwo Finansów / ZUS",
-    sourceUrl: "https://www.podatki.gov.pl/",
+    sourceName: "Ministerstwo Finansów — skala podatkowa i kwota zmniejszająca podatek",
+    sourceUrl: "https://www.podatki.gov.pl/podatki-osobiste/pit/stawki-i-limity",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Standard work costs (250 PLN/month); PIT-0 reliefs (young, large family) not modeled.",
@@ -294,8 +294,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Działalność gospodarcza (podatek liniowy 19%)",
     params: plParams,
-    sourceName: "Ministerstwo Finansów / ZUS",
-    sourceUrl: "https://www.podatki.gov.pl/",
+    sourceName: "Ministerstwo Finansów — stawki i limity PIT dla działalności gospodarczej (podatek liniowy 19%)",
+    sourceUrl: "https://www.podatki.gov.pl/podatki-firmowe/pit/stawki-i-limity",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Full ZUS (duży ZUS) with sickness contribution; start-up reliefs not modeled.",
@@ -312,8 +312,8 @@ const rules2025: RuleSeed[] = [
     regimeName: "Ryczałt ewidencjonowany (12% IT)",
     eligibility: ryczaltEligibility(8569200),
     params: plRyczaltParams,
-    sourceName: "Ministerstwo Finansów / ZUS",
-    sourceUrl: "https://www.podatki.gov.pl/",
+    sourceName: "Ministerstwo Finansów — stawki ryczałtu od przychodów ewidencjonowanych (12% dla usług IT)",
+    sourceUrl: "https://www.podatki.gov.pl/podatki-firmowe/pit/stawki-i-limity",
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [
@@ -337,12 +337,13 @@ export const PL: CountryModule = {
       {
         verifiedAt: "2026-08-31",
         eligibility: { ryczalt: ryczaltEligibility(9218200) },
-        sourceUrl: {
-          employee:
-            "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
-          self_employed:
-            "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
-        },
+        sourceUrl: bothTypes(
+          "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
+        ),
+        // what moved into 2024 is the contribution side, so both rules are
+        // pinned to ZUS — and named for it, since the current year's rows cite
+        // the ministry's rate tables instead and those names would be false here
+        sourceName: bothTypes("ZUS — nowe wysokości składek na ubezpieczenia społeczne w 2024 r."),
         notes: {
           "": [
             "The ceiling on the pension and disability contributions was 234,720 zł in 2024, and a trader's flat ZUS 19,203.84 zł against 2025's 21,287.52.",

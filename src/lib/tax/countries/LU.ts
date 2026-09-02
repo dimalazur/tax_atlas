@@ -366,8 +366,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Indépendant (cotisations des deux parts)",
     params: luParams,
-    sourceName: "Centre commun de la sécurité sociale",
-    sourceUrl: "https://ccss.public.lu/",
+    sourceName: "CCSS — avis aux non-salariés, taux de cotisation au 01.01.2025",
+    sourceUrl: "https://ccss.public.lu/dam-assets/publications/2025/ccss-20250314-avis-60-fr-de.pdf",
     status: "verified",
     verifiedAt: "2026-08-31",
     assumptions: [

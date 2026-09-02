@@ -7,7 +7,7 @@ import {
   type PersonContext,
 } from "./common";
 import { isk, pc } from "./format";
-import { priorYearVerified } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -154,6 +154,14 @@ const isParams2024: ISParams = {
   regions: isRegions2024,
 };
 
+// The three withholding percentages including average útsvar, on monthly
+// thresholds: 472.005 and 1.325.127, which are the annual bands below over
+// twelve. Skatturinn keeps a page per year, so 2024's sibling is its twin.
+const SOURCE = {
+  sourceName: "Skatturinn — skattþrep í staðgreiðslu 2025",
+  sourceUrl: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2025/",
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "IS",
@@ -161,8 +169,7 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Launþegi (tekjuskattur og útsvar)",
     params: isParams,
-    sourceName: "Skatturinn",
-    sourceUrl: "https://www.skatturinn.is/",
+    ...SOURCE,
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [
@@ -182,8 +189,7 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Sjálfstætt starfandi (reiknað endurgjald)",
     params: isParams,
-    sourceName: "Skatturinn",
-    sourceUrl: "https://www.skatturinn.is/",
+    ...SOURCE,
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [
@@ -202,10 +208,10 @@ export const IS: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": isParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
-        self_employed: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
-      },
+      sourceUrl: bothTypes("https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/"),
+      // the year's own page, which is why the name has to move with the URL:
+      // 446.136 and 1.252.501 a month at 31,48 / 37,98 / 46,28
+      sourceName: bothTypes("Skatturinn — skattþrep í staðgreiðslu 2024"),
     }),
   ],
   content: {

@@ -234,16 +234,24 @@ describe("the source guardrail", () => {
     expect(verdict.guardrail).toBe("source");
   });
 
+  // Read off the rule's own source rather than written down: the vetted host is
+  // whichever one the seed currently cites, and typing one here freezes a
+  // coincidence — this test failed the day Germany's citation moved from the
+  // ministry's calculator to the ministry's Programmablaufplan, though nothing
+  // about the guardrail had changed.
   it("accepts another page on the vetted host", () => {
-    const verdict = reviewUpdate(current, {
-      ...proposal(),
-      sourceUrl: "https://www.bmf-steuerrechner.de/ekst/eingabeformekst.xhtml",
-    });
+    const elsewhere = new URL(current.sourceUrl);
+    elsewhere.pathname = "/eine-andere-seite";
+    elsewhere.search = "";
+    const verdict = reviewUpdate(current, { ...proposal(), sourceUrl: elsewhere.toString() });
     expect(verdict.decision).toBe("apply");
   });
 
   it("refuses a source that is not a fetchable https URL", () => {
-    const verdict = reviewUpdate(current, { ...proposal(), sourceUrl: "bmf-steuerrechner.de" });
+    const verdict = reviewUpdate(current, {
+      ...proposal(),
+      sourceUrl: new URL(current.sourceUrl).host,
+    });
     expect(verdict.decision).toBe("refuse");
     expect(verdict.guardrail).toBe("source");
   });

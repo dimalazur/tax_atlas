@@ -170,8 +170,9 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Micro-entrepreneur (BNC)",
     params: frBase,
-    sourceName: "URSSAF",
-    sourceUrl: "https://www.autoentrepreneur.urssaf.fr/",
+    sourceName:
+      "Décret n° 2024-484 du 30 mai 2024 — cotisations du micro-entrepreneur, 24,6 % à compter du 1er janvier 2025",
+    sourceUrl: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000049620955",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Micro-BNC regime: 34% flat expense abatement, turnover cap not enforced in calculator.",

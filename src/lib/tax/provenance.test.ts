@@ -110,6 +110,47 @@ describe("buildSeedDocuments over the real seed data", () => {
     }
   });
 
+  // countersign.test.ts holds this same gate over the evidence a maintainer
+  // checks. This is the public half of it: `sourceUrl` is the link printed on
+  // the country page, under "Source", beside the figures a reader came to
+  // check. A URL with nothing after the origin publishes nothing, so following
+  // it confirms nothing — and unlike a wrong document, a front door can never
+  // be found wrong, which is what lets it sit there reading as a citation.
+  it("cites a document for every rule, never an authority's front door", () => {
+    const frontDoors = docs.rules
+      .filter((r) => new URL(r.sourceUrl).pathname === "/")
+      .map(
+        (r) =>
+          `${r.countryCode}${r.regime ? `:${r.regime}` : ""} ${r.taxYear} ${r.employmentType}: ${r.sourceUrl}`,
+      );
+    expect(frontDoors).toEqual([]);
+  });
+
+  // A prior year takes its source from the current year's rule unless the
+  // country overrides it, and `priorYearVerified` overrides the URL and the
+  // name separately — so repointing only the URL leaves 2024 wearing a name
+  // written for 2025's document. An inherited name is fine where it names an
+  // authority or a standing statute, which is true of both years; what it may
+  // never do is carry a year later than the rule's own, because a publication
+  // named for 2025 is not the one a 2024 link reaches. The lookback is the
+  // point: "Legea 227/2015" and "Zákon č. 586/1992 Sb." are the law itself.
+  it("never lets a prior year inherit a name dated later than the year it describes", () => {
+    const key = (r: TaxRuleDoc) => `${r.countryCode}:${r.regime ?? ""}:${r.employmentType}`;
+    const currentYear = new Map(
+      docs.rules.filter((r) => r.taxYear !== PRIOR_TAX_YEAR).map((r) => [key(r), r]),
+    );
+    const borrowed = docs.rules
+      .filter((r) => r.taxYear === PRIOR_TAX_YEAR)
+      .filter((r) => {
+        const sibling = currentYear.get(key(r));
+        if (!sibling || sibling.sourceUrl === r.sourceUrl) return false;
+        if (sibling.sourceName !== r.sourceName) return false;
+        return [...r.sourceName.matchAll(/\b(\d{4})\b/g)].some((m) => Number(m[1]) > r.taxYear);
+      })
+      .map((r) => `${key(r)} — ${r.sourceName}`);
+    expect(borrowed).toEqual([]);
+  });
+
   // The date is what makes the badge decay: a verified rule that inherited the
   // seed run's date reports the day the database was filled, so the six-month
   // window would count from the wrong day and "oldest verification" would

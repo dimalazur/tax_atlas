@@ -289,6 +289,11 @@ const ruling30Eligibility = (p: typeof nlRuling30Params): EligibilityCheck[] => 
   },
 ];
 
+// One annex carries the whole Dutch year: the box 1 brackets, both credits,
+// the Zvw rate and ceiling, and the 30%-regeling's two thresholds. Its 2024
+// sibling is the same publication, which is why both years read alike.
+const ANNEX_2025 = "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2025-lh2091b51fd.pdf";
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "NL",
@@ -296,8 +301,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Standard (Box 1)",
     params: nlParams,
-    sourceName: "Belastingdienst",
-    sourceUrl: "https://www.belastingdienst.nl/",
+    sourceName: "Belastingdienst — tarieven, bedragen en percentages loonheffingen vanaf 1 januari 2025",
+    sourceUrl: ANNEX_2025,
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Taxed individually (no joint filing in NL); credits per earner.",
@@ -313,8 +318,8 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Zelfstandige (with zelfstandigenaftrek)",
     params: nlParams,
-    sourceName: "Belastingdienst",
-    sourceUrl: "https://www.belastingdienst.nl/",
+    sourceName: "Belastingdienst — tarieven, bedragen en percentages loonheffingen vanaf 1 januari 2025",
+    sourceUrl: ANNEX_2025,
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "The year's zelfstandigenaftrek and mkb-winstvrijstelling are applied; the hours criterion is assumed met.",
@@ -331,8 +336,8 @@ const rules2025: RuleSeed[] = [
     regimeName: "30% ruling (30%-regeling)",
     eligibility: ruling30Eligibility(nlRuling30Params),
     params: nlRuling30Params,
-    sourceName: "Belastingdienst — 30%-regeling",
-    sourceUrl: "https://www.belastingdienst.nl/",
+    sourceName: "Belastingdienst — 30%-regeling: inkomensgrens €46.660 en aftopping op de WNT-norm van €246.000",
+    sourceUrl: ANNEX_2025,
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [

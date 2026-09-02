@@ -223,8 +223,12 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Standard (IRS geral)",
     params: ptParams,
-    sourceName: "Autoridade Tributária e Aduaneira",
-    sourceUrl: "https://www.portaldasfinancas.gov.pt/",
+    // the redação-anterior snapshot, not the live article: art. 68.º now shows
+    // 2026's table, and a link to it would refute the nine rates below rather
+    // than publish them. Its 2024 sibling is pinned the same way.
+    sourceName: "art. 68.º CIRS na redação da Lei n.º 55-A/2025, de 22 de julho",
+    sourceUrl:
+      "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202512.aspx",
     assumptions: [
       ...COMMON_ASSUMPTIONS,
       "Continental scale as the year finally stood, mid-year rate cuts included — Lei 33/2024 for 2024 and Lei 55-A/2025 for 2025; bracket math computed progressively (parcela a abater equivalent).",
@@ -259,8 +263,9 @@ const rules2025: RuleSeed[] = [
     regimeName: "IFICI (NHR successor)",
     eligibility: ificiEligibility,
     params: ptIficiParams,
-    sourceName: "Autoridade Tributária — art. 58.º-A EBF",
-    sourceUrl: "https://www.portaldasfinancas.gov.pt/",
+    sourceName: "art. 58.º-A EBF — taxa especial de 20% sobre os rendimentos líquidos das categorias A e B",
+    sourceUrl:
+      "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/bf_rep/Pages/ebf58a.aspx",
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [

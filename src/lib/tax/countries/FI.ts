@@ -354,8 +354,9 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Yrittäjä (YEL-vakuutettu)",
     params: fiParams,
-    sourceName: "Verohallinto",
-    sourceUrl: "https://www.vero.fi/",
+    sourceName: "Verohallinto — vakuutetun sairausvakuutusmaksu (2025: sairaanhoitomaksu 1,06 %, korotettu päivärahamaksu YEL-työtulosta 1,04 %)",
+    sourceUrl:
+      "https://www.vero.fi/syventavat-vero-ohjeet/ohje-hakusivu/338472/vakuutetun-sairausvakuutusmaksu2/",
     status: "verified",
     verifiedAt: "2026-08-30",
     assumptions: [

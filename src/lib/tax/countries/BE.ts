@@ -227,8 +227,9 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Werknemer / travailleur salarié",
     params: beParams,
-    sourceName: "FOD Financiën — geïndexeerde bedragen aanslagjaar 2026",
-    sourceUrl: "https://financien.belgium.be/",
+    sourceName: "FOD Financiën — belastingtarieven en belastingvrije som, inkomstenjaar 2025 (aanslagjaar 2026)",
+    sourceUrl:
+      "https://fin.belgium.be/nl/particulieren/belastingaangifte/tarieven-belastbaar-inkomen/tarieven",
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [

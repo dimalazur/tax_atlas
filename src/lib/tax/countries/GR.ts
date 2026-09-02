@@ -139,8 +139,9 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Μισθωτή εργασία (κλίμακα 9–44%)",
     params: grParams,
-    sourceName: "Ανεξάρτητη Αρχή Δημοσίων Εσόδων",
-    sourceUrl: "https://www.aade.gr/",
+    sourceName: "ΑΑΔΕ — εγχειρίδιο ερωτήσεων-απαντήσεων φορολογίας εισοδήματος (κλίμακα 9–44% και μείωση φόρου 777 €)",
+    sourceUrl:
+      "https://www.aade.gr/sites/default/files/2026-05/egxeiridio_erotiseon_apantiseon_forologias_may_2026_0.pdf",
     status: "verified",
     verifiedAt: "2026-08-30",
     assumptions: [
@@ -158,8 +159,9 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "Ελεύθερος επαγγελματίας (1η ασφαλιστική κατηγορία)",
     params: grParams,
-    sourceName: "e-ΕΦΚΑ",
-    sourceUrl: "https://www.efka.gov.gr/",
+    sourceName: "e-ΕΦΚΑ, εγκύκλιος 2/2025 — ασφαλιστικές κατηγορίες μη μισθωτών για το 2025",
+    sourceUrl:
+      "https://www.e-efka.gov.gr/sites/default/files/2025-01/%CE%95%CE%B3%CE%BA%CF%8D%CE%BA%CE%BB%CE%B9%CE%BF%CF%82%202-2025.pdf",
     status: "verified",
     verifiedAt: "2026-08-30",
     assumptions: [

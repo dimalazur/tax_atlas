@@ -1,7 +1,7 @@
 import type { RuleSeed } from "../types";
 import { COMMON_ASSUMPTIONS, perPerson, type PersonContext } from "./common";
 import { eur, pc } from "./format";
-import { priorYearVerified } from "./history";
+import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -103,6 +103,14 @@ const eeParams2024: EEParams = {
   },
 };
 
+// The year's own tax-changes notice, which carries the 22% rate, the €7,848
+// basic exemption, both unemployment premiums and the 33% social tax with
+// its €820 monthly minimum — the rolling rates page now shows 2026's.
+const SOURCE = {
+  sourceName: "Maksu- ja Tolliamet — 2025. aasta maksumuudatused",
+  sourceUrl: "https://www.emta.ee/uudised/2025-aasta-maksumuudatused",
+};
+
 const rules2025: RuleSeed[] = [
   {
     countryCode: "EE",
@@ -110,8 +118,7 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Töötaja (tulumaks)",
     params: eeParams,
-    sourceName: "Maksu- ja Tolliamet",
-    sourceUrl: "https://www.emta.ee/",
+    ...SOURCE,
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [
@@ -127,8 +134,7 @@ const rules2025: RuleSeed[] = [
     employmentType: "self_employed",
     regimeName: "FIE (füüsilisest isikust ettevõtja)",
     params: eeParams,
-    sourceName: "Maksu- ja Tolliamet",
-    sourceUrl: "https://www.emta.ee/",
+    ...SOURCE,
     status: "verified",
     verifiedAt: "2026-08-28",
     assumptions: [
@@ -147,12 +153,14 @@ export const EE: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": eeParams2024 }, {
       verifiedAt: "2026-08-31",
-      sourceUrl: {
-        employee:
-          "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
-        self_employed:
-          "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
-      },
+      sourceUrl: bothTypes(
+        "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
+      ),
+      // The current year has a dated notice to point at; 2024 has none — the
+      // board published no `2024-aasta-maksumuudatused` — so this stays on the
+      // rolling rates page under a name that claims no year, rather than
+      // borrowing the 2025 notice's.
+      sourceName: bothTypes("Maksu- ja Tolliamet — tax rates"),
       notes: {
         "": [
           "2024 was the last year of the 20% rate, and the last of the €725 monthly rate the minimum social tax obligation is charged on.",
