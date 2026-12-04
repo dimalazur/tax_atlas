@@ -6,11 +6,6 @@ import { exchangeRates } from "./exchangeRates";
 import { PRIOR_TAX_YEAR } from "./countries/history";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
-// Every country the product lists must exist for both 2025 and 2024 — not a
-// chosen few, since a country with no prior year is one whose page silently
-// answers with another year. Rule selection must honor the year asked for, and
-// fall back to the latest available when it cannot.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -20,7 +15,6 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
 
 const docs = rules.map(asDoc);
 
-/** sixty thousand euros, carried into each country's own currency */
 const REFERENCE_GROSS_EUR = 60000;
 
 const rateFor = (currency: string) =>
@@ -55,11 +49,6 @@ describe("historical rule data", () => {
     }
   }
 
-  // A prior year starts life a draft — transcribed from a table, its arithmetic
-  // run against nothing. It stops being one only when somebody checks it, and
-  // then it must say when: a verified year with no date of its own would
-  // inherit the seed run's, which is a claim about the database rather than
-  // about the check.
   it("leaves a prior year a draft until it is checked, and dates it when it is", () => {
     for (const r of rules.filter((r) => r.taxYear === PRIOR_TAX_YEAR)) {
       const where = `${r.countryCode} ${r.employmentType}`;
@@ -71,11 +60,6 @@ describe("historical rule data", () => {
     }
   });
 
-  // A prior year that is the current year under a different label is worse than
-  // no prior year at all: the page would date a figure to 2024 that nobody
-  // transcribed from a 2024 table. Inequality is the whole of the check — a year
-  // may legitimately differ in shape as well as in numbers, as the Netherlands
-  // did when box 1 went from two brackets to three.
   for (const country of countries) {
     it(`${country.code}: the 2024 table is not a copy of the 2025 one`, () => {
       expect(generalRule(country.code, PRIOR_TAX_YEAR).params).not.toEqual(

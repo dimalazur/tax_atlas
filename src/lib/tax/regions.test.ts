@@ -11,10 +11,6 @@ import {
 import { rules, type RuleSeed } from "./data";
 import type { Bracket, HouseholdInput, TaxRuleDoc } from "./types";
 
-// Regions are params-as-data: a rule either offers region options or it does
-// not. Picking none must reproduce the country's verified national numbers,
-// and picking one must move net in the direction the region's rules imply.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -238,7 +234,6 @@ describe("Germany — church tax", () => {
 
 describe("Iceland — municipalities", () => {
   const rule = () => ruleFor("IS");
-  // an ordinary Icelandic salary, and one well into the top state band
   const ORDINARY = 8_500_000;
   const HIGH = 20_000_000;
 
@@ -262,12 +257,9 @@ describe("Iceland — municipalities", () => {
   });
 
   it("charges útsvar flat while the state band rises, so only the state part changes", () => {
-    // one income inside the bottom state band, one well into the top
     const spread = (region?: string) =>
       marginalRate(rule(), single(HIGH, region), 100000) -
       marginalRate(rule(), single(4_000_000, region), 100000);
-    // the gap between the bottom and top marginal rate is the state bands' gap,
-    // identical in every municipality because the municipal rate is flat
     expect(spread("RVK")).toBeCloseTo(spread("LOW"), 6);
     expect(spread()).toBeGreaterThan(0.1);
   });
@@ -296,8 +288,6 @@ describe("United Kingdom — Scotland", () => {
   });
 
   it("taxes £60,000 more heavily in Scotland and £30,000 less", () => {
-    // the Scottish higher rate starts at £43,662 of income, the rUK one at
-    // £50,270 — but below the crossover the 19% starter band wins
     expect(calculate(rule(), single(60000, "SCO")).netAnnual).toBeLessThan(
       calculate(rule(), single(60000)).netAnnual,
     );
@@ -355,8 +345,6 @@ describe("Switzerland — three cantons and their capital communes", () => {
     );
   });
 
-  // The spread the country is famous for: the same salary keeps thousands more
-  // in Zug than in Zurich, and thousands less in Geneva.
   it("ranks Zug above Zurich and Zurich above Geneva on the same salary", () => {
     const zg = calculate(rule(), single(120000, "ZG")).netAnnual;
     const zh = calculate(rule(), single(120000, "ZH")).netAnnual;

@@ -1,12 +1,5 @@
 import { Badge } from "@/components/ui/badge";
 
-/**
- * Where a rule's standing is shown. A rule can now be written by automation as
- * well as by a person, and the two never look alike: `verifiedAt` is the day a
- * person last checked the numbers, so once automation has moved them it no
- * longer describes what is on screen and stops being the headline.
- */
-
 export interface RuleStanding {
   taxYear: number;
   verifiedAt: string;
@@ -38,11 +31,9 @@ export function RuleStatusBadge({ status, compact }: { status: string; compact?:
   );
 }
 
-/** the same distinction for an exchange rate, which has no status of its own */
 export const rateStanding = (fx: { verifiedAt: string; autoUpdatedAt?: string }) =>
   fx.autoUpdatedAt ? `auto-updated ${fx.autoUpdatedAt}` : `verified ${fx.verifiedAt}`;
 
-/** the line under a result: which year, who last touched it, and from where */
 export function RuleProvenance({ rule }: { rule: RuleStanding }) {
   return (
     <>

@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import { adjustForPrices, priceLevelOf } from "./cost";
 import { costOfLiving, countries } from "./data";
 
-// Purchasing power is a display-layer restatement of net income: nominal euros
-// divided by a published price level. The engine stays price-unaware; this
-// module is the only place the two meet.
-
 const docs = costOfLiving;
 
 const COUNTRIES = countries.map((c) => c.code);
@@ -63,10 +59,6 @@ describe("priceLevelOf", () => {
 });
 
 describe("Eurostat 2024 vintage", () => {
-  // The comparative price levels of final consumption expenditure of
-  // households (prc_ppp_ind, PLI_EU27_2020, E011), 2024 — one table, one
-  // year, transcribed whole so no country's adjustment can quietly age
-  // ahead of or behind its neighbours'.
   const published: Record<string, number> = {
     AT: 112.8,
     BE: 116.5,

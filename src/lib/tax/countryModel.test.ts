@@ -7,9 +7,6 @@ import { SWEEP_GROSS_MAX, SWEEP_GROSS_MIN, SWEEP_STEP } from "./sweep";
 import { countries, exchangeRates, rules, type RuleSeed } from "./data";
 import type { TaxRuleDoc } from "./types";
 
-// One country page's whole content, as a function of the rule and the household
-// snapshot. The page keeps state and rendering; everything numeric is here.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -177,7 +174,6 @@ describe("explaining one rule", () => {
   });
 
   it("passes the chosen region through to the country's own rate table", () => {
-    // Sweden's rate table names the municipality, so its region reaches the content
     const rule = selectRule(allRules, "SE", "employee")!;
     const regions = (rule.params as { regions: { code: string; name: string }[] }).regions;
     for (const region of regions) {
@@ -190,9 +186,6 @@ describe("explaining one rule", () => {
   });
 });
 
-// A country page that throws takes the whole page with it — a white screen
-// where a stale parameter should have been named. So the page asks for the
-// model through a reader that contains the failure and explains it.
 describe("a country page whose rule cannot be computed", () => {
   const inputFor = (rule: TaxRuleDoc) => ({
     country: countryOf(rule.countryCode),
@@ -218,10 +211,6 @@ describe("a country page whose rule cannot be computed", () => {
     expect(outcome.problem).toContain("this build");
   });
 
-  // Not every mismatch throws. A parameter the build has dropped is read by
-  // nobody, so the arithmetic completes and returns a figure computed from a
-  // parameter set the calculator was not written for — which is worse than a
-  // crash, because nothing about it looks wrong.
   it("refuses a mismatch that would have computed anyway", () => {
     const stale = structuredClone(selectRule(allRules, "DE", "employee")!);
     (stale.params as Record<string, unknown>).abolishedSurcharge = 0.055;

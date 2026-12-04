@@ -4,12 +4,6 @@ import { MAX_AMOUNT_MOVE, paramPattern, reviewUpdate, type RuleProposal } from "
 import { paramKinds } from "./countries";
 import type { TaxRuleDoc } from "./types";
 
-// The gate every automated write comes through. Automation may move numbers
-// inside a shape a person approved, from the source that person vetted, by an
-// amount that is neither individually nor collectively absurd — and nothing
-// else. Each refusal has to name the guardrail that produced it, because the
-// refusals are what a maintainer reads.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -23,7 +17,6 @@ const current = rules
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-/** every number in a parameter object, at the path the gate names it at */
 function numbersIn(value: unknown, path = "", out: [string, number][] = []): [string, number][] {
   if (typeof value === "number") out.push([path, value]);
   else if (Array.isArray(value)) value.forEach((e, i) => numbersIn(e, path ? `${path}.${i}` : `${i}`, out));
@@ -39,7 +32,6 @@ const setAt = (params: Record<string, unknown>, path: string, value: number) => 
   cursor[keys[keys.length - 1]] = value;
 };
 
-/** a proposal that changes nothing, which each test then edits into its case */
 function proposal(edit: (params: Record<string, unknown>) => void = () => {}): RuleProposal {
   const params = clone(current.params);
   edit(params);
@@ -234,11 +226,6 @@ describe("the source guardrail", () => {
     expect(verdict.guardrail).toBe("source");
   });
 
-  // Read off the rule's own source rather than written down: the vetted host is
-  // whichever one the seed currently cites, and typing one here freezes a
-  // coincidence — this test failed the day Germany's citation moved from the
-  // ministry's calculator to the ministry's Programmablaufplan, though nothing
-  // about the guardrail had changed.
   it("accepts another page on the vetted host", () => {
     const elsewhere = new URL(current.sourceUrl);
     elsewhere.pathname = "/eine-andere-seite";
@@ -327,14 +314,7 @@ describe("every refusal", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-
 describe("what kind of number a parameter is", () => {
-  // The gate bounds a rate and an amount differently, so it has to know which
-  // one it is holding, and reading that off the value is wrong wherever a
-  // parameter is allowed to be zero. Germany's §32a constant term is euros in
-  // both quadratic zones and zero in the first of them.
-
   it("does not call a euro constant a rate because it is zero in one band", () => {
     const verdict = reviewUpdate(
       current,
@@ -384,8 +364,6 @@ describe("what kind of number a parameter is", () => {
   });
 
   it("accounts for every number a declaring country holds, in every year", () => {
-    // A declaration is all-or-nothing: a parameter the country forgot would
-    // fall back to the guess this file exists to replace, and silently.
     for (const [code, declared] of Object.entries(paramKinds)) {
       const held = new Set(
         rules

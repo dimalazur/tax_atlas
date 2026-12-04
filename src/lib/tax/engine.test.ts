@@ -19,7 +19,6 @@ const single = (grossAnnual: number, employmentType: TaxRuleDoc["employmentType"
   employmentType,
 });
 
-// rules are written in local currency — scale test incomes so they are comparable
 const scale = (code: string) =>
   rateFor(exchangeRates, countries.find((c) => c.code === code)?.currency ?? "EUR");
 
@@ -144,8 +143,6 @@ describe("household mechanisms", () => {
     expect(married.incomeTax).toBeCloseTo(s1.incomeTax + s2.incomeTax, 5);
   });
 
-  // Iceland's one household mechanism: the persónuafsláttur is a credit against
-  // computed tax, and whatever a spouse cannot use passes to the other.
   describe("IS: the personal credit and its transfer", () => {
     const doc = () => employeeRule("IS");
     const k = scale("IS");
@@ -176,8 +173,6 @@ describe("household mechanisms", () => {
       const twoSingles =
         calculate(doc(), single(60000 * k, "employee")).incomeTax +
         calculate(doc(), single(10000 * k, "employee")).incomeTax;
-      // a spouse who earns something keeps part of their own credit, so less of
-      // it reaches the primary earner — but some still does
       expect(someEarnings.incomeTax).toBeGreaterThan(noEarnings.incomeTax);
       expect(someEarnings.incomeTax).toBeLessThan(twoSingles);
     });

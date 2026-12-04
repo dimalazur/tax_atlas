@@ -3,7 +3,6 @@ import { countries } from "@/lib/tax/countries";
 import { pairSlug, parsePairSlug } from "@/lib/tax/pairModel";
 import { ComparePairClient } from "./ComparePairClient";
 
-/** every ordered pair, because "Germany vs France" and "France vs Germany" are both searched for */
 export function generateStaticParams() {
   return countries.flatMap((a) =>
     countries.filter((b) => b.code !== a.code).map((b) => ({ pair: pairSlug(a.code, b.code) })),

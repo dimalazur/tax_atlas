@@ -7,10 +7,6 @@ import {
   snapshotToQuery,
 } from "./snapshot";
 
-// A household snapshot is the query string the address bar already carries.
-// Saved comparisons store exactly that, so this module is both the URL
-// serializer and the validator for anything read back out of the database.
-
 const full =
   "?income=90000&currency=PLN&type=self_employed&marital=married&spouse=30000" +
   "&children=2&year=2024&region=ES:MD&regime=ES:beckham&resident=3&prior=no" +
@@ -50,9 +46,6 @@ describe("parseSnapshot", () => {
     expect(parseSnapshot("?view=employer").view).toBe("net");
   });
 
-  // The target is what the gross-for-net view solves for and is meaningless to
-  // the other two, so it travels only with the view that asks for it: a link
-  // from the ranking can never arrive carrying a target nobody chose.
   it("carries the wanted net only in the view that solves for it", () => {
     expect(snapshotToQuery({ ...DEFAULT_SNAPSHOT, targetNet: "48000" })).not.toContain("net=");
     expect(
@@ -179,7 +172,6 @@ describe("describeSnapshot", () => {
 
   it("uses the currency the income was entered in", () => {
     expect(describeSnapshot({ ...DEFAULT_SNAPSHOT, currency: "PLN", income: "200000" })).toBe(
-      // Intl separates a currency code from the amount with a non-breaking space
       "PLN 200,000 · employee · single",
     );
   });

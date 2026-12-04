@@ -79,8 +79,6 @@ export function CountryPageClient({ code }: { code: string }) {
     }).format(n);
   const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${Math.round(n)}`);
 
-  // The explainer reads the same parameters the calculator does, so a rule the
-  // build cannot read has no rate table or parameter list either.
   const explanation = rule && !problem ? explainRule(rule, regionCode) : null;
 
   return (

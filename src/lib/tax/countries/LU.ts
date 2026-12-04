@@ -5,58 +5,30 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Luxembourg — nineteen narrow bands, then three wide ones
-// ---------------------------------------------------------------------------
-
-/**
- * The employee tax credit and its carbon companion: flat across the middle of
- * the range, ramped up from a floor, and withdrawn linearly to nothing at the
- * top. Both are written the same way, so one shape carries both.
- */
 export interface LUCredit {
-  /** the income below which nothing is granted */
   from: number;
-  /** where the ramp reaches the full amount */
   fullFrom: number;
-  /** where the withdrawal starts, and where it finishes */
   taperFrom: number;
   taperTo: number;
   max: number;
   carbonMax: number;
 }
 
-/**
- * Article 120bis: class 1a is the class 1 tariff read on a smaller income —
- * the taxpayer's own, less a share of what it falls short of a fixed figure by
- * — with the marginal rate that produces capped from a stated income so that
- * class 1a converges on class 1 instead of overtaking it. Both the share and
- * the figure it is a share of are set by the statute and both have moved.
- */
 export interface LUClassOneA {
-  /** the income whose complement the reduction is a share of */
   complementTo: number;
-  /** and the share of it: a half in 2024, a quarter now */
   fraction: number;
-  /** the income from which the rate of increase is capped */
   cappedFrom: number;
-  /** and the caps themselves, as a cumulative table read from zero */
   cappedRates: Bracket[];
 }
 
 export interface LUParams {
   brackets: Bracket[];
-  /** the tariff a single person with a child is assessed on instead */
   classOneA: LUClassOneA;
-  /** the employment fund surcharge on the tax itself */
   surcharge: { rate: number; higherRate: number; from: number; fromJoint: number };
-  /** the standard deductions everyone gets without proving anything */
   deductions: { workExpenses: number; special: number };
   credit: LUCredit;
   pensionRate: number;
-  /** sickness insurance in kind and in cash together */
   healthRate: number;
-  /** the long-term care contribution: the employee's alone, and no ceiling stops it */
   dependency: { rate: number; abatementMonthly: number };
   ceilingMonthly: number;
   employer: {
@@ -64,23 +36,15 @@ export interface LUParams {
     health: number;
     accident: number;
     occupationalHealth: number;
-    /** the employers' mutual insurance, at the lowest of its four risk classes */
     mutual: number;
   };
   selfEmployed: {
     pensionRate: number;
     healthRate: number;
-    /** the minimum social wage, which a trade's contribution base is never below */
     minimumBaseMonthly: number;
   };
 }
 
-/**
- * The class 1a tax at an adjusted taxable income. Below `cappedFrom` it is
- * simply the tariff on the reduced income; above it the reduction would start
- * costing more than it saves, so the statute stops measuring the tariff and
- * lets the tax grow at the capped rates instead.
- */
 function luClassOneATax(tariff: Bracket[], c: LUClassOneA, income: number): number {
   const reduced = (x: number) => Math.max(0, x - c.fraction * (c.complementTo - x));
   if (income <= c.cappedFrom) return progressiveTax(tariff, reduced(income));
@@ -91,7 +55,6 @@ function luClassOneATax(tariff: Bracket[], c: LUClassOneA, income: number): numb
   );
 }
 
-/** what the two credits are worth together at an income */
 function creditAt(c: LUCredit, income: number): number {
   const shape = (max: number) => {
     if (income < c.from || income >= c.taperTo) return 0;
@@ -106,7 +69,6 @@ interface LUPerson {
   pension: number;
   health: number;
   dependency: number;
-  /** what the income tax is charged on, once the deductible part has come off */
   taxable: number;
   credit: number;
   underCeiling: number;
@@ -120,8 +82,6 @@ function assessLU(p: LUParams, gross: number, self: boolean): LUPerson {
   const se = p.selfEmployed;
   const abatement = p.dependency.abatementMonthly * 12;
 
-  // A trade's base is bounded at both ends; an employee's is only stopped at
-  // the top, and the long-term care contribution is not stopped at all.
   const base = self
     ? Math.min(Math.max(gross, se.minimumBaseMonthly * 12), ceiling)
     : Math.min(gross, ceiling);
@@ -134,14 +94,13 @@ function assessLU(p: LUParams, gross: number, self: boolean): LUPerson {
     pension,
     health,
     dependency,
-    // the long-term care contribution is not deductible; the other two are, and
-    // the flat-rate work expenses belong to a salary rather than to a trade
     taxable: Math.max(0, gross - pension - health - (self ? 0 : d.workExpenses) - d.special),
     credit: creditAt(p.credit, gross),
     underCeiling: base,
   };
 }
 
+// not perPerson: the tax class is the household's
 function calcLU(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as LUParams;
   const self = input.employmentType === "self_employed";
@@ -154,12 +113,7 @@ function calcLU(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   ];
   const total = (pick: (x: LUPerson) => number) => people.reduce((a, x) => a + pick(x), 0);
 
-  // Class 2 splits the household's income in two, taxes each half and doubles
-  // the result — which is why a Luxembourgish single-earner couple pays so much
-  // less than a single person on the same money.
-  // Class 1a is where a single parent belongs — art. 119 puts them there
-  // alongside the widowed and the over-65s — and it is a real class rather than
-  // a credit, so it replaces the tariff rather than reducing what it produces.
+// a lone parent gets class 1a, not 1
   const classOneA = !married && input.children > 0;
   const taxable = total((x) => x.taxable);
   const base = married
@@ -206,7 +160,6 @@ function calcLU(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
-/** the class 1 tariff, in the 2,205 and 2,295 steps the statute writes it in */
 const luBrackets: Bracket[] = [
   { upTo: 13230, rate: 0 },
   { upTo: 15435, rate: 0.08 },
@@ -233,9 +186,6 @@ const luBrackets: Bracket[] = [
   { upTo: null, rate: 0.42 },
 ];
 
-// art. 120bis from the année d'imposition 2025: a quarter of the complement to
-// €79,380, which leaves the first €26,460 of a class 1a income untaxed — twice
-// the class 1 tax-free band, as the bill's own commentary says it should.
 const luClassOneA: LUClassOneA = {
   complementTo: 79380,
   fraction: 0.25,
@@ -263,9 +213,7 @@ const luParams: LUParams = {
   },
   pensionRate: 0.08,
   healthRate: 0.0305,
-  // a quarter of the minimum social wage comes off the base first
   dependency: { rate: 0.014, abatementMonthly: 675.93 },
-  // five times the minimum social wage
   ceilingMonthly: 13518.7,
   employer: {
     pension: 0.08,
@@ -277,11 +225,6 @@ const luParams: LUParams = {
   selfEmployed: { pensionRate: 0.16, healthRate: 0.061, minimumBaseMonthly: 2703.74 },
 };
 
-// 2024's own tariff, as article 118 read from the année d'imposition 2024 —
-// the barème adapted by four index brackets, 10.38% above the one that had
-// stood since 2017. The reconstruction had divided the current year's
-// thresholds by the later adaptation instead, which lands a euro or fifteen
-// away from every one of them.
 const luBrackets2024: Bracket[] = [
   { upTo: 12438, rate: 0 },
   { upTo: 14508, rate: 0.08 },
@@ -308,16 +251,9 @@ const luBrackets2024: Bracket[] = [
   { upTo: null, rate: 0.42 },
 ];
 
-// The social parameters follow the minimum social wage, which stood at
-// €2,570.93 a month for the whole of 2024 at index 944.43 and did not move
-// again until May 2025 — so the ceiling, the care abatement and the trade's
-// contribution floor are all a year behind the current ones.
 const luParams2024: LUParams = {
   ...luParams,
   brackets: luBrackets2024,
-  // half the complement to €49,752 rather than a quarter of the complement to
-  // €79,380, so 2024's class 1a starts paying at €24,876 and reaches the 39%
-  // cap ten thousand euro earlier
   classOneA: {
     complementTo: 49752,
     fraction: 0.5,
@@ -329,7 +265,6 @@ const luParams2024: LUParams = {
       { upTo: null, rate: 0.42 },
     ],
   },
-  // the carbon credit's first year, when it was worth €168 rather than €192
   credit: { ...luParams.credit, carbonMax: 168 },
   dependency: { ...luParams.dependency, abatementMonthly: 642.73 },
   ceilingMonthly: 12854.65,
@@ -445,8 +380,6 @@ export const LU: CountryModule = {
           ? [
               {
                 label: "Class 1a — income taxed free",
-                // where the reduced income reaches the top of the tariff's own
-                // exempt band, which is what a class 1a taxpayer pays nothing on
                 value: eur0(
                   (p.brackets[0].upTo! + p.classOneA.fraction * p.classOneA.complementTo) /
                     (1 + p.classOneA.fraction),

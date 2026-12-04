@@ -9,7 +9,6 @@ crons.monthly(
   internal.freshness.flagStaleRules,
 );
 
-// the ECB publishes around 16:00 CET; this reads the day after, unattended
 crons.daily("refresh exchange rates", { hourUTC: 6, minuteUTC: 30 }, internal.exchange.refresh);
 
 export default crons;

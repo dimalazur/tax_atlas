@@ -6,10 +6,6 @@ import { costOfLiving, countries, exchangeRates, rules, type RuleSeed } from "./
 import type { Ruleset } from "./ranking";
 import type { TaxRuleDoc } from "./types";
 
-// Two countries side by side, as a function of the pair slug and the household
-// snapshot. The page keeps the selectors and the layout; the alignment, the
-// difference and the crossing points are all here.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -31,7 +27,6 @@ const viewFor = (a: string, b: string, over: Partial<HouseholdSnapshot> = {}) =>
 const modelFor = (a: string, b: string, over: Partial<HouseholdSnapshot> = {}) =>
   viewFor(a, b, over).model!;
 
-/** every ordered pair the product can route to, which is what the slugs enumerate */
 const PAIRS = countries.flatMap((a) =>
   countries.filter((b) => b.code !== a.code).map((b) => [a.code, b.code] as const),
 );
@@ -45,8 +40,6 @@ describe("the pair a URL names", () => {
     for (const [a, b] of PAIRS) expect(parsePairSlug(pairSlug(a, b))).toEqual([a, b]);
   });
 
-  // The slug doubles as the SEO surface, so it is written lowercase and read
-  // case-insensitively rather than being two different URLs for one pair.
   it("writes the slug lowercase and reads it either way", () => {
     expect(pairSlug("DE", "FR")).toBe("de-vs-fr");
     expect(parsePairSlug("DE-vs-FR")).toEqual(["DE", "FR"]);
@@ -94,8 +87,6 @@ describe("comparing two countries", () => {
     expect(viewFor("DE", "FR", { income: "" }).model).toBeNull();
   });
 
-  // The page has no view switch, so a URL written in one of the ranking's other
-  // views must not quietly turn its two columns into something else.
   it("answers the take-home question whatever view the URL was written in", () => {
     const asked = modelFor("DE", "FR");
     for (const view of ["cost", "gross"] as const) {
@@ -111,9 +102,6 @@ describe("comparing two countries", () => {
     expect(view.model).toBeNull();
   });
 
-  // A country whose rule throws is reported by the ranking rather than dropped,
-  // and the pair view inherits that: half a comparison is not a comparison, so
-  // there is no model, but the reason is still named.
   it("reports a side whose rule cannot be computed", () => {
     const broken: TaxRuleDoc[] = allRules.map((r) =>
       r.countryCode === "FR" ? { ...r, params: {} } : r,
@@ -142,16 +130,10 @@ describe("the aligned breakdown", () => {
         .map((c) => c.name)
         .filter((n) => !a.contributionsEUR.some((c) => c.name === n)),
     ]);
-    // the two countries name their contributions differently, which is the
-    // point: an unmatched line is stated as absent rather than paired off
-    // against something that isn't the same thing
     expect(lines.some((r) => r.a !== null && r.b === null)).toBe(true);
     expect(lines.some((r) => r.a === null && r.b !== null)).toBe(true);
   });
 
-  // A column is read downwards, so each amount in it has to be subtracted
-  // exactly once: the itemised contributions are what the subtotal above them
-  // is made of, never a further deduction after it.
   it("reconciles down each column: gross less tax and contributions is net", () => {
     for (const [a, b] of PAIRS) {
       const { rows } = modelFor(a, b);
@@ -187,7 +169,6 @@ describe("the aligned breakdown", () => {
     const employee = modelFor("DE", "FR").rows.find((r) => r.kind === "employerCost")!;
     expect(employee.a!).toBeGreaterThan(0);
     expect(employee.b!).toBeGreaterThan(0);
-    // a sole trader has no employer, so the line is not invented for them
     const selfEmployed = modelFor("DE", "FR", { employmentType: "self_employed" });
     expect(selfEmployed.rows.some((r) => r.kind === "employerCost")).toBe(false);
   });
@@ -207,16 +188,10 @@ describe("the aligned breakdown", () => {
     const row = adjusted.rows.find((r) => r.kind === "compared")!;
     expect(row.a).toBeCloseTo(adjusted.a.comparedEUR, 6);
     expect(row.b).toBeCloseTo(adjusted.b.comparedEUR, 6);
-    // Poland's prices are below the EU average, so its net buys more than its
-    // nominal figure says — the whole point of the adjustment
     expect(row.b! / adjusted.b.netEUR).toBeGreaterThan(1);
   });
 });
 
-// The chart sits under a sentence naming a leader. Drawn on nominal net while
-// that sentence compares purchasing power, it would contradict the sentence,
-// and "the income where the ranking flips" would be the income where some
-// other ranking flips.
 describe("the curves under the headline", () => {
   const ADJUSTED = { adjustPrices: true, housing: "capital-2" } as const;
 
@@ -243,7 +218,6 @@ describe("the curves under the headline", () => {
         Math.sign(m.deltaEUR),
       );
 
-      // and with no crossing to change it, that lead holds across the range
       if (m.crossings.length === 0) {
         for (const [j, p] of sa.points.entries()) {
           const lead = Math.sign(p.y - sb.points[j].y);
@@ -276,8 +250,6 @@ describe("where the ranking flips", () => {
   });
 
   it("lands the crossing between the two samples that bracket it", () => {
-    // the lines are one apart at x=0 and three apart the other way at x=10,
-    // so they meet a quarter of the way along
     expect(crossings(line([0, 4]), line([1, 1]))).toEqual([2.5]);
   });
 
@@ -309,8 +281,6 @@ describe("where the ranking flips", () => {
     }
   });
 
-  // The claim a crossing makes on the page is "the ranking flips here", so the
-  // test is that it does: the country ahead just before is behind just after.
   it("has the lead actually change hands at each crossing it reports", () => {
     const found = PAIRS.map(([a, b]) => ({ a, b, model: modelFor(a, b) })).filter(
       (p) => p.model.crossings.length > 0,
@@ -319,8 +289,6 @@ describe("where the ranking flips", () => {
 
     for (const { a, b, model } of found) {
       const [sa, sb] = model.series;
-      // read off the drawn line rather than the nearest sample: the samples are
-      // €5,000 apart, and a crossing sits between two of them
       const at = (points: { x: number; y: number }[], x: number) => {
         const i = Math.max(1, points.findIndex((p) => p.x >= x));
         const [p0, p1] = [points[i - 1], points[i]];

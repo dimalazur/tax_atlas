@@ -5,13 +5,6 @@ import { reviewUpdate, type RuleProposal } from "../src/lib/tax/updates";
 import { toRuleDoc } from "../src/lib/tax/provenance";
 import { fromEUR } from "../src/lib/tax/currency";
 
-/**
- * The automated write path. Everything here goes through the gate in the pure
- * layer; nothing writes a parameter around it. What passes lands as
- * `unreviewed` — live, used by the calculator, and visibly nobody's work.
- */
-
-/** the household the effect guardrail is measured against, in euros */
 const REFERENCE_GROSS_EUR = 60000;
 
 const employmentType = v.union(v.literal("employee"), v.literal("self_employed"));
@@ -37,7 +30,6 @@ async function findRule(
   );
 }
 
-/** the reference gross restated in the country's own currency */
 async function referenceGross(ctx: MutationCtx, countryCode: string) {
   const country = await ctx.db
     .query("countries")
@@ -98,8 +90,6 @@ export const propose = internalMutation({
       };
     }
 
-    // a proposal that agrees with what is already published is the feed working
-    // as intended, not an event; it leaves no trace and changes no standing
     if (verdict.changes.length === 0) return { decision: "unchanged" as const, changes: [] };
 
     await ctx.db.insert("ruleRevisions", {
@@ -119,7 +109,6 @@ export const propose = internalMutation({
   },
 });
 
-/** a person has checked an automated write against the source: promote it */
 export const approve = internalMutation({
   args: {
     countryCode: v.string(),
@@ -139,7 +128,6 @@ export const approve = internalMutation({
   },
 });
 
-/** put back what the last applied automated write displaced */
 export const revert = internalMutation({
   args: {
     countryCode: v.string(),
@@ -167,7 +155,6 @@ export const revert = internalMutation({
   },
 });
 
-/** what automation has done lately, for the data health page */
 export const reviewQueue = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {

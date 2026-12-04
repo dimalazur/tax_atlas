@@ -4,15 +4,9 @@ import { calculate } from "./engine";
 import { compareParams, type ParamChange } from "./paramShape";
 import type { EmploymentType, HouseholdInput, TaxRuleDoc } from "./types";
 
-/**
- * The gate every automated write to a tax rule comes through. Human
- * re-verification is no longer the only write path, but it is still the only
- * trusted one: what passes this gate lands as `unreviewed`, never as verified.
- */
-
+// the six gates an unattended update has to pass
 export type Guardrail = "identity" | "source" | "shape" | "bounds" | "movement" | "effect";
 
-/** a replacement parameter set, as a machine read it from a published source */
 export interface RuleProposal {
   countryCode: string;
   taxYear: number;
@@ -21,46 +15,25 @@ export interface RuleProposal {
   params: Record<string, unknown>;
   sourceName: string;
   sourceUrl: string;
-  /** ISO timestamp at which the proposing feed read its source */
   fetchedAt: string;
 }
 
 export interface UpdateVerdict {
   decision: "apply" | "refuse";
-  /** what the proposal moves; on a refusal, what it would have moved */
   changes: ParamChange[];
   guardrail?: Guardrail;
   reason?: string;
 }
 
-/** how far a rate may move in one automated step, in absolute points */
 export const MAX_RATE_MOVE = 0.05;
-/** how far an amount may move in one automated step, relative to its old value */
 export const MAX_AMOUNT_MOVE = 0.25;
-/** how far a reference household's net may move as a result of one update */
 export const MAX_NET_MOVE = 0.05;
-/** the incomes the effect guardrail probes, as multiples of the reference gross */
 export const PROBE_MULTIPLES = [0.5, 1, 2, 5];
 
 const DEFAULT_REFERENCE_GROSS = 60000;
 
-/**
- * The gate bounds a rate and an amount differently, so it has to know which one
- * it is holding. A country that has declared the kind of its parameters is
- * taken at its word; for one that has not, a value currently between zero and
- * one is read as a rate and anything else as an amount.
- *
- * Reading kind off the current value is wrong wherever a parameter is allowed
- * to be zero — §32a's constant term is euros in every zone of the German
- * formula and zero in the first of them — which is what a declaration fixes.
- */
 const isRate = (value: number) => value >= 0 && value <= 1;
 
-/**
- * The path a parameter is declared at: the path the gate names it at with list
- * indices collapsed, because the third band of a table holds the same kind of
- * number as the first.
- */
 export const paramPattern = (path: string) =>
   path.replace(/^\d+(?=\.|$)/, "[]").replace(/\.\d+(?=\.|$)/g, "[]");
 
@@ -76,11 +49,11 @@ const refuse = (guardrail: Guardrail, reason: string, changes: ParamChange[] = [
 
 const join = (path: string, key: string | number) => (path ? `${path}.${key}` : String(key));
 
-/** every list of bracket-shaped entries in a parameter object, by path */
 function bracketLists(value: unknown, path: string, out: [string, unknown[]][] = []) {
   if (Array.isArray(value)) {
     const bracketish =
       value.length > 0 &&
+// "upTo" is what makes a list a band table
       value.every((e) => e !== null && typeof e === "object" && !Array.isArray(e) && "upTo" in e);
     if (bracketish) out.push([path, value]);
     value.forEach((e, i) => bracketLists(e, join(path, i), out));
@@ -130,10 +103,8 @@ function checkMovement(changes: ParamChange[], declared: ParamKinds | undefined)
         return `${change.path} moves ${(move * 100).toFixed(1)} points in one step, past the ${(
           MAX_RATE_MOVE * 100
         ).toFixed(0)}-point limit`;
+// nothing comes off zero unattended
     } else if (change.from === 0) {
-      // An amount has no size to move relative to while it is nothing, and a
-      // parameter switched on for the first time is a rule change rather than a
-      // drift, which is a person's to write.
       return `${change.path} is an amount coming off zero, which no automated step may do`;
     } else {
       const move = Math.abs(change.to - change.from) / Math.abs(change.from);
@@ -159,6 +130,7 @@ function checkEffect(
   proposed: TaxRuleDoc,
   referenceGross: number,
 ): string | null {
+// probe the net at four incomes, not one
   for (const multiple of PROBE_MULTIPLES) {
     const gross = referenceGross * multiple;
     const before = calculate(current, household(current, gross));
@@ -187,10 +159,7 @@ const hostOf = (url: string): string | null => {
   }
 };
 
-/**
- * Judges a proposal against the rule as it stands. The guardrails run in the
- * order a failure is most likely, and the first one to refuse names itself.
- */
+// in order, and the first refusal wins
 export function reviewUpdate(
   current: TaxRuleDoc,
   proposal: RuleProposal,
@@ -219,8 +188,6 @@ export function reviewUpdate(
       `${offered} is not the source vetted for this rule (${vetted ?? "none"})`,
     );
 
-  // Automation moves numbers and nothing else: anything the proposal restructures
-  // or rewrites is a rule change, which is a person's to write.
   const { changes, shape, rewritten } = compareParams(current.params, proposal.params);
   if (shape) return refuse("shape", shape);
   if (rewritten.length > 0)
@@ -248,15 +215,8 @@ export function reviewUpdate(
   return { decision: "apply", changes };
 }
 
-/** how far an exchange rate may move between two automated refreshes */
 export const MAX_RATE_DRIFT = 0.1;
 
-/**
- * The same gate, for the one feed that publishes machine-readable numbers of
- * its own. There is no shape to check — a rate is a single number — so what is
- * left is that it is a rate at all, and that it has not moved further than a
- * currency moves.
- */
 export function reviewRateUpdate(
   current: { quote: string; rate: number },
   rate: number,

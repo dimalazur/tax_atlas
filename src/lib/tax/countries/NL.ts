@@ -13,15 +13,11 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule, ParameterRow } from "./types";
 
-// ---------------------------------------------------------------------------
-// Netherlands — box 1 with general & labour tax credits (individual taxation)
-// ---------------------------------------------------------------------------
-
 export interface NLParams {
   brackets: Bracket[];
   generalCredit: { max: number; phaseOutFrom: number; phaseOutRate: number };
   labourCredit: {
-    pieces: { upTo: number | null; rate: number }[]; // build-up/phase-out segments
+    pieces: { upTo: number | null; rate: number }[]; 
   };
   employerRate: number;
   employerRateCeiling: number;
@@ -93,6 +89,7 @@ function calcNLPerson(p: NLParams, gross: number, employmentType: string) {
   };
 }
 
+// each taxed alone, but the spouse's Zvw needs its own line
 function calcNL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as NLParams;
   const notes = [...rule.assumptions];
@@ -148,10 +145,6 @@ function calcNL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     steps,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Netherlands — 30% ruling: part of the same gross salary paid tax-free
-// ---------------------------------------------------------------------------
 
 export interface NLRuling30Params extends NLParams {
   ruling: { exemptRate: number; salaryCap: number; minimumTaxableSalary: number };
@@ -289,9 +282,6 @@ const ruling30Eligibility = (p: typeof nlRuling30Params): EligibilityCheck[] => 
   },
 ];
 
-// One annex carries the whole Dutch year: the box 1 brackets, both credits,
-// the Zvw rate and ceiling, and the 30%-regeling's two thresholds. Its 2024
-// sibling is the same publication, which is why both years read alike.
 const ANNEX_2025 = "https://download.belastingdienst.nl/belastingdienst/docs/bijlage-nieuwsbrief-loonheffingen-2025-lh2091b51fd.pdf";
 
 const rules2025: RuleSeed[] = [
@@ -376,8 +366,6 @@ export const NL: CountryModule = {
     ),
   ],
   content: {
-    // 2024 still had two brackets, the first split in two only from 2025, so
-    // the count is read off the year's own table rather than written down
     mechanism: (params, et) => {
       const p = params as NLParams;
       if (et === "self_employed")

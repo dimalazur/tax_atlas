@@ -4,11 +4,10 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { describeSnapshot, normalizeQuery, parseSnapshot } from "../src/lib/tax/snapshot";
 
-/** an unauthenticated write path is a storage offer; these are its limits */
 const MAX_COMPARISONS = 50;
 const MAX_NAME_LENGTH = 60;
 
-/** the client hashes its key with SHA-256; nothing else is ever a valid account */
+// 64 hex characters; the raw key never arrives here
 function assertKeyHash(keyHash: string) {
   if (!/^[0-9a-f]{64}$/.test(keyHash)) throw new Error("Invalid account key");
 }
@@ -25,7 +24,7 @@ const comparisonsOf = (ctx: QueryCtx, accountId: Id<"accounts">) =>
     .withIndex("by_account", (q) => q.eq("accountId", accountId))
     .collect();
 
-/** the comparison identified, only if this account owns it */
+// the hash is the whole credential, so check it owns the row
 async function ownedComparison(ctx: MutationCtx, keyHash: string, id: Id<"savedComparisons">) {
   assertKeyHash(keyHash);
   const account = await findAccount(ctx, keyHash);
@@ -53,7 +52,6 @@ export const save = mutation({
     keyHash: v.string(),
     name: v.string(),
     query: v.string(),
-    /** present when the visitor is updating the comparison they opened */
     id: v.optional(v.id("savedComparisons")),
   },
   handler: async (ctx, { keyHash, name, query, id }) => {
@@ -106,7 +104,7 @@ export const remove = mutation({
   },
 });
 
-/** withdrawing everything: the comparisons and the account row itself */
+// withdrawing everything: the comparisons, then the account
 export const removeAccount = mutation({
   args: { keyHash: v.string() },
   handler: async (ctx, { keyHash }) => {

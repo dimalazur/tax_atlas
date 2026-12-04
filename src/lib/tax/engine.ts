@@ -11,7 +11,6 @@ import type {
 
 export { availableRegions, combineBrackets, progressiveTax, selectRegion } from "./brackets";
 
-/** picks the rule for the requested tax year, falling back to the latest available */
 export function selectRule(
   rules: TaxRuleDoc[],
   countryCode: string,
@@ -27,6 +26,7 @@ export function selectRule(
   );
   if (candidates.length === 0) return undefined;
   return (
+    // no year asked for, or none stored: newest wins
     candidates.find((r) => r.taxYear === taxYear) ??
     candidates.reduce((a, b) => (b.taxYear > a.taxYear ? b : a))
   );
@@ -36,7 +36,6 @@ export function availableTaxYears(rules: TaxRuleDoc[]): number[] {
   return [...new Set(rules.map((r) => r.taxYear))].sort((a, b) => b - a);
 }
 
-/** the special regimes a country offers, one rule per regime for the requested year */
 export function availableRegimes(
   rules: TaxRuleDoc[],
   countryCode: string,
@@ -58,7 +57,6 @@ export function availableRegimes(
     .filter((r): r is TaxRuleDoc => r !== undefined);
 }
 
-/** the conditions a rule is granted under; empty for a general regime */
 export function eligibilityChecks(rule: TaxRuleDoc): EligibilityCheck[] {
   return rule.eligibility ?? [];
 }
@@ -68,6 +66,7 @@ function checkStatus(
   input: HouseholdInput,
   profile: EligibilityProfile,
 ): EligibilityCheckResult["status"] {
+  // no default, so a new kind of check will not compile
   switch (check.kind) {
     case "employmentType":
       return input.employmentType === check.employmentType ? "met" : "failed";
@@ -87,12 +86,6 @@ function checkStatus(
   }
 }
 
-/**
- * Adjudicates a regime's conditions against the visitor's answers. A failed
- * condition means ineligible; an unanswered one means unknown — never eligible.
- * This is a simplified reading of published conditions, not a determination by
- * a tax authority.
- */
 export function checkEligibility(
   rule: TaxRuleDoc,
   input: HouseholdInput,
@@ -107,6 +100,7 @@ export function checkEligibility(
   const failed = checks.find((c) => c.status === "failed");
   if (failed) return { status: "ineligible", checks, reason: failed.label };
 
+  // unanswered is never eligible
   const unknown = checks.find((c) => c.status === "unknown");
   if (unknown) return { status: "unknown", checks, reason: unknown.label };
 
@@ -122,7 +116,6 @@ export function calculate(rule: TaxRuleDoc, input: HouseholdInput): CountryResul
   return fn(rule, input);
 }
 
-/** numeric marginal rate on the primary earner's next unit of income */
 export function marginalRate(rule: TaxRuleDoc, input: HouseholdInput, delta = 1000): number {
   const base = calculate(rule, input);
   const bumped = calculate(rule, { ...input, grossAnnual: input.grossAnnual + delta });

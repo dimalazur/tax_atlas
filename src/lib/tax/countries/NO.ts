@@ -5,22 +5,12 @@ import { bracketRows, nok, nok0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Norway — one tax on what is left, a second on what came in
-// ---------------------------------------------------------------------------
-
 export interface NOParams {
-  /** the flat rate on ordinary income — alminnelig inntekt */
   generalRate: number;
-  /** personfradrag, set against ordinary income only */
   personalAllowance: number;
-  /** minstefradrag: a share of salary up to a cap, never given on business income */
   standardDeduction: { rate: number; max: number };
-  /** trinnskatt, charged on gross personal income with no deductions at all */
   bracketTax: Bracket[];
-  /** trygdeavgift: a rate on personal income, but never more than a quarter of what exceeds the threshold */
   nationalInsurance: { employeeRate: number; threshold: number; levellingRate: number };
-  /** arbeidsgiveravgift at the zone 1 rate */
   employerRate: number;
   selfEmployed: { contributionRate: number };
 }
@@ -38,9 +28,6 @@ function assessNO(p: NOParams, { gross, employmentType }: PersonContext): NOPers
   if (gross <= 0) return nothing;
 
   const self = employmentType === "self_employed";
-  // The two taxes read different figures of the same year: ordinary income is
-  // the salary less the deductions, personal income is the salary untouched —
-  // so the deductions below never reach the bracket tax or the contribution.
   const deduction = self ? 0 : Math.min(p.standardDeduction.rate * gross, p.standardDeduction.max);
   const ordinary = Math.max(0, gross - deduction);
   const ni = p.nationalInsurance;
@@ -51,8 +38,6 @@ function assessNO(p: NOParams, { gross, employmentType }: PersonContext): NOPers
     ordinary,
     general: p.generalRate * Math.max(0, ordinary - p.personalAllowance),
     bracket: progressiveTax(p.bracketTax, gross),
-    // the levelling rule: the contribution phases in at 25% of what exceeds
-    // the threshold, so a small income is never swallowed by the full rate
     insurance: Math.max(0, Math.min(rate * gross, ni.levellingRate * (gross - ni.threshold))),
   };
 }
@@ -94,9 +79,6 @@ const noParams: NOParams = {
   selfEmployed: { contributionRate: 0.109 },
 };
 
-// 2024: every threshold lower, both contribution rates a tenth of a point
-// higher — and the 2025 budget's big trade not yet made, so the allowance
-// stands at 88,250 while the minstefradrag still runs to 104,450.
 const noParams2024: NOParams = {
   ...noParams,
   personalAllowance: 88250,
@@ -120,8 +102,6 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Lønnstaker (skatt på alminnelig inntekt og trinnskatt)",
     params: noParams,
-    // the year is part of the address here, and has to be: the same page
-    // without it answers for whatever year is current, which is 2026 by now
     sourceName: "Skatteetaten — bracket tax, rates for 2025",
     sourceUrl: "https://www.skatteetaten.no/en/rates/bracket-tax/?year=2025",
     status: "verified",
@@ -161,10 +141,6 @@ export const NO: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": noParams2024 }, {
       verifiedAt: "2026-08-31",
-      // Skatteetaten's rates index publishes nothing itself — it is a list of
-      // links — so the year goes on the two pages that carry the figures. Both
-      // take the year as a query parameter and answer for it: 208 050 to
-      // 1 350 000 in five steps here, 7,8 % and 11 % over 69 650 beside it.
       source: {
         employee: {
           url: "https://www.skatteetaten.no/en/rates/bracket-tax/?year=2024",
@@ -183,9 +159,6 @@ export const NO: CountryModule = {
     }),
   ],
   content: {
-    // every figure here is indexed annually — the deduction cap, the allowance,
-    // the contribution's rate and threshold, the bracket steps — so the prose
-    // quotes the year's own parameters rather than one year's krone amounts
     mechanism: (params, et) => {
       const p = params as NOParams;
       const steps = p.bracketTax;

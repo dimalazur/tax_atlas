@@ -5,27 +5,13 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Latvia — a ceiling the employee never actually reaches
-// ---------------------------------------------------------------------------
-
-/**
- * What the year leaves untaxed. Since 2025 it is one figure for everyone; before
- * that it was withdrawn as income rose, and the withdrawal is the whole
- * difference between the two shapes — a Latvian on twice the minimum wage in
- * 2024 kept barely half the allowance a Latvian on the minimum wage kept.
- */
 export type LVNonTaxable =
   | { kind: "flat"; monthly: number }
   | {
       kind: "differentiated";
-      /** the most the year grants, before any of it is taken back */
       maxAnnual: number;
-      /** the annual income up to which that maximum is granted whole */
       fullTo: number;
-      /** the annual income at which nothing is left */
       zeroAt: number;
-      /** what each further euro costs, as the Cabinet publishes the coefficient */
       k: number;
     };
 
@@ -35,37 +21,22 @@ export interface LVParams {
   dependantMonthly: number;
   employeeRate: number;
   employerRate: number;
-  /** where the mandatory contribution ends and the solidarity tax takes over */
   socialCeiling: number;
-  /** what the state keeps above that ceiling, after the employer's overpayment is refunded */
   solidarityRate: number;
   selfEmployed: {
-    /** charged on the minimum base, and on nothing above it */
     rate: number;
-    /** pension insurance alone, which is what the income above that base meets */
     pensionRate: number;
     minimumBaseMonthly: number;
   };
 }
 
-/** the flat shape's monthly figure, or null where the year had a slope instead */
 export const flatMonthlyOrNull = (n: LVNonTaxable) => (n.kind === "flat" ? n.monthly : null);
 
-/** the sloped shape, or null where the year had one figure for everyone */
 export const differentiatedOrNull = (n: LVNonTaxable) =>
   n.kind === "differentiated" ? n : null;
 
-/**
- * The regulation applies its formula to taxable income — pay less the mandatory
- * contributions, before this allowance and before the dependant ones — and not
- * to the gross wage. Ten and a half percent is the whole difference between the
- * two readings, and it moves where the allowance runs out by about €2,000.
- */
 function nonTaxableAt(n: LVNonTaxable, afterContributions: number): number {
   if (n.kind === "flat") return n.monthly * 12;
-  // Both bounds are published, and rounding the coefficient to the five places
-  // the Cabinet prints leaves them seven cents apart at the far end — so where
-  // the allowance stops is read off AImax rather than inferred from the slope.
   if (afterContributions >= n.zeroAt) return 0;
   const withdrawn = n.k * Math.max(0, afterContributions - n.fullTo);
   return Math.max(0, n.maxAnnual - withdrawn);
@@ -76,7 +47,6 @@ interface LVPerson {
   allowances: number;
   taxable: number;
   tax: number;
-  /** the part of pay the employer's full rate is charged on */
   underCeiling: number;
   overCeiling: number;
 }
@@ -95,11 +65,6 @@ function assessLV(p: LVParams, { gross, employmentType, children }: PersonContex
   const se = p.selfEmployed;
   const minimumBase = se.minimumBaseMonthly * 12;
 
-  // The employee's 10.5% has no ceiling to reach: above it the same rate is
-  // withheld as solidarity tax, and the recalculation at 25% refunds the
-  // employer, not the person. A self-employed household meets the two rates the
-  // other way round — the full rate on the minimum base and pension insurance
-  // alone on everything above it.
   const social =
     employmentType === "employee"
       ? gross * p.employeeRate
@@ -136,9 +101,6 @@ const calcLV = perPerson<LVParams, LVPerson>({
           amount: social,
         },
       ],
-      // above the ceiling the employer's share is what the 25% solidarity rate
-      // leaves once the employee's 10.5% is taken out of it, which is less than
-      // half what it pays below
       employerCost:
         total((x) => x.underCeiling) * (1 + p.employerRate) +
         total((x) => x.overCeiling) * (1 + p.solidarityRate - p.employeeRate),
@@ -155,7 +117,6 @@ const lvParams: LVParams = {
   brackets: [
     { upTo: 105300, rate: 0.255 },
     { upTo: 200000, rate: 0.33 },
-    // the extra three points the 2025 reform put on very high income
     { upTo: null, rate: 0.36 },
   ],
   nonTaxable: { kind: "flat", monthly: 510 },
@@ -167,12 +128,6 @@ const lvParams: LVParams = {
   selfEmployed: { rate: 0.3107, pensionRate: 0.1, minimumBaseMonthly: 740 },
 };
 
-// 2024 is the year before the reform: three rates rather than two, a ceiling of
-// €78,100, a minimum wage of €700 — and a non-taxable minimum that was not one
-// number but a slope. €6,000 a year survived intact only up to €6,000 of taxable
-// income; past that the Cabinet took 0.38462 of every further euro back, and by
-// €21,600 there was nothing left to take. Carrying the maximum, as the
-// reconstruction did, handed a full allowance to incomes the law gave none.
 const lvParams2024: LVParams = {
   ...lvParams,
   brackets: [
@@ -255,9 +210,6 @@ export const LV: CountryModule = {
     }),
   ],
   content: {
-    // the 2025 reform is the whole difference between the two years — two flat
-    // rates instead of three, and one minimum for everyone instead of a taper —
-    // so the scale and the allowance are read off the year's own parameters
     mechanism: (params, et) => {
       const p = params as LVParams;
       const [first, second] = p.brackets;

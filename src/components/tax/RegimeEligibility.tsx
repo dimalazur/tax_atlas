@@ -22,11 +22,6 @@ const VERDICT = {
 
 const MARK = { met: "✓", failed: "✗", unknown: "?" } as const;
 
-/**
- * Judges each regime a country offers against the visitor's own answers.
- * A regime stays selectable whatever the verdict says — the point is to tell
- * the visitor where they stand, not to lock them out of a scenario.
- */
 export function RegimeEligibility({
   regimes,
   input,

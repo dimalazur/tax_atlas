@@ -12,24 +12,12 @@ import { bracketRows, chf, chf0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Switzerland — three governments taxing one income, and each with its own table
-// ---------------------------------------------------------------------------
-
-/**
- * A step of the federal tariff, as Art. 36 DBG writes it: an income the statute
- * names, the tax it owes at exactly that income, and what each further hundred
- * francs costs. The anchors are the law's own rounded figures, so a chain
- * recomputed from the rates alone drifts a few centimes from them — which is
- * why they are transcribed rather than derived.
- */
 export interface CHStep {
   from: number;
   tax: number;
   per100: number;
 }
 
-/** the AHV rate a sole trader's whole profit is charged at, by the profit it reaches */
 export interface CHRateStep {
   from: number;
   rate: number;
@@ -37,44 +25,31 @@ export interface CHRateStep {
 
 export interface CHFederal {
   single: CHStep[];
-  /** married couples and single-parent families read this one */
   married: CHStep[];
   childDeduction: number;
   marriedDeduction: number;
-  /** taken off the tax itself rather than the income, which is what makes it the Elterntarif */
   childTaxRelief: number;
 }
 
-/**
- * How a canton gets from a taxable income to its base tax. Zurich and Zug
- * publish two scales and hand the second to a household; Geneva publishes one
- * and reads the rate at half the income instead. Both are progressive, and the
- * difference is not a detail: it is the whole of how each canton taxes a family.
- */
 export type CHScale =
   | { kind: "tariffs"; single: Bracket[]; married: Bracket[] }
   | { kind: "splitting"; brackets: Bracket[]; splitRate: number };
 
 export interface CHCanton extends RegionOption {
   scale: CHScale;
-  /** the canton's own social deductions, which are not the Confederation's */
   deductions: { personal: number; personalWithFamily: number; child: number };
-  /** the canton's multiple of the base tax, what it gives back, and what it adds */
   canton: { rate: number; reduction: number; surcharge: number };
   commune: { name: string; rate: number };
 }
 
 export interface CHParams {
   federal: CHFederal;
-  /** the general deductions, taken at the federal figures before either scale reads the income */
   deductions: {
-    /** übrige Berufskosten: a share of the salary after contributions, floored and capped */
     professional: { rate: number; min: number; max: number };
     insurance: { single: number; married: number; perChild: number };
   };
   social: { ahvRate: number; alvRate: number; alvCeiling: number };
   selfEmployed: {
-    /** the sinkende Beitragsskala: below the top step a smaller share of the whole profit */
     scale: CHRateStep[];
     minimumIncome: number;
     minimumContribution: number;
@@ -82,10 +57,7 @@ export interface CHParams {
   regions: CHCanton[];
 }
 
-/** the tariff read as the statute reads it: hundreds of francs, anchor by anchor */
 const tariffTax = (steps: CHStep[], income: number) => {
-  // "Restbeträge von weniger als CHF 100 fallen ausser Betracht" — the federal
-  // tariff never sees the last two digits of a taxable income.
   const base = Math.floor(Math.max(0, income) / 100) * 100;
   let step: CHStep | undefined;
   for (const s of steps) if (base >= s.from) step = s;
@@ -98,7 +70,6 @@ const rateOn = (scale: CHRateStep[], income: number) => {
   return rate;
 };
 
-/** what one earner hands to the social insurances, on either side of the payslip */
 const socialOn = (s: CHParams["social"], gross: number) =>
   gross <= 0 ? 0 : gross * s.ahvRate + Math.min(gross, s.alvCeiling) * s.alvRate;
 
@@ -108,18 +79,16 @@ const selfEmployedOn = (se: CHParams["selfEmployed"], profit: number) => {
   return profit * rateOn(se.scale, profit);
 };
 
-/** the base tax the canton then takes its multiple of */
 const cantonalBase = (canton: CHCanton, taxable: number, familyTariff: boolean) => {
   if (taxable <= 0) return 0;
   const scale = canton.scale;
   if (scale.kind === "tariffs")
     return progressiveTax(familyTariff ? scale.married : scale.single, taxable);
-  // Geneva applies one scale to everybody and gives a household the rate its
-  // half-income would pay, which is the same relief the second table is.
   const rated = taxable * (familyTariff ? scale.splitRate : 1);
   return (progressiveTax(scale.brackets, rated) / rated) * taxable;
 };
 
+// not perPerson: the family tariff and the deductions are the household's
 function calcCH(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as CHParams;
   const canton = selectRegion(p.regions, input.region)!;
@@ -127,8 +96,6 @@ function calcCH(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const married = input.maritalStatus === "married";
   const earners = [input.grossAnnual, ...(married ? [input.spouseGrossAnnual] : [])];
   const grossTotal = earners.reduce((a, g) => a + g, 0);
-  // A household with children is assessed on the family scale whether or not
-  // there are two adults in it: that is what the Elterntarif is for.
   const familyTariff = married || input.children > 0;
 
   const contributions = earners.reduce(
@@ -150,8 +117,6 @@ function calcCH(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     (married ? p.deductions.insurance.married : p.deductions.insurance.single) +
     input.children * p.deductions.insurance.perChild;
 
-  // The Reineinkommen: what both governments start from, before either applies
-  // the social deductions it alone decides.
   const netIncome = Math.max(0, grossTotal - contributions - professional - insurance);
 
   const f = p.federal;
@@ -171,10 +136,6 @@ function calcCH(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     netIncome - (familyTariff ? d.personalWithFamily : d.personal) - input.children * d.child,
   );
   const base = cantonalBase(canton, cantonalTaxable, familyTariff);
-  // The canton's own multiple, less what Geneva hands back and plus what it
-  // adds for home care; the commune then takes its own multiple of the same
-  // base tax. Three governments, three figures — which is the point of showing
-  // them apart rather than as one line.
   const cantonal =
     base *
     (canton.canton.rate * (1 - canton.canton.reduction) + canton.canton.surcharge);
@@ -208,9 +169,6 @@ function calcCH(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
-// The tariff of Art. 36 DBG for 2025, transcribed from the EFD's cold-progression
-// ordinance as the ESTV circulates it: every anchor the statute names, and the
-// flat 11.5% the top of each scale settles into.
 const federal2025: CHFederal = {
   single: [
     { from: 15200, tax: 0, per100: 0.77 },
@@ -279,7 +237,6 @@ const federal2024: CHFederal = {
   childTaxRelief: 259,
 };
 
-/** § 35 StG Zürich, in force since the 2024 indexation and unchanged for 2025 */
 const zurichScale: CHScale = {
   kind: "tariffs",
   single: [
@@ -314,7 +271,6 @@ const zurichScale: CHScale = {
   ],
 };
 
-/** § 35 StG Zug for 2025 — the one scale in Switzerland whose top rates fall */
 const zugScale2025: CHScale = {
   kind: "tariffs",
   single: [
@@ -391,7 +347,6 @@ const zugScale2024: CHScale = {
   ],
 };
 
-/** art. 41 LIPP as indexed for 2025 (indice 109.7), after the rate cut voted in November 2024 */
 const genevaScale2025: CHScale = {
   kind: "splitting",
   splitRate: 0.5,
@@ -448,8 +403,6 @@ const cantons2025: CHCanton[] = [
     name: "Zurich (city of Zurich)",
     default: true,
     scale: zurichScale,
-    // § 34 StG knows only a child and a support deduction: Zurich gives nobody
-    // an allowance for existing, which is why the personal figures are zero.
     deductions: { personal: 0, personalWithFamily: 0, child: 9300 },
     canton: { rate: 0.98, reduction: 0, surcharge: 0 },
     commune: { name: "city of Zurich", rate: 1.19 },
@@ -468,8 +421,6 @@ const cantons2025: CHCanton[] = [
     code: "GE",
     name: "Geneva (Ville de Genève)",
     scale: genevaScale2025,
-    // Geneva's only social deduction is the charge de famille; the exempt first
-    // tranche of the barème does the work a personal allowance does elsewhere.
     deductions: { personal: 0, personalWithFamily: 0, child: 13660 },
     canton: { rate: 1.475, reduction: 0.12, surcharge: 0.01 },
     commune: { name: "Ville de Genève", rate: 0.4549 },
@@ -477,9 +428,6 @@ const cantons2025: CHCanton[] = [
   },
 ];
 
-// What 2024 changed, canton by canton: Zug indexes its scale and its social
-// deductions every year, Geneva cut its rates for 2025, and Zurich — which
-// adjusts once every two years and did so in 2024 — changed nothing at all.
 const cantons2024: Record<string, Partial<CHCanton>> = {
   ZG: {
     scale: zugScale2024,
@@ -525,11 +473,6 @@ const chParams: CHParams = {
   regions: cantons2025,
 };
 
-// 2024, before the federal indexation of 1.31% and before Geneva cut its own
-// rates: the child deduction stood at CHF 6,700, the insurance deduction for a
-// couple at CHF 3,600, and the Genevan top rate at 19% rather than 18%. Zurich
-// changed nothing — its scale is adjusted once every two years, and 2024 was
-// the year it moved.
 const chParams2024: CHParams = {
   ...chParams,
   federal: federal2024,
@@ -537,9 +480,6 @@ const chParams2024: CHParams = {
     ...chParams.deductions,
     insurance: { single: 1800, married: 3600, perChild: 700 },
   },
-  // The AHV moves these figures with the pension indexation, every second
-  // year — so the scale the leaflet published for 2023 is the one 2024 was
-  // charged on, and the minimum contribution stood at CHF 514 until 2025.
   selfEmployed: {
     scale: [
       { from: 9800, rate: 0.05371 },
@@ -666,8 +606,6 @@ export const CH: CountryModule = {
     parameters: (params, et, regionCode) => {
       const p = params as CHParams;
       const canton = selectRegion(p.regions, regionCode)!;
-      // the tariff's last step is a rate per hundred francs, which is the flat
-      // rate the top of the scale settles into
       const federalTop = p.federal.single[p.federal.single.length - 1].per100 / 100;
       const top = p.selfEmployed.scale[p.selfEmployed.scale.length - 1];
       return [

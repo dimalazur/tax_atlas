@@ -1,18 +1,8 @@
-/// <reference types="vite/client" />
-// @vitest-environment edge-runtime
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 import type { TaxRuleDoc } from "../src/lib/tax/types";
-
-// The automated write path, from the database's side. updates.test.ts in the
-// pure layer settles what the gate decides and is exhaustive about it; nothing
-// here re-litigates a guardrail. What is only true down here is what happens
-// around the verdict — which row is written, what is kept so the write can be
-// undone, what a refusal leaves behind, and the standing a rule may hold on
-// each side of a person's approval. A gate that judged perfectly and patched
-// the wrong rule would pass every test in the other file.
 
 const modules = import.meta.glob("./**/*.*s");
 
@@ -27,12 +17,6 @@ const DE: Where = { countryCode: "DE", taxYear: 2025, employmentType: "employee"
 const PL: Where = { countryCode: "PL", taxYear: 2025, employmentType: "employee" };
 const NL: Where = { countryCode: "NL", taxYear: 2025, employmentType: "employee" };
 
-/**
- * The real dataset, because the gate judges a proposal against real parameters
- * and computes a real household with them. A hand-built rule would need a
- * calculator to match it, and would be testing this file's fixture rather than
- * the product's data.
- */
 async function seeded() {
   const t = convexTest(schema, modules);
   await t.mutation(internal.seed.run, {});
@@ -59,7 +43,6 @@ const revisionsAt = async (t: Store, ruleId: string) =>
     return all.filter((r) => r.ruleId === ruleId);
   });
 
-/** every rule in the table, keyed by the identity a proposal names it with */
 const keyOf = (w: { countryCode: string; taxYear: number; employmentType: string; regime?: string }) =>
   `${w.countryCode} ${w.taxYear} ${w.employmentType}${w.regime ? `:${w.regime}` : ""}`;
 
@@ -71,7 +54,6 @@ const everyRule = async (t: Store) =>
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-/** a proposal from the rule's own vetted source, changing whatever the caller edits */
 async function propose(
   t: Store,
   where: Where,
@@ -107,7 +89,6 @@ describe("proposing an automated write", () => {
     const after = await ruleAt(t, DE);
     expect((after.params as any).social.pensionRate).toBe(0.095);
     expect(after.status).toBe("unreviewed");
-    // the day automation wrote, which is not the day anyone checked
     expect(after.autoUpdatedAt).toBe("2026-08-19");
     expect(after.verifiedAt).toBe(before.verifiedAt);
   });
@@ -144,7 +125,6 @@ describe("proposing an automated write", () => {
     expect(revision.decision).toBe("refused");
     expect(revision.guardrail).toBe("bounds");
     expect(revision.reason).toContain("social.careRate");
-    // nothing was displaced, so there is nothing to put back
     expect(revision.previousParams).toBeUndefined();
   });
 
@@ -158,8 +138,6 @@ describe("proposing an automated write", () => {
     const after = await ruleAt(t, DE);
     expect(after.status).toBe("verified");
     expect(after.autoUpdatedAt).toBeUndefined();
-    // a feed confirming the published number every morning is it working, not
-    // an event; a queue full of those would bury the writes worth reading
     expect(await revisionsAt(t, before._id)).toHaveLength(0);
   });
 
@@ -182,11 +160,6 @@ describe("proposing an automated write", () => {
   });
 
   it("writes to the rule the proposal names and to no other", async () => {
-    // Every way one rule is told from another, from both sides — a lookup
-    // ignoring employment type would find the employee rule whichever was
-    // asked for, and be invisible from the employee side; one ignoring regime
-    // would write the 30% ruling when asked for the general rule. Everything
-    // else in the table is held identical, not just this country's other rows.
     const employerRate = (p: Record<string, unknown>) => {
       p.employerRate = 0.181;
     };
@@ -220,9 +193,6 @@ describe("proposing an automated write", () => {
   });
 
   it("measures the effect on a household in the country's own money", async () => {
-    // 60,000 is a euro figure. Probed as 60,000 złoty it would be a different
-    // household entirely, and the guardrail would be reporting a Poland nobody
-    // earns in.
     const t = await seeded();
     const result = await propose(t, PL, (p) => {
       plEmployee(p).zusRate += 0.04;
@@ -252,14 +222,10 @@ describe("approving an automated write", () => {
     const after = await ruleAt(t, DE);
     expect(after.status).toBe("verified");
     expect(after.verifiedAt).toBe("2026-08-20");
-    // what automation did is still on the record; approval is a second date
     expect(after.autoUpdatedAt).toBe("2026-08-19");
   });
 
   it("promotes only what automation wrote", async () => {
-    // approval means "I checked this machine write against the source". A rule
-    // no machine touched has nothing here to approve, and letting this stand in
-    // for the verification pass would be the badge awarding itself again.
     const t = await seeded();
     for (const status of ["draft", "verified", "stale"] as const) {
       const rule = await ruleAt(t, DE);
@@ -324,8 +290,6 @@ describe("reverting an automated write", () => {
   });
 
   it("can still undo a write a person has since approved", async () => {
-    // approval is a judgement, and a judgement can be wrong; the material to
-    // undo it is kept by the proposal, not by the standing that followed
     const t = await seeded();
     const before = await ruleAt(t, DE);
     await propose(t, DE, (p) => {

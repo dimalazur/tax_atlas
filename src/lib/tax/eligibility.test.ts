@@ -3,10 +3,6 @@ import { checkEligibility, eligibilityChecks, selectRule } from "./engine";
 import { rules, type RuleSeed } from "./data";
 import type { EligibilityProfile, HouseholdInput, TaxRuleDoc } from "./types";
 
-// A regime's eligibility conditions are data on the rule, adjudicated against
-// the visitor's own answers. One failed condition means ineligible and names
-// itself; one unanswered condition means unknown — silence is never a yes.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -30,7 +26,6 @@ const input = (
   employmentType,
 });
 
-/** answers that satisfy every condition a modeled regime can ask about */
 const qualifying = (declared: string[]): EligibilityProfile => ({
   yearsResident: 0,
   recentlyResident: false,

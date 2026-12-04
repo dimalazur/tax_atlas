@@ -10,24 +10,15 @@ import { isk, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Iceland — flat municipal útsvar, banded state tekjuskattur, one credit at the
-// end that a spouse can inherit
-// ---------------------------------------------------------------------------
-
 export interface ISRegion extends RegionOption {
-  /** útsvar, charged flat on the whole base rather than in bands */
   municipalRate: number;
 }
 
 export interface ISParams {
-  /** the state part only; the municipal rate is added to every band */
   stateBands: Bracket[];
-  /** persónuafsláttur, an annual credit against computed tax */
   personalCredit: number;
   pensionRate: number;
   employerPensionRate: number;
-  /** tryggingagjald, the employer's social security charge */
   employerSocialRate: number;
   selfEmployed: { contributionRate: number };
   regions: ISRegion[];
@@ -52,10 +43,6 @@ function assessIS(p: ISParams, { gross, employmentType, region }: PersonContext<
 
 const calcIS = perPerson({
   assess: assessIS,
-  // Whatever one spouse cannot use passes to the other, which is the only thing
-  // marriage changes about an Icelandic assessment. Anyone with tax left to pay
-  // has already spent their whole credit, so the transfer only runs one way —
-  // and a lone assessment can only inherit its own unused credit, which is none.
   adjust: (people) => {
     let spare = people.reduce((a, x) => a + x.unused, 0);
     return people.map((person) => {
@@ -90,8 +77,6 @@ const calcIS = perPerson({
 const isRegions: ISRegion[] = [
   {
     code: "AVG",
-    // the weighted average, which is also the rate the published withholding
-    // percentages are built on: 16.55 + 14.94 is the 31.49% Skatturinn prints
     name: "National average (14.94%)",
     default: true,
     municipalRate: 0.1494,
@@ -114,17 +99,11 @@ const isRegions: ISRegion[] = [
 ];
 
 const isParams: ISParams = {
-  // The state part only; útsvar is added to every band at the region's flat
-  // rate. Adding the average útsvar back gives 31.49%, 37.99% and 46.29%,
-  // which are the three withholding percentages Skatturinn publishes — so the
-  // split is checkable against the total even where nobody prints the split.
   stateBands: [
     { upTo: 5664060, rate: 0.1655 },
     { upTo: 15901524, rate: 0.2305 },
     { upTo: null, rate: 0.3135 },
   ],
-  // the published annual figure, which is four krónur short of twelve times
-  // the published monthly one
   personalCredit: 824288,
   pensionRate: 0.04,
   employerPensionRate: 0.115,
@@ -134,15 +113,9 @@ const isParams: ISParams = {
 };
 
 const isRegions2024: ISRegion[] = isRegions.map((r) =>
-  // only the weighted average moved: the standard rate and the lowest any
-  // municipality levied stood in 2024 where they stand now
   r.code === "AVG" ? { ...r, name: "National average (14.93%)", municipalRate: 0.1493 } : r,
 );
 
-// Only three things moved between the two years: the two band thresholds, the
-// credit, and one hundredth of a point of average útsvar. The state rates
-// themselves stood still, so the published withholding percentages went from
-// 31.48/37.98/46.28 to 31.49/37.99/46.29 on the útsvar alone.
 const isParams2024: ISParams = {
   ...isParams,
   stateBands: [
@@ -154,9 +127,6 @@ const isParams2024: ISParams = {
   regions: isRegions2024,
 };
 
-// The three withholding percentages including average útsvar, on monthly
-// thresholds: 472.005 and 1.325.127, which are the annual bands below over
-// twelve. Skatturinn keeps a page per year, so 2024's sibling is its twin.
 const SOURCE = {
   sourceName: "Skatturinn — skattþrep í staðgreiðslu 2025",
   sourceUrl: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2025/",
@@ -208,8 +178,6 @@ export const IS: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": isParams2024 }, {
       verifiedAt: "2026-08-31",
-      // the year's own page, which is why the name has to move with the URL:
-      // 446.136 and 1.252.501 a month at 31,48 / 37,98 / 46,28
       source: bothTypes({
         url: "https://www.skatturinn.is/einstaklingar/stadgreidsla/skattthrep/2024/",
         name: "Skatturinn — skattþrep í staðgreiðslu 2024",

@@ -5,30 +5,13 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule, ParamKinds, ParameterRow } from "./types";
 
-// ---------------------------------------------------------------------------
-// Italy — IRPEF with the employment credit and regional/municipal surcharges
-// ---------------------------------------------------------------------------
-
 export interface ITRegion extends RegionOption {
-  /** addizionale regionale as the region publishes it: a scale, not one rate */
   regionalBrackets: Bracket[];
-  /**
-   * Where a region charges one rate on the whole income below a threshold
-   * instead of reading its own scale — Lazio does, and the difference is €208
-   * at the threshold itself.
-   */
   flatBelow?: { upTo: number; rate: number };
-  /** addizionale comunale of the region's main city */
   municipalRate: number;
-  /**
-   * The comune's soglia di esenzione: at or under it the addizionale comunale
-   * is not due at all. A cliff rather than an allowance, which is how the
-   * comuni publish it.
-   */
   municipalExemptBelow?: number;
 }
 
-/** one piece of the detrazione da lavoro dipendente: fixed + extra × (from − income) / over */
 export interface ITCreditPiece {
   upTo: number | null;
   fixed: number;
@@ -37,49 +20,28 @@ export interface ITCreditPiece {
   over?: number;
 }
 
-/**
- * The further credit the 2025 budget law added on top of the art. 13 one: flat
- * while income stays under `taperFrom`, then straight-lined to nothing at
- * `taperTo`. It is a second detrazione rather than a change to the first, which
- * is why it is a parameter of its own rather than another piece above.
- */
 export interface ITFurtherCredit {
   amount: number;
-  /** the income the credit starts above */
   from: number;
-  /** the highest income still worth the full amount */
   taperFrom: number;
-  /** the income at which it has run out */
   taperTo: number;
 }
 
-/**
- * The cut in the employee's own IVS share that 2024 had and 2025 replaced with
- * a payment made through the tax return instead. Both the test and the relief
- * are monthly and leave the tredicesima out of each, so a year's salary has to
- * be read as the thirteen instalments Italy pays it in: the threshold is tested
- * against one of them, and the relief runs on the twelve that are not it.
- */
 export interface ITContributionRelief {
-  /** the instalments a year's pay is read as */
   instalments: number;
-  /** those the relief runs on — the tredicesima is not one of them */
   relieved: number;
-  /** monthly pay at or under which the relief is due, and the points it takes off */
   bands: { upTo: number; points: number }[];
 }
 
 export interface ITParams {
   brackets: Bracket[];
   employeeSocialRate: number;
-  /** null in a year that has no such relief, which is every year but 2024 */
   contributionRelief: ITContributionRelief | null;
   employerRate: number;
   employmentCredit: ITCreditPiece[];
   furtherCredit: ITFurtherCredit;
   selfEmployed: {
     socialRate: number;
-    /** the massimale: income above it carries no Gestione separata contribution */
     contributionCeiling: number;
   };
   regions: ITRegion[];
@@ -116,8 +78,6 @@ function itMunicipalSurcharge(region: ITRegion | undefined, income: number): num
 function itContributionRelief(relief: ITContributionRelief | null, gross: number): number {
   if (!relief) return 0;
   const monthly = gross / relief.instalments;
-  // the bands run upwards and the first one the pay fits in is the one that
-  // applies, so the lower threshold's extra point wins where both would
   const band = relief.bands.find((b) => monthly <= b.upTo);
   return band ? band.points * monthly * relief.relieved : 0;
 }
@@ -132,16 +92,12 @@ function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<
   if (gross <= 0)
     return { social: 0, relief: 0, taxable: 0, irpef: 0, credit: 0, further: 0, local: 0 };
   const employee = employmentType === "employee";
-  // the rate and the relief come from two different documents, so the floor is
-  // here rather than assumed: what is withheld is a contribution or nothing
   const relief = employee ? itContributionRelief(p.contributionRelief, gross) : 0;
   const social = employee
     ? Math.max(0, gross * p.employeeSocialRate - relief)
     : Math.min(gross, p.selfEmployed.contributionCeiling) * p.selfEmployed.socialRate;
   const taxable = Math.max(0, gross - social);
   const gross_ = progressiveTax(p.brackets, taxable);
-  // both are detrazioni dall'imposta lorda, so between them they can bring the
-  // tax to nothing and no further; each line reports what it actually took off
   const credit = employee ? Math.min(gross_, itEmploymentCredit(p.employmentCredit, taxable)) : 0;
   const further = employee ? Math.min(gross_ - credit, itFurtherCredit(p.furtherCredit, taxable)) : 0;
   return {
@@ -155,7 +111,6 @@ function assessIT(p: ITParams, { gross, employmentType, region }: PersonContext<
   };
 }
 
-// IRPEF is assessed individually; a couple is two separate assessments
 const calcIT = perPerson({
   assess: assessIT,
   household: (p, { grossTotal, employmentType, total }) => {
@@ -173,8 +128,6 @@ const calcIT = perPerson({
       ],
       employerCost: grossTotal * (1 + p.employerRate),
       steps: [
-        // where a year relieves part of the contribution, the payslip's own
-        // three lines, read the way the credits below are read
         ...(relief > 0
           ? [
               { label: "INPS at the full rate", amount: social + relief },
@@ -204,12 +157,6 @@ const itRegions: ITRegion[] = [
     code: "AVG",
     name: "National average",
     default: true,
-    // Nobody publishes an Italian average, so this one is computed from the
-    // tables that are published: band by band, the mean of what the twenty-one
-    // regions charge there, and the mean of the single rate the 6,725 comuni
-    // that publish one publish. A mean across regions and comuni, not across
-    // people — the cities most visitors have in mind charge 0.8% or 0.9%
-    // locally, well above the mean of a country of small comuni.
     regionalBrackets: [
       { upTo: 15000, rate: 0.014 },
       { upTo: 28000, rate: 0.0172 },
@@ -261,10 +208,6 @@ const itRegions: ITRegion[] = [
   },
 ];
 
-// The three regions modeled here published the same addizionale regionale for
-// 2024 as for 2025, and Milan and Naples the same comunale. What moved is
-// Rome's soglia di esenzione, which was €12,000 before it was €14,000 — and
-// the means, several regions having raised their upper bands since.
 const itRegionChanges2024: Record<string, Partial<ITRegion>> = {
   AVG: {
     regionalBrackets: [
@@ -303,9 +246,6 @@ const itParams: ITParams = {
   regions: itRegions,
 };
 
-// 2024 kept the bracket table and the employment credit that 2025 inherited.
-// What it did not have was the bonus: through 2024 the extra payment was still
-// the trattamento integrativo, a flat €1,200 that stopped dead at €15,000.
 const itParams2024: ITParams = {
   ...itParams,
   contributionRelief: {
@@ -365,12 +305,6 @@ const rules2025: RuleSeed[] = [
   },
 ];
 
-/**
- * The employment credit's `fixed` term is euros in every band and zero in the
- * two above €28,000, where the credit is carried by `extra` alone — the same
- * parameter, read as a rate wherever it is switched off unless the country says
- * otherwise.
- */
 const paramKinds: ParamKinds = {
   "brackets[].upTo": "amount",
   "brackets[].rate": "rate",
@@ -429,9 +363,6 @@ export const IT: CountryModule = {
   paramKinds,
   content: {
     regionLabel: "Region (surcharges)",
-    // the two years work differently — 2024 relieved the payslip itself and
-    // paid the trattamento integrativo, 2025 pays credits through the return —
-    // so the prose answers for the year it is shown with, off its own params
     mechanism: (params, et) => {
       const p = params as ITParams;
       if (et === "self_employed")
@@ -441,7 +372,6 @@ export const IT: CountryModule = {
           "The regime forfettario — a 5% or 15% substitute tax for small revenues — is not modeled here, and is usually far better for those who qualify.",
         ];
       const relief = p.contributionRelief;
-      // the prose wants "7 points", not the "7%" the pc helper would write
       const points = (b: { points: number }) => Math.round(b.points * 100);
       return [
         "IRPEF runs on three brackets — 23%, 35% and 43% — applied to income after INPS contributions, which come off the gross first.",
@@ -483,9 +413,6 @@ export const IT: CountryModule = {
           { label: "Employment credit (maximum)", value: eur(p.employmentCredit[0].fixed) },
           { label: "Employment credit ends at", value: eur(50000) },
           {
-            // 2025's tapers away between two incomes; 2024's stopped dead at
-            // one, which the taper's two ends collapsing onto each other is
-            // how this parameter says so
             label: "Extra employment credit",
             value:
               p.furtherCredit.taperFrom === p.furtherCredit.taperTo

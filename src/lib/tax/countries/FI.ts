@@ -5,24 +5,14 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Finland — four taxes on one base, and a credit that unwinds twice
-// ---------------------------------------------------------------------------
-
 export interface FIRegion extends RegionOption {
   municipalRate: number;
   churchRate: number;
 }
 
-/**
- * The work income credit: a share of earned income up to a ceiling, unwound at
- * one rate from €24,250 and at a steeper one from €42,550, so the Finnish
- * marginal rate rises twice on its way up without any band changing.
- */
 export interface FIWorkCredit {
   rate: number;
   max: number;
-  /** what each minor child adds to the ceiling */
   perChild: number;
   reduceFrom: number;
   reduceRate: number;
@@ -30,49 +20,32 @@ export interface FIWorkCredit {
   higherRate: number;
 }
 
-/**
- * TVL 105 a §'s earned income deduction: a share of what the work itself paid,
- * withdrawn against everything the person earned. It was abolished from 2025
- * and folded into the work income credit, so a year that never had it carries
- * null rather than a row of zeroes pretending to be a rule.
- */
 export interface FIEarnedIncomeDeduction {
-  /** on the income between `from` and `to` */
   rate: number;
   from: number;
   to: number;
-  /** and on whatever is above `to` */
   upperRate: number;
   max: number;
-  /** withdrawn at `reduceRate` of net earned income above this */
   reduceFrom: number;
   reduceRate: number;
 }
 
 export interface FIParams {
   brackets: Bracket[];
-  /** the standard deduction against wage income for the cost of earning it */
   incomeAcquisition: number;
-  /** the deduction that takes small incomes out of tax entirely */
   basicDeduction: { max: number; taper: number };
-  /** TVL 105 a §, while it existed; null once the work income credit absorbed it */
   earnedIncomeDeduction: FIEarnedIncomeDeduction | null;
   workCredit: FIWorkCredit;
   pensionRate: number;
   unemploymentRate: number;
-  /** charged only once wage income reaches the threshold, and then on all of it */
   dailyAllowance: { rate: number; from: number };
-  /** the medical care contribution, which is assessed like a tax on the same base */
   medicalCareRate: number;
   broadcastTax: { rate: number; from: number; max: number };
-  /** what an employer adds, for a payroll under the unemployment-rate threshold */
   employerRate: number;
   selfEmployed: {
-    /** the entrepreneur's pension contribution, for anyone under 53 */
     yelRate: number;
     yelMinimum: number;
     yelMaximum: number;
-    /** the entrepreneur's own daily allowance rate, which carries a supplement */
     dailyAllowanceRate: number;
   };
   regions: FIRegion[];
@@ -81,11 +54,6 @@ export interface FIParams {
 const basicDeductionAt = (d: FIParams["basicDeduction"], income: number) =>
   income <= d.max ? income : Math.max(0, d.max - d.taper * (income - d.max));
 
-/**
- * `earned` is what the work paid, which is what the deduction is measured on;
- * `net` is what is left after contributions, which is what withdraws it. The
- * two are different numbers on purpose — the statute names both.
- */
 function earnedIncomeDeductionAt(
   d: FIEarnedIncomeDeduction | null,
   earned: number,
@@ -109,12 +77,9 @@ function workCreditAt(c: FIWorkCredit, earned: number, net: number, children: nu
 }
 
 interface FIPerson {
-  /** pension, unemployment and daily allowance: the three withheld from pay */
   insurance: number;
-  /** the medical care contribution, after whatever the credit absorbed */
   medicalCare: number;
   taxable: number;
-  /** state, municipal and church tax, after the credit */
   tax: number;
   broadcast: number;
   deductions: number;
@@ -140,8 +105,6 @@ function assessFI(
   let insurance: number;
   let acquisition: number;
   if (self) {
-    // YEL is compulsory only once the confirmed income reaches the lower limit;
-    // a business under it insures nobody and pays nothing.
     const yel = gross >= se.yelMinimum ? Math.min(gross, se.yelMaximum) : 0;
     insurance = yel * (se.yelRate + se.dailyAllowanceRate);
     acquisition = 0;
@@ -152,9 +115,6 @@ function assessFI(
   }
 
   const net = gross - acquisition - insurance;
-  // Two deductions in the order the statute sets them out: the earned income
-  // deduction comes off first, and the basic deduction is then measured on
-  // what is left of the net rather than on the net itself.
   const earnedDeduction = earnedIncomeDeductionAt(p.earnedIncomeDeduction, gross, net);
   const afterEarned = Math.max(0, net - earnedDeduction);
   const basic = basicDeductionAt(p.basicDeduction, afterEarned);
@@ -164,9 +124,6 @@ function assessFI(
   const local = taxable * ((region?.municipalRate ?? 0) + (region?.churchRate ?? 0));
   const medicalCare = taxable * p.medicalCareRate;
 
-  // The credit is set against all four charges on this base, so where it runs
-  // past the taxes it goes on to absorb the medical care contribution — which
-  // is why that contribution is reported net of it rather than in full.
   const credit = workCreditAt(p.workCredit, gross, net, children);
   const againstTax = Math.min(credit, state + local);
   const againstCare = Math.min(medicalCare, credit - againstTax);
@@ -223,8 +180,6 @@ const fiRegions: FIRegion[] = [
     name: "National average, church member (+1.38%)",
     municipalRate: 0.0754,
     churchRate: 0.0138,
-    // church tax is paid only by members of the two national churches and is
-    // set parish by parish, from about 1% to 2%
     note: "Kirkollisvero is paid only by members of the national churches; the rate is set by each parish and runs from about 1% to 2%.",
   },
 ];
@@ -240,7 +195,6 @@ const fiParams: FIParams = {
   ],
   incomeAcquisition: 750,
   basicDeduction: { max: 4115, taper: 0.18 },
-  // abolished from 2025, its relief folded into the work income credit
   earnedIncomeDeduction: null,
   workCredit: {
     rate: 0.18,
@@ -256,7 +210,6 @@ const fiParams: FIParams = {
   dailyAllowance: { rate: 0.0084, from: 16862 },
   medicalCareRate: 0.0106,
   broadcastTax: { rate: 0.025, from: 15150, max: 160 },
-  // TyEL 17.38 + health 1.87 + unemployment 0.20 + group life 0.06 + accident 0.54
   employerRate: 0.2005,
   selfEmployed: {
     yelRate: 0.241,
@@ -267,19 +220,11 @@ const fiParams: FIParams = {
   regions: fiRegions,
 };
 
-// 2024's municipal rates: the weighted average was 7.46%, eight hundredths of
-// a point below the current year's, the first ordinary year after the 12.64
-// points the wellbeing-services reform took off every one of them in 2023.
 const fiRegions2024: FIRegion[] = [
   { ...fiRegions[0], name: "National average (7.46%, no church tax)", municipalRate: 0.0746 },
   { ...fiRegions[1], name: "National average, church member (+1.38%)", municipalRate: 0.0746 },
 ];
 
-// 2024, the last year of the earned income deduction and the last of the small
-// medical care contribution. Almost nothing carries: the scale had its own six
-// bands and its own 42% and 44% at the top, the work income credit ran on
-// entirely different tapers, and the deduction that made low pay bearable was
-// a separate one rather than part of the credit.
 const fiParams2024: FIParams = {
   ...fiParams,
   brackets: [
@@ -300,8 +245,6 @@ const fiParams2024: FIParams = {
     reduceFrom: 14000,
     reduceRate: 0.045,
   },
-  // 12% and €2,140, unwound at 2.03% from €23,420 and then more gently, at
-  // 1.21%, above €71,900 — the reverse of the shape the credit has now
   workCredit: {
     rate: 0.12,
     max: 2140,
@@ -315,13 +258,11 @@ const fiParams2024: FIParams = {
   dailyAllowance: { rate: 0.0101, from: 16499 },
   medicalCareRate: 0.0051,
   broadcastTax: { rate: 0.025, from: 14000, max: 163 },
-  // TyEL 17.34 + health 1.16 + unemployment 0.27 + group life 0.06 + accident 0.70
   employerRate: 0.1953,
   selfEmployed: {
     ...fiParams.selfEmployed,
     yelMinimum: 9010.28,
     yelMaximum: 204625,
-    // the entrepreneur's own 1.01% plus the 0.22-point supplement of that year
     dailyAllowanceRate: 0.0123,
   },
   regions: fiRegions2024,
@@ -398,9 +339,6 @@ export const FI: CountryModule = {
   ],
   content: {
     regionLabel: "Municipality and church tax",
-    // 2024's credit unwound the other way round — the second stage gentler,
-    // not steeper — and the earned income deduction still ran beside it, so
-    // the prose reads the year's own parameters rather than one year's law
     mechanism: (params, et) => {
       const p = params as FIParams;
       if (et === "self_employed")

@@ -3,10 +3,6 @@ import { countries, exchangeRates } from "./data";
 import { fromEUR, rateFor, toEUR } from "./currency";
 import { SUPPORTED_CURRENCIES } from "./snapshot";
 
-// Every country states its own currency. The comparison is euro-denominated, so
-// a country without a seeded rate would be compared as if a thousand koruna were
-// a thousand euro — these tests are what stops a country shipping that way.
-
 describe("rateFor", () => {
   it("gives the euro itself a rate of one", () => {
     expect(rateFor(exchangeRates, "EUR")).toBe(1);

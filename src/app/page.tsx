@@ -44,7 +44,6 @@ const fmt = (n: number, currency: string) =>
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
-/** the sweep chart has one distinct colour per series and never cycles them */
 const SWEEP_COUNTRIES = SERIES_SLOTS;
 
 export default function Home() {
@@ -188,7 +187,6 @@ export default function Home() {
             <p className="mb-4 text-xs text-muted-foreground">
               Household net (EUR) as the primary gross income varies, with your other
               inputs held fixed.
-              {/* in the gross-for-net view there is no gross to mark: finding it is the question */}
               {view !== "gross" && " The dashed line marks your current income."}
               {results.length > SWEEP_COUNTRIES &&
                 ` Showing the ${SWEEP_COUNTRIES} highest-ranked countries — open a country page for the rest.`}
@@ -238,9 +236,6 @@ function CountryCard({
   const kept = Math.max(0, Math.min(1, r.keptShare));
   const isLocalCurrency = r.country.currency !== "EUR";
 
-  // A country page answers only the take-home question, so a link out of the
-  // other two views says so rather than arriving somewhere that would read the
-  // household's own figures under a heading it never asked for.
   const breakdownSearch =
     view === "net" ? search : snapshotToQuery({ ...household.snapshot, view: "net" });
 
@@ -277,19 +272,12 @@ function CountryCard({
                       {" · "}effective rate {pct(r.effectiveRate)}
                     </>
                   )}
-                  {/* which year produced this number, on the card itself rather
-                      than behind a click: with only some countries' prior years
-                      transcribed, a past-year comparison is a mixture, and a
-                      mixture that does not say so reads as one year */}
                   {" · "}
                   {r.rule.taxYear} rules
                   {r.missingYear !== null && ` — no ${r.missingYear} table yet`}
                 </div>
               </div>
               <div className="text-right">
-                {/* the figure the ranking sorted on, under the name it sorted it
-                    by: a card that named its own headline could label one
-                    number and print another */}
                 <div className="text-lg font-semibold tabular-nums">
                   {fmt(r.headline.amount, "EUR")}
                 </div>

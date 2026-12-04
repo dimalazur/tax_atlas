@@ -5,38 +5,26 @@ import { bracketRows, czk, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Czechia — two rates on gross, flat personal credit and per-child credits
-// ---------------------------------------------------------------------------
-
 export interface CZParams {
   brackets: Bracket[];
   employeeSocialRate: number;
   employeeHealthRate: number;
-  /** §15a: the base every social contribution stops at, the employer's included */
   socialCeiling: number;
   employerSocialRate: number;
   employerHealthRate: number;
   personalCredit: number;
-  /** credit for the first, second, third-and-later child */
   childCredits: number[];
-  /** §35c(4): the child credit is paid out only to someone who earned this much */
   bonusIncomeFloor: number;
-  /** §35c(3): and only when what is left over comes to at least this */
   bonusMinimum: number;
-  /** §16(2): the base meets the rates rounded down to whole hundreds */
   baseRounding: number;
   selfEmployed: {
     expenseRate: number;
-    /** §7(7)(b): however large the revenue, the lump sum stops here */
     expenseCap: number;
     socialBaseShare: number;
     socialRate: number;
-    /** §5b(2): a base under this is lifted to it, however small the profit */
     socialFloor: number;
     healthBaseShare: number;
     healthRate: number;
-    /** §3a(2): and the same again for health, at a different figure */
     healthFloor: number;
   };
 }
@@ -55,10 +43,6 @@ function assessCZ(p: CZParams, { gross, employmentType, children }: PersonContex
   const se = p.selfEmployed;
   const profit = self ? gross - Math.min(gross * se.expenseRate, se.expenseCap) : gross;
 
-  // Both contribution bases are bounded, and not symmetrically: social is
-  // lifted to a floor and stopped at a ceiling, health only lifted. Which
-  // matters most depends on the income — the floors bind on the ordinary
-  // freelance income this page is mostly asked about.
   const socialBase = self ? Math.max(profit * se.socialBaseShare, se.socialFloor) : gross;
   const social =
     Math.min(socialBase, p.socialCeiling) * (self ? se.socialRate : p.employeeSocialRate);
@@ -72,11 +56,6 @@ function assessCZ(p: CZParams, { gross, employmentType, children }: PersonContex
   const taxable = Math.floor(profit / p.baseRounding) * p.baseRounding;
   const before = progressiveTax(p.brackets, taxable);
 
-  // §35ba and §35c are not the same kind of relief, and the order they are
-  // taken in is the whole of the difference: the personal credit can only take
-  // the tax to zero, while child credit that finds no tax left to cancel is
-  // paid out. That payment is the point of the distinction, so a model that
-  // floors the two together at zero quietly withholds it.
   const personal = Math.min(before, p.personalCredit);
   const owed = before - personal;
   const claimed = czChildCredit(p.childCredits, children);
@@ -89,9 +68,6 @@ function assessCZ(p: CZParams, { gross, employmentType, children }: PersonContex
     health,
     taxable,
     before,
-    // what the credits were actually worth, payout included — so the narration
-    // stays arithmetic: tax before credits, less this, is the tax owed, and
-    // when this is the larger of the two that tax is a negative number
     credits: personal + allowed + bonus,
     tax: owed - allowed - bonus,
     employer,
@@ -146,24 +122,17 @@ const czParams: CZParams = {
   },
 };
 
-// 2024, the year the consolidation package moved almost every base at once.
 const czParams2024: CZParams = {
   ...czParams,
   brackets: [
-    // 36 × the 2024 average wage of CZK 43,967
     { upTo: 1582812, rate: 0.15 },
     { upTo: null, rate: 0.23 },
   ],
-  // 48 × the same average wage
   socialCeiling: 2110416,
-  // 6 × the 2024 minimum wage of CZK 18,900
   bonusIncomeFloor: 113400,
   selfEmployed: {
     ...czParams.selfEmployed,
-    // 12 × CZK 13,191 — the year the minimum base rose from 25% to 30% of the
-    // average wage, on its way to 40% by 2026
     socialFloor: 158292,
-    // 12 × CZK 21,983.50, half the average wage
     healthFloor: 263802,
   },
 };
@@ -216,13 +185,6 @@ export const CZ: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": czParams2024 }, {
       verifiedAt: "2026-08-31",
-      // Both years' statutes are the same standing acts, so the link had to move
-      // to the year and the name with it: what 2024 held differently is the
-      // average wage of 43 967 Kč this overview publishes, which is what the
-      // 23% threshold is 36× of, the contribution ceiling 48× and the health
-      // minimum half — and the OSVČ social minimum of 13 191 Kč a month, which
-      // it prints outright. The statute is named alongside, since the rates and
-      // the multiples themselves are the law's and not the board's.
       source: {
         employee: {
           url: "https://www.cssz.gov.cz/-/prehled-nejdulezitejsich-udaju-pro-socialni-zabezpeceni-pro-rok-2024",

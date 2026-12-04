@@ -3,11 +3,6 @@ import { countries, rules, type RuleSeed } from "./data";
 import { countryContent, explainRule } from "./countries";
 import type { TaxRuleDoc } from "./types";
 
-// A country module now holds its own calculator, params and content, so the
-// compiler polices most of what this suite used to. What is left is what types
-// cannot say: that the prose is actually written — for both kinds of worker,
-// and for every year, now that a year's prose may be computed from its params.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -25,10 +20,6 @@ describe("country page content", () => {
     }
   });
 
-  // The countries whose two years work differently — a relief one year had and
-  // the other replaced, a band that did not exist yet, an allowance shaped
-  // another way — must say so in prose, not only in the arithmetic beside it.
-  // Pinned here so a fork cannot quietly regress to one shared text.
   const forked: [string, RuleSeed["employmentType"]][] = [
     ["IT", "employee"],
     ["IT", "self_employed"],
@@ -95,12 +86,6 @@ describe("country page content", () => {
   });
 });
 
-// A rule's label sits directly above the rate table its parameters render, so a
-// percentage written into the label is a second copy of a number the params
-// already hold — and a copy that stops being true the year the number moves.
-// Estonia's did: "Töötaja (22% tulumaks)" headed a 2024 page whose own table
-// said 20%. Prose below can carry a year ("22% from 2025, 20% before"); a title
-// has no room to, so it may quote only a figure that holds in every year.
 const numbersIn = (value: unknown, out: Set<number> = new Set()): Set<number> => {
   if (typeof value === "number") out.add(value);
   else if (Array.isArray(value)) value.forEach((v) => numbersIn(v, out));
@@ -109,19 +94,12 @@ const numbersIn = (value: unknown, out: Set<number> = new Set()): Set<number> =>
   return out;
 };
 
-/**
- * Whether a set of parameters holds a figure a label quotes. Compared with a
- * tolerance because reading "32.41%" out of a label and dividing by 100 does
- * not land on the same float as writing 0.3241 — an exact test quietly skips
- * every label whose figure has more than two decimal places.
- */
 const carries = (numbers: Set<number>, quoted: number) =>
   [...numbers].some((n) => Math.abs(n - quoted) < 1e-9);
 
 const percentagesIn = (label: string) =>
   [...label.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(",", ".")) / 100);
 
-/** a region the visitor can pick, as far as a title needs to know */
 interface NamedRegion {
   code: string;
   name: string;
@@ -129,12 +107,6 @@ interface NamedRegion {
 const regionsOf = (rule: RuleSeed) =>
   ((rule.params as { regions?: NamedRegion[] }).regions ?? []) as NamedRegion[];
 
-/**
- * Every title a rule puts on screen, next to the parameters it is a second copy
- * of. A region's name is the same hazard as the rule's own — "Antwerp (8%)"
- * stops being true the year Antwerp charges 7 — so both are held to it, each
- * against its own slice of the parameters.
- */
 const titlesOf = (rule: RuleSeed) => [
   {
     where: `"${rule.regimeName}"`,
@@ -174,14 +146,8 @@ describe("a label against the parameters underneath it", () => {
     it(`${rule.countryCode} ${rule.taxYear} ${rule.employmentType}: ${title.where} quotes only figures every year carries`, () => {
       const mine = numbersIn(title.at(rule));
       for (const quoted of percentagesIn(title.label)) {
-        // a figure the label's own parameters do not hold is prose, not a
-        // second copy of anything, and nothing here can check it
         if (!carries(mine, quoted)) continue;
         for (const other of otherYears) {
-          // only a label that is literally the same words in the other year is
-          // claiming that year's figure too. Where each year writes its own —
-          // as the regional averages do — it answers for itself, and it is a
-          // label carried across years unchanged that goes stale in silence.
           if (title.labelIn(other) !== title.label) continue;
           expect(
             carries(numbersIn(title.at(other)), quoted),

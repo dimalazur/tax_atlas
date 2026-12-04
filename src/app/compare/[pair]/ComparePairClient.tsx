@@ -37,13 +37,10 @@ const fmt = (n: number) =>
     maximumFractionDigits: 0,
   }).format(n);
 
-/** the rows that come off the gross as the column is read downwards */
 const DEDUCTIONS: PairRow["kind"][] = ["tax", "subtotal", "rent"];
 
-/** the rows that close a section, and are drawn as its total */
 const TOTALS: PairRow["kind"][] = ["net", "afterRent", "compared"];
 
-/** the salary points the chart labels, in euro */
 const X_TICKS = [10000, 50000, 100000, 150000, 200000];
 
 const k = (n: number) => (n >= 1000 ? `€${Math.round(n / 1000)}k` : `€${Math.round(n)}`);
@@ -182,7 +179,6 @@ export function ComparePairClient({ slug }: { slug: string }) {
                   </>
                 )}
               </p>
-              {/* with an adjustment on, the controls above already say this */}
               {!household.adjustPrices && !household.housingStr && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   Compared on {compared}, for the household above.
@@ -306,7 +302,6 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** one half of the pair, changed without leaving the comparison the visitor built */
 function SideSelect({
   side,
   codes,
@@ -372,11 +367,6 @@ function SideProvenance({ side, search }: { side: RankedCountry; search: string 
   );
 }
 
-/**
- * One line of the two-column breakdown. A contribution is drawn as part of the
- * total above it rather than as a further deduction — indented, unsigned — so
- * that reading a column downwards subtracts each amount exactly once.
- */
 function AlignedRow({ row }: { row: PairRow }) {
   const total = TOTALS.includes(row.kind);
   const itemised = row.kind === "contribution";

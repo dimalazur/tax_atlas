@@ -5,7 +5,6 @@ import { generateAccountKey, hashAccountKey, normalizeAccountKey } from "@/lib/a
 
 const STORAGE_KEY = "taxatlas.account-key";
 
-/** every component and every tab reads the one key this browser holds */
 const listeners = new Set<() => void>();
 
 const readKey = () => normalizeAccountKey(window.localStorage.getItem(STORAGE_KEY) ?? "");
@@ -28,21 +27,14 @@ function writeKey(key: string) {
 }
 
 export interface Account {
-  /** the key this device holds, or "" when it holds none */
   key: string;
-  /** the only form the server sees, or "" until the key has been hashed */
   keyHash: string;
-  /** false while the key is still being hashed */
   ready: boolean;
-  /** the hash of this device's key, creating one if there isn't one yet */
   ensure: () => Promise<string>;
-  /** adopt a key carried from another device; false when it is not a key */
   attach: (input: string) => Promise<boolean>;
-  /** drop the key from this device, leaving everything saved under it untouched */
   forget: () => void;
 }
 
-/** the account key kept in this browser, and the hash every Convex call presents */
 export function useAccount(): Account {
   const key = useSyncExternalStore(subscribe, readKey, noKeyOnServer);
   const [hashes, setHashes] = useState<Record<string, string>>({});

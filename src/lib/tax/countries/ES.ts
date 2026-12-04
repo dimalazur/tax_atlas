@@ -14,41 +14,25 @@ import { bracketRows, eur, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule, ParameterRow } from "./types";
 
-// ---------------------------------------------------------------------------
-// Spain — IRPF on a combined state + autonomic scale, relieved by the minimums
-// ---------------------------------------------------------------------------
-
 export interface ESRegion extends RegionOption {
-  /** the community's own (autonómica) half of the IRPF scale */
   brackets: Bracket[];
 }
 
 export interface ESParams {
-  /** the state (estatal) half of the IRPF scale */
   stateBrackets: Bracket[];
   regions: ESRegion[];
   personalMinimum: number;
-  childMinimums: number[]; // 1st, 2nd, 3rd, 4th+
+  childMinimums: number[]; 
   otherExpensesDeduction: number;
   jointReduction: number;
   employee: { rate: number; ceilingAnnual: number };
   employerRate: number;
   employerCeilingAnnual: number;
   autonomo: {
-    /**
-     * The tramo table as the Orden de cotización publishes it: the monthly
-     * contribution base each band of net income is charged on. The quota is
-     * derived from it rather than stored, so every number here is one a reader
-     * can find in the Orden.
-     */
     monthlyBaseTiers: { upToMonthlyNet: number | null; baseMin: number }[];
-    /** every component charged on that base, added up */
     contributionRate: number;
-    /** art. 308 LGSS: the flat share taken off before the tramo table is read */
     lgssExpenseRate: number;
-    /** gastos de difícil justificación, a share of the net before it */
     expenseRate: number;
-    /** the euro ceiling that share is allowed to reach in a year */
     expenseCap: number;
   };
 }
@@ -126,14 +110,9 @@ const params2025: ESParams = {
   otherExpensesDeduction: 2000,
   jointReduction: 3400,
   employee: { rate: 0.0648, ceilingAnnual: 58914 },
-  // 23.60 comunes + 5.50 desempleo + 0.60 formación + 0.20 FOGASA + 0.67 MEI.
-  // Accidentes de trabajo y enfermedades profesionales is charged on the
-  // tariff of activities in the disposición adicional cuarta of Ley 42/2006
-  // and has no national rate, so it is excluded rather than guessed at.
   employerRate: 0.3057,
   employerCeilingAnnual: 58914,
   autonomo: {
-    // Orden PJC/178/2025, art. 18.1 — tabla reducida then tabla general
     monthlyBaseTiers: [
       { upToMonthlyNet: 670, baseMin: 653.59 },
       { upToMonthlyNet: 900, baseMin: 718.95 },
@@ -151,7 +130,6 @@ const params2025: ESParams = {
       { upToMonthlyNet: 6000, baseMin: 1732.03 },
       { upToMonthlyNet: null, baseMin: 1928.1 },
     ],
-    // 28.30 comunes + 1.30 profesionales + 0.90 cese + 0.10 formación + 0.80 MEI
     contributionRate: 0.314,
     lgssExpenseRate: 0.07,
     expenseRate: 0.05,
@@ -162,12 +140,9 @@ const params2025: ESParams = {
 const params2024: ESParams = {
   ...params2025,
   employee: { rate: 0.0647, ceilingAnnual: 56646 },
-  // the same five components, with the MEI at the 0.58% the employer carried
-  // of its 0.70% in 2024
   employerRate: 0.3048,
   employerCeilingAnnual: 56646,
   autonomo: {
-    // Orden PJC/51/2024, art. 16.1
     monthlyBaseTiers: [
       { upToMonthlyNet: 670, baseMin: 735.29 },
       { upToMonthlyNet: 900, baseMin: 816.99 },
@@ -185,7 +160,6 @@ const params2024: ESParams = {
       { upToMonthlyNet: 6000, baseMin: 1454.25 },
       { upToMonthlyNet: null, baseMin: 1732.03 },
     ],
-    // the same components, with the MEI at the 0.70% it stood at in 2024
     contributionRate: 0.313,
     lgssExpenseRate: 0.07,
     expenseRate: 0.05,
@@ -201,12 +175,12 @@ function esChildMinimum(p: ESParams, children: number): number {
   return total;
 }
 
-/** state scale plus the selected community's scale, as one combined scale */
 export function esScale(p: ESParams, regionCode?: string): Bracket[] {
   const region = selectRegion(p.regions ?? [], regionCode);
   return region ? combineBrackets(p.stateBrackets, region.brackets) : p.stateBrackets;
 }
 
+// not perPerson: a joint return earns a reduction of its own
 function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as ESParams;
   const notes = [...rule.assumptions];
@@ -220,10 +194,6 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   let taxBase: number;
 
   if (input.employmentType === "self_employed") {
-    // Two flat reductions meet here and they are not the same one. The tramo
-    // table is read on the LGSS sense of net income, which takes 7% off and
-    // adds the quota back — the quota being the only expense modeled, that
-    // addition cancels out and leaves plain gross to reduce.
     const netMonthly = (grossTotal * (1 - p.autonomo.lgssExpenseRate)) / 12;
     const tier =
       p.autonomo.monthlyBaseTiers.find(
@@ -231,8 +201,6 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       ) ?? p.autonomo.monthlyBaseTiers[p.autonomo.monthlyBaseTiers.length - 1];
     const quota = tier.baseMin * p.autonomo.contributionRate * 12;
     contributions = [{ name: "Autónomo social security quota", amount: quota }];
-    // The income-tax base takes its own, smaller share as gastos de difícil
-    // justificación, which art. 30.2.4ª LIRPF caps at €2,000 a year.
     const netOfQuota = Math.max(0, grossTotal - quota);
     taxBase =
       netOfQuota - Math.min(netOfQuota * p.autonomo.expenseRate, p.autonomo.expenseCap);
@@ -281,10 +249,6 @@ function calcES(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     steps,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Beckham law — flat scale on employment income, taxed per person
-// ---------------------------------------------------------------------------
 
 export interface ESBeckhamParams {
   brackets: Bracket[];
@@ -373,13 +337,8 @@ function calcESBeckham(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
-// One order carries both sides of the Spanish payslip: art. 9 the general
-// regime's tope máximo and its 23,60/4,70 split, art. 18 the RETA's fifteen
-// tramos. The two rules cite it for different articles, so only the address is
-// shared.
 const ORDEN_COTIZACION = "https://www.boe.es/buscar/act.php?id=BOE-A-2025-3780";
 
-// 2024's order, which the year's three rules share the same way
 const ORDEN_COTIZACION_2024 = "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-1691";
 
 const GENERAL = {
@@ -456,8 +415,6 @@ export const ES: CountryModule = {
         url: ORDEN_COTIZACION_2024,
         name: "Orden PJC/51/2024 — bases y tipos de cotización 2024 / Ley 35/2006",
       }),
-      // the impatriate regime's own rates did not move; what 2024 held
-      // differently is only the bases the same Orden fixes
       regimeSource: {
         beckham: {
           url: ORDEN_COTIZACION_2024,

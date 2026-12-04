@@ -13,10 +13,6 @@ import { bracketRows, pc, pln, pln0 } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Poland — employee (skala podatkowa) and self-employed (linear 19%)
-// ---------------------------------------------------------------------------
-
 export interface PLParams {
   employee: {
     zusRate: number;
@@ -25,8 +21,8 @@ export interface PLParams {
     healthRate: number;
     workCostsAnnual: number;
     brackets: Bracket[];
-    taxReducing: number; // kwota zmniejszająca podatek
-    childCredits: number[]; // per child: 1st, 2nd, 3rd, 4th+
+    taxReducing: number; 
+    childCredits: number[]; 
   };
   employerRate: number;
   linear: {
@@ -135,10 +131,6 @@ function calcPL(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     ],
   };
 }
-
-// ---------------------------------------------------------------------------
-// Poland — ryczałt: flat rate on revenue, contributions by revenue tier
-// ---------------------------------------------------------------------------
 
 export interface PLRyczaltParams {
   rate: number;
@@ -337,9 +329,6 @@ export const PL: CountryModule = {
       {
         verifiedAt: "2026-08-31",
         eligibility: { ryczalt: ryczaltEligibility(9218200) },
-        // what moved into 2024 is the contribution side, so both rules are
-        // pinned to ZUS — and named for it, since the current year's rows cite
-        // the ministry's rate tables instead and those names would be false here
         source: bothTypes({
           url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2024-r.",
           name: "ZUS — nowe wysokości składek na ubezpieczenia społeczne w 2024 r.",

@@ -4,10 +4,6 @@ import { eur, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Estonia — one rate, with a basic exemption that tapers away
-// ---------------------------------------------------------------------------
-
 export interface EEParams {
   rate: number;
   basicExemption: { max: number; phaseOutFrom: number; phaseOutTo: number };
@@ -16,9 +12,7 @@ export interface EEParams {
   employerSocialRate: number;
   selfEmployed: {
     socialRate: number;
-    /** the base the obligation is never charged on less than: the monthly rate, twelve times */
     minimumBaseAnnual: number;
-    /** nor on more than: ten minimum wages a month, twelve months */
     maximumBaseAnnual: number;
   };
 }
@@ -38,11 +32,6 @@ function assessEE(p: EEParams, { gross, employmentType }: PersonContext) {
     : gross * (p.unemploymentRate + p.pensionRate);
   const earned = Math.max(0, gross - social);
 
-  // The taper runs on aastatulu, which is the income itself: a salary before
-  // the unemployment premium and the pension contribution are taken out of it,
-  // and a sole trader's business income after the social tax, since that is a
-  // business expense. So the two employment types read it off different
-  // figures, and the law is what makes them different.
   const exemption = eeExemption(p.basicExemption, self ? earned : gross);
   const taxable = Math.max(0, earned - exemption);
   return { social, taxable, tax: taxable * p.rate, exemption };
@@ -81,18 +70,11 @@ const eeParams: EEParams = {
   employerSocialRate: 0.338,
   selfEmployed: {
     socialRate: 0.33,
-    // 12 × the €820 monthly rate the minimum obligation is set by
     minimumBaseAnnual: 9840,
-    // and 10 × 12 × the €886 minimum wage, which stops it
     maximumBaseAnnual: 106320,
   },
 };
 
-// 2024 was the last year of the 20% flat rate — and the reconstruction carried
-// the current year's contribution bases back with it, which the verification
-// pass corrected: the monthly rate the minimum obligation is charged on stood
-// at €725 rather than €820, and the minimum wage that caps a sole trader's
-// obligation at €820 rather than €886.
 const eeParams2024: EEParams = {
   ...eeParams,
   rate: 0.2,
@@ -103,9 +85,6 @@ const eeParams2024: EEParams = {
   },
 };
 
-// The year's own tax-changes notice, which carries the 22% rate, the €7,848
-// basic exemption, both unemployment premiums and the 33% social tax with
-// its €820 monthly minimum — the rolling rates page now shows 2026's.
 const SOURCE = {
   sourceName: "Maksu- ja Tolliamet — 2025. aasta maksumuudatused",
   sourceUrl: "https://www.emta.ee/uudised/2025-aasta-maksumuudatused",
@@ -153,10 +132,6 @@ export const EE: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": eeParams2024 }, {
       verifiedAt: "2026-08-31",
-      // The current year has a dated notice to point at; 2024 has none — the
-      // board published no `2024-aasta-maksumuudatused` — so this stays on the
-      // rolling rates page under a name that claims no year, rather than
-      // borrowing the 2025 notice's.
       source: bothTypes({
         url: "https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates",
         name: "Maksu- ja Tolliamet — tax rates",

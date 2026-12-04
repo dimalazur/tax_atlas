@@ -13,7 +13,6 @@ export function progressiveTax(brackets: Bracket[], income: number): number {
   return Math.max(0, tax);
 }
 
-/** the one rate a band table charges at an income, rather than a sum over bands */
 export function rateAt(brackets: Bracket[], income: number): number {
   let lower = 0;
   for (const b of brackets) {
@@ -24,7 +23,6 @@ export function rateAt(brackets: Bracket[], income: number): number {
   return 0;
 }
 
-/** one scale taxing the same base as two scales applied separately */
 export function combineBrackets(a: Bracket[], b: Bracket[]): Bracket[] {
   const bounds = [...new Set([...a, ...b].map((br) => br.upTo))]
     .filter((u): u is number => u !== null)
@@ -41,7 +39,6 @@ export function combineBrackets(a: Bracket[], b: Bracket[]): Bracket[] {
   return combined;
 }
 
-/** region options a rule offers, empty when the country models no regional variation */
 export function availableRegions(rule: TaxRuleDoc): RegionOption[] {
   return (rule.params.regions as RegionOption[] | undefined) ?? [];
 }

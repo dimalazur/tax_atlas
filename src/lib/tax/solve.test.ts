@@ -5,13 +5,6 @@ import { countries, exchangeRates, rules, type RuleSeed } from "./data";
 import { rateFor } from "./currency";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
-// Seventeen tax systems, none of them algebraically invertible in general —
-// bracket scales, ceilings, credits and regional add-ons compose into a
-// function with no closed form. So the question "what gross yields this net"
-// is answered by searching the engine itself, and what these tests hold it to
-// is the round trip: the gross it returns must actually produce the net asked
-// for, in every country and at every income the product offers.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -21,10 +14,8 @@ const asDoc = (r: RuleSeed): TaxRuleDoc => ({
 
 const allRules = rules.map(asDoc);
 
-/** one country to reason about in detail, where the property holds everywhere */
 const german = allRules.find((r) => r.countryCode === "DE" && r.employmentType === "employee")!;
 
-/** rules are written in local currency, so test figures are scaled the same way */
 const scale = (code: string) =>
   rateFor(exchangeRates, countries.find((c) => c.code === code)?.currency ?? "EUR");
 
@@ -96,9 +87,6 @@ describe("solving for the gross that yields a net", () => {
     }
   });
 
-  // The search has to end whatever it is asked, and the number it ends on has
-  // to be the answer: returning the top of its own search range would be a
-  // figure that does not do what it claims.
   it("answers exactly even at a target no salary has, rather than giving up mid-search", () => {
     const absurd = 1e12;
     const gross = grossForNet(german, single(0, german), absurd)!;

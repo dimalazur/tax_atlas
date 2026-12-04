@@ -40,11 +40,6 @@ import type {
   RegimeContent,
 } from "./types";
 
-/**
- * Every country the product knows, in the order it lists them. Registering a
- * country is adding its module here; the calculator dictionary, the seed list,
- * the content lookup and the currency list are all derived from this one array.
- */
 export const countryModules: CountryModule[] = [
   DE,
   FR,
@@ -81,25 +76,14 @@ export const countryModules: CountryModule[] = [
 
 export const countries: CountryDoc[] = countryModules.map((m) => m.country);
 
-/**
- * What each country has said about the kind of its numbers, for the countries
- * that have said. The update gate reads this; a country absent from it is
- * bounded by the gate's own reading of magnitude.
- */
 export const paramKinds: Record<string, ParamKinds> = Object.fromEntries(
   countryModules.filter((m) => m.paramKinds).map((m) => [m.country.code, m.paramKinds!]),
 );
 
 export const rules: RuleSeed[] = countryModules.flatMap((m) => m.rules);
 
-/** the currencies a snapshot may name, because a country actually uses them */
 export const currencies = [...new Set(countries.map((c) => c.currency))];
 
-/**
- * The one place a rule's identity becomes a lookup key: the country code alone
- * for the general regime, `code:regime` for a special one. Two countries may
- * therefore name a regime alike without colliding.
- */
 export const ruleKey = (countryCode: string, regime?: string) =>
   regime ? `${countryCode}:${regime}` : countryCode;
 
@@ -120,20 +104,13 @@ export const regimeContent: Record<string, RegimeContent> = Object.fromEntries(
   ),
 );
 
-/** what a page says about one rule, whichever kind of rule it is */
 export interface RuleExplanation {
   mechanism: string[];
   bracketTable: BracketTable | null;
   parameters: ParameterRow[];
-  /** true when a special regime is speaking, not the country's general system */
   regimeSpecific: boolean;
 }
 
-/**
- * The one place the regime-versus-general choice is made. A special regime
- * replaces the country's explanation, rate table and parameters together, so
- * asking three times invites the three answers to disagree.
- */
 export function explainRule(rule: TaxRuleDoc, regionCode?: string): RuleExplanation {
   const regime = rule.regime ? regimeContent[ruleKey(rule.countryCode, rule.regime)] : undefined;
   if (regime)

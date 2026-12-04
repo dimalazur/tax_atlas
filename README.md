@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TaxAtlas
 
-## Getting Started
+Compare what a given income actually leaves you across 31 European countries. You
+enter a salary, a household and a year; it ranks the countries by net income,
+employer cost, or the gross you'd need to reach a target net — optionally after
+rent and local price levels.
 
-First, run the development server:
+Live figures for tax years 2024 and 2025, covering employees and the
+self-employed, plus four special regimes (Spain's Beckham law, Portugal's IFICI,
+the Dutch 30% ruling, Poland's ryczałt) and regional variation in the eleven
+countries where it matters.
+
+## Running it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The rules live in Convex, so you need a deployment before anything renders.
+In a second terminal:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npx convex dev
+npx convex run seed:run   # loads the 132 rules from src/lib/tax/data
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test          # unit and integration
+npm run test:e2e  # Playwright
+npm run lint
+```
 
-## Learn More
+## How it's put together
 
-To learn more about Next.js, take a look at the following resources:
+Rules are data, logic is code. Each country is one `CountryModule` in
+`src/lib/tax/countries/` — its identity, its calculator, its page content, and
+seeds that carry a source URL and a verification date for every figure. The
+registry in `countries/index.ts` derives everything else from that one array, so
+adding a country means adding a file and a line.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The engine is deliberately thin. Twenty countries go through the `perPerson`
+combinator, which owns the whole calling convention — spouse, children, regions,
+the gross-to-net narration. The eleven that don't are the genuinely jointly
+assessed ones: France's quotient familial, German Ehegattensplitting, Belgium's
+marital quotient, Luxembourg's tax classes. Each says so where it diverges.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Two things worth knowing:
 
-## Deploy on Vercel
+- **Reverse calculation** (`solve.ts`) bisects the engine rather than inverting
+  31 tax systems. It needs net to rise with gross, and bails out when it doesn't.
+- **Unattended rate updates** (`updates.ts`) pass six gates — identity, source
+  host, parameter shape, bounds, size of move, and effect on net at four income
+  levels. Anything that fails is refused with a reason, not clamped.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Where the numbers come from
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Every rule carries the document it was read from and the date someone checked
+it. `/methodology` explains what's modelled and what isn't. `/data-health` is
+the maintenance view: which stored rules have drifted from the current build,
+which no longer compute against it, which verifications are oldest, and every
+proposal an automated feed has made — applied or refused, with the reason.
+
+Prior-year figures are never inferred from the current year. A country has a
+2024 only if its tables were actually transcribed for 2024, and a 2024 rule
+cites the document that publishes 2024 — link and name together, which the type
+enforces.
+
+## Stack
+
+Next.js 16, React 19, TypeScript, Convex, Tailwind with shadcn/ui, Vitest,
+Playwright.

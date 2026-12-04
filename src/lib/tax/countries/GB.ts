@@ -5,16 +5,10 @@ import { bracketRows, gbp, gbp0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// United Kingdom — one allowance, two polities, and a taper worth 60%
-// ---------------------------------------------------------------------------
-
-/** rUK and Scotland share the allowance and National Insurance; only the scale differs */
 export interface GBRegion extends RegionOption {
   brackets: Bracket[];
 }
 
-/** a National Insurance class: nothing to the lower limit, the main rate to the upper, a little above */
 export interface GBInsurance {
   lowerLimit: number;
   upperLimit: number;
@@ -24,13 +18,9 @@ export interface GBInsurance {
 
 export interface GBParams {
   personalAllowance: number;
-  /** the income limit; £1 of allowance is withdrawn for each £2 above it */
   taperFrom: number;
-  /** Class 1, primary — what the employee pays */
   nationalInsurance: GBInsurance;
-  /** Class 1, secondary — the employer's, with no upper limit */
   employer: { threshold: number; rate: number };
-  /** Class 4 — what a sole trader pays instead */
   selfEmployed: GBInsurance;
   regions: GBRegion[];
 }
@@ -55,21 +45,14 @@ function assessGB(
   if (gross <= 0) return nothing;
 
   const self = employmentType === "self_employed";
-  // The withdrawal is what makes £100,000 the most expensive place on the
-  // curve: each £2 of pay pulls £1 of allowance into the 40% band, so the
-  // stretch to £125,140 is taxed at an effective 60% before National Insurance.
   const allowance = Math.max(0, p.personalAllowance - Math.max(0, gross - p.taperFrom) / 2);
   const taxable = Math.max(0, gross - allowance);
 
   return {
     allowance,
     taxable,
-    // the region is always resolved before this runs: an unknown or absent
-    // choice has already fallen back to the default scale
     tax: progressiveTax(region!.brackets, taxable),
     insurance: insuranceOn(self ? p.selfEmployed : p.nationalInsurance, gross),
-    // charged per employment with no upper limit, which is why the employer's
-    // side keeps rising long after the employee's has flattened to 2%
     employerInsurance: self ? 0 : Math.max(0, gross - p.employer.threshold) * p.employer.rate,
   };
 }
@@ -97,9 +80,6 @@ const calcGB = perPerson<GBParams, GBPerson, GBRegion>({
   },
 });
 
-// Set in taxable income, after whatever allowance survives the taper — which is
-// why the additional rate's £125,140 of taxable income and the taper's end at
-// £125,140 of gross are the same number wearing two meanings.
 const gbRegions: GBRegion[] = [
   {
     code: "RUK",
@@ -135,9 +115,6 @@ const gbParams: GBParams = {
   regions: gbRegions,
 };
 
-// 2024/25: the income tax figures were frozen, so only two things moved into
-// 2025/26 — the employer's threshold fell from £9,100 to £5,000 as the rate
-// rose from 13.8% to 15%, and Scotland widened its starter and basic bands.
 const gbParams2024: GBParams = {
   ...gbParams,
   employer: { threshold: 9100, rate: 0.138 },
@@ -212,8 +189,6 @@ export const GB: CountryModule = {
           "Income tax and employee National Insurance were frozen into 2025/26; what moved was the employer's threshold and rate, and Scotland's starter and basic bands.",
         ],
       },
-      // the current year's self-employed page shows only the current year; the
-      // rates publication is the one that keeps the older tables
       source: {
         self_employed: {
           url: "https://www.gov.uk/government/publications/rates-and-allowances-national-insurance-contributions/rates-and-allowances-national-insurance-contributions",

@@ -13,23 +13,15 @@ import { bracketRows, eur, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Belgium — steep brackets, a marital quotient, and a municipal surcharge
-// ---------------------------------------------------------------------------
-
 export interface BERegion extends RegionOption {
-  /** additional municipal tax as a share of the assessed income tax */
   municipalRate: number;
 }
 
 export interface BEParams {
   brackets: Bracket[];
   taxFreeAllowance: number;
-  /** extra tax-free allowance for the first, second, third… child */
   childAllowance: number[];
-  /** art. 133, 1°: and again, once, for a parent taxed on their own */
   loneParentAllowance: number;
-  /** art. 134 §3: what a child's share of an unusable allowance comes back as */
   childTaxCredit: number;
   socialRate: number;
   professionalExpenses: { rate: number; cap: number };
@@ -37,11 +29,9 @@ export interface BEParams {
   employerRate: number;
   selfEmployed: {
     socialRate: number;
-    /** and a lower rate on the income between the two ceilings */
     upperRate: number;
     rateThreshold: number;
     ceilingAnnual: number;
-    /** a base under this is lifted to it, however small the income */
     minimumBase: number;
   };
   regions: BERegion[];
@@ -50,6 +40,7 @@ export interface BEParams {
 const beChildAllowance = (steps: number[], children: number) =>
   children <= 0 ? 0 : steps[Math.min(children - 1, steps.length - 1)];
 
+// not perPerson: the marital quotient moves income between spouses
 function calcBE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as BEParams;
   const region = selectRegion((p.regions ?? []) as BERegion[], input.region);
@@ -62,9 +53,6 @@ function calcBE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const socialOf = (gross: number) => {
     if (gross <= 0) return 0;
     if (employee) return gross * p.socialRate;
-    // The independent's contribution is two rates and a floor, not one rate to
-    // a ceiling: 20.5% to the first threshold, 14.16% between the two, and
-    // nothing at all above — charged on a base lifted to the minimum.
     const se = p.selfEmployed;
     const base = Math.max(gross, se.minimumBase);
     return (
@@ -81,20 +69,14 @@ function calcBE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 
   let bases = [netTaxableOf(input.grossAnnual), ...(married ? [netTaxableOf(spouse)] : [])];
   if (married) {
-    // quotient conjugal: part of the higher income is taxed in the other's hands
     const [high, low] = [...bases].sort((a, b) => b - a);
+// what the lower earner is topped up by
     const transfer = Math.min(high * p.maritalQuotient.rate, p.maritalQuotient.cap) - low;
     if (transfer > 0) bases = [high - transfer, low + transfer];
   }
 
-  // art. 134 §3: the tax-free sum is charged against the brackets from the
-  // bottom up, so a large one is relieved partly at the second rate and not
-  // wholly at the first. Below €16,320 the two readings agree, which is why a
-  // family is where they part.
   const relief = (amount: number) => progressiveTax(p.brackets, amount);
   const childPart = beChildAllowance(p.childAllowance, input.children);
-  // art. 134 §2: the supplements sit on one taxpayer — by priority the one with
-  // the higher income — and not on each of them.
   const supplements = childPart + (!married && input.children > 0 ? p.loneParentAllowance : 0);
   const claimant = bases.indexOf(Math.max(...bases));
 
@@ -107,8 +89,6 @@ function calcBE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     const granted = Math.min(assessed, full);
     beforeSurcharge += assessed - granted;
     if (i === claimant && childPart > 0) {
-      // whatever the tax was too small to absorb comes back as cash, but only
-      // the slice of it the children put there, and only up to the cap
       const childShare = full - relief(allowance - childPart);
       refunded = Math.max(
         0,
@@ -166,8 +146,6 @@ const beRegions: BERegion[] = [
   },
 ];
 
-// Income year 2025, which Belgium assesses as aanslagjaar 2026: every figure
-// below is that assessment year's indexed amount.
 const beParams: BEParams = {
   brackets: [
     { upTo: 16320, rate: 0.25 },
@@ -178,7 +156,6 @@ const beParams: BEParams = {
   taxFreeAllowance: 10910,
   childAllowance: [1980, 5110, 11440, 18510],
   loneParentAllowance: 1980,
-  // frozen at the aanslagjaar 2025 figure rather than indexed to 570
   childTaxCredit: 550,
   socialRate: 0.1307,
   professionalExpenses: { rate: 0.3, cap: 5930 },
@@ -194,10 +171,6 @@ const beParams: BEParams = {
   regions: beRegions,
 };
 
-// And income year 2024, assessed as aanslagjaar 2025. The refundable child
-// credit is not among the differences: art. 134 §3's €550 is the figure of both
-// assessment years, frozen rather than indexed, which is why the current year's
-// carries through unchanged.
 const beParams2024: BEParams = {
   ...beParams,
   brackets: [
@@ -276,10 +249,6 @@ export const BE: CountryModule = {
           url: "https://www.ejustice.just.fgov.be/cgi/article_body.pl?language=nl&caller=summary&pub_date=24-02-23&numac=2024001745",
           name: "Belgisch Staatsblad — bericht automatische indexering inzake inkomstenbelastingen, aanslagjaar 2025",
         },
-        // The same page as the current year's, because RSVZ keeps one and
-        // revises it — but not the same name: "bijdragennota 2025" is a
-        // document about the other year, and inheriting it left a 2024 rule
-        // citing one. What the page is called is all either year can claim.
         self_employed: {
           url: "https://www.rsvz.be/nl/publicaties/sociale-bijdragen",
           name: "RSVZ — bedragen van de sociale bijdragen voor zelfstandigen",

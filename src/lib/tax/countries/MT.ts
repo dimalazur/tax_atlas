@@ -4,16 +4,6 @@ import { eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { BracketRow, CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Malta — three rate tables, and which one you are on is a family question
-// ---------------------------------------------------------------------------
-
-/**
- * A Maltese band is written as a rate on the whole of income less a fixed
- * subtraction, not as a slice. The subtractions are what make the table
- * continuous, and checking that each band meets the next at its own threshold
- * is the check that a table was transcribed as a set.
- */
 export interface MTBand {
   upTo: number | null;
   rate: number;
@@ -21,7 +11,6 @@ export interface MTBand {
 }
 
 export interface MTParams {
-  /** the three computations: which one applies is decided by the household */
   single: MTBand[];
   married: MTBand[];
   parent: MTBand[];
@@ -36,7 +25,6 @@ const taxOn = (bands: MTBand[], income: number) => {
   return Math.max(0, income * band.rate - band.subtract);
 };
 
-/** the computation a household is assessed under, in Malta's own terms */
 const tableFor = (p: MTParams, input: HouseholdInput) =>
   input.maritalStatus === "married"
     ? { bands: p.married, name: "Married rates" }
@@ -44,14 +32,13 @@ const tableFor = (p: MTParams, input: HouseholdInput) =>
       ? { bands: p.parent, name: "Parent rates" }
       : { bands: p.single, name: "Single rates" };
 
+// not perPerson: the band table is chosen for the household
 function calcMT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as MTParams;
   const self = input.employmentType === "self_employed";
   const married = input.maritalStatus === "married";
   const grossTotal = input.grossAnnual + (married ? input.spouseGrossAnnual : 0);
 
-  // Class 1 is capped per person, not per household, so a couple reaches the
-  // ceiling twice; Class 2 is a share of income up to its own maximum.
   const contributionOf = (gross: number) =>
     gross <= 0
       ? 0
@@ -64,7 +51,6 @@ function calcMT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const social =
     contributionOf(input.grossAnnual) + (married ? contributionOf(input.spouseGrossAnnual) : 0);
 
-  // Contributions are not deductible in Malta: the rate table meets the gross.
   const { bands, name } = tableFor(p, input);
   const incomeTax = taxOn(bands, grossTotal);
   const net = grossTotal - social - incomeTax;
@@ -115,16 +101,6 @@ const mtParams: MTParams = {
   classTwo: { rate: 0.15, maximumIncome: 28303.35 },
 };
 
-// 2024, before the widening announced in the 2025 budget — which was the
-// largest change to the Maltese tables in years, moving the single zero band
-// from €9,100 to €12,000.
-//
-// Each 2024 computation has five rows rather than four, and the extra one is
-// easy to miss because it does not change the rate: the 25% band is cut in two
-// and the subtraction falls at the cut — €2,815 to €2,725 for a single person
-// at €19,500. That step is the tax rebate finishing its withdrawal, and dropping
-// it understates the tax of everyone above the cut by the difference. The 2025
-// widening absorbed the step, which is why the current year has four rows.
 const mtParams2024: MTParams = {
   ...mtParams,
   single: [
@@ -148,8 +124,6 @@ const mtParams2024: MTParams = {
     { upTo: 60000, rate: 0.25, subtract: 3050 },
     { upTo: null, rate: 0.35, subtract: 9050 },
   ],
-  // €53.23 a week in 2024 rather than €54.43, and the Class 2 ceiling the
-  // income at which 15% of it reaches €79.84 a week rather than €81.64
   classOne: { ...mtParams.classOne, maximum: 2767.96 },
   classTwo: { ...mtParams.classTwo, maximumIncome: 27679.35 },
 };
@@ -195,7 +169,6 @@ const rules2025: RuleSeed[] = [
   },
 ];
 
-/** a Maltese table as rows, with the subtraction written into the range */
 const bandRows = (bands: MTBand[]): BracketRow[] => {
   let lower = 0;
   return bands.map((b) => {
@@ -235,8 +208,6 @@ export const MT: CountryModule = {
     }),
   ],
   content: {
-    // the Class 2 ceiling moved between the years, so the figure the trade's
-    // contribution stops at is computed from the year's own parameters
     mechanism: (params, et) => {
       const p = params as MTParams;
       if (et === "self_employed")

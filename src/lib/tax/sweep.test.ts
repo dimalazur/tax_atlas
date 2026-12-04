@@ -81,7 +81,6 @@ describe("building the comparison series", () => {
     for (const s of sweep(countries.map((c) => c.code))) {
       for (const p of s.points) {
         expect(p.y).toBeGreaterThan(0);
-        // a country whose allowance covers the lowest sample takes nothing at all
         expect(p.y).toBeLessThanOrEqual(p.x);
       }
     }
@@ -180,9 +179,6 @@ describe("the household held fixed", () => {
   });
 });
 
-// One definition of what a sweep holds fixed, shared by the comparison chart
-// and the pair view — so the curves the pair page draws and the crossings it
-// annotates them with can only ever be the same lines.
 describe("the household a sweep holds fixed", () => {
   const from = (over: Partial<HouseholdSnapshot> = {}) =>
     sweepHouseholdFor({ ...DEFAULT_SNAPSHOT, ...over }, exchangeRates);

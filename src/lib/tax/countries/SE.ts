@@ -10,23 +10,11 @@ import { pc, sek } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Sweden — municipal tax carries the burden; the state adds 20% at the top
-// ---------------------------------------------------------------------------
-
 export interface SERegion extends RegionOption {
-  /** kommunalskatt, the rate that does most of the work */
   municipalRate: number;
 }
 
-/**
- * Sweden writes its two big reliefs as piecewise-linear functions of income in
- * multiples of the prisbasbelopp, so that one indexed number moves the whole
- * system each year. A band says where it ends, what the function is worth where
- * it begins, and how fast it moves across.
- */
 export interface PbbBand {
-  /** the top of the band in price base amounts; null closes the last one */
   upTo: number | null;
   base: number;
   rate: number;
@@ -35,29 +23,19 @@ export interface PbbBand {
 export interface SEParams {
   stateRate: number;
   stateThreshold: number;
-  /** prisbasbeloppet, which both reliefs below are written in multiples of */
   priceBase: number;
-  /** 63 kap. 3 § IL, rounded up to whole hundreds */
   basicAllowance: { bands: PbbBand[]; rounding: number };
-  /**
-   * 67 kap. 7 § IL. The bands give an *underlag*; the grundavdrag comes off it
-   * and the municipal rate is applied to what is left, so the credit is worth
-   * more in an expensive municipality than a cheap one.
-   */
   jobTaxCredit: { bands: PbbBand[]; taper: { fromPbb: number; rate: number } | null };
-  /** 67 kap. 47 §, a small flat-topped reduction on top of everything else */
   earnedIncomeCredit: { rate: number; from: number; cap: number };
   employerRate: number;
   selfEmployed: { socialRate: number };
   regions: SERegion[];
 }
 
-/** the grundavdrag the law gives at an income, rounded as the law rounds it */
 const allowanceAt = (p: SEParams, income: number) =>
   Math.ceil(alongBands(p.basicAllowance.bands, p.priceBase, income) / p.basicAllowance.rounding) *
   p.basicAllowance.rounding;
 
-/** what the credit is worth once the bands have run out, at a given rate */
 const maximumJobTaxCredit = (p: SEParams, municipalRate: number) => {
   const top = 20 * p.priceBase;
   return (alongBands(p.jobTaxCredit.bands, p.priceBase, top) - allowanceAt(p, top)) * municipalRate;
@@ -84,19 +62,11 @@ function assessSE(p: SEParams, { gross, employmentType, region }: PersonContext<
   const social = self ? gross * p.selfEmployed.socialRate : 0;
   const earned = Math.max(0, gross - social);
 
-  // Worth knowing before reading the rest: below the skiktgräns the grundavdrag
-  // cancels itself out. The municipal tax subtracts it and the jobbskatteavdrag
-  // subtracts it again at the same rate, so an employee's bill comes to
-  // (arbetsinkomst − the credit's underlag) × the municipal rate whatever the
-  // allowance is. Where it does bite is the state tax, which is charged on
-  // income after it — and at the ends, where the credit is floored or capped.
   const ga = p.basicAllowance;
   const allowance =
     Math.ceil(alongBands(ga.bands, p.priceBase, earned) / ga.rounding) * ga.rounding;
   const taxable = Math.max(0, earned - allowance);
   const municipal = taxable * municipalRate;
-  // the skiktgräns is a figure of income after the grundavdrag, which is why
-  // the brytpunkt the visitor would recognise is the two of them added up
   const state = Math.max(0, taxable - p.stateThreshold) * p.stateRate;
 
   const jt = p.jobTaxCredit;
@@ -156,10 +126,6 @@ const seRegions: SERegion[] = [
   },
 ];
 
-// 63 kap. 3 §: flat, then climbing a fifth of every krona, then a plateau, then
-// withdrawn a tenth of every krona to a floor. The same five bands in price
-// base amounts reproduce every grundavdrag Skatteverket publishes, in both
-// years — which is what a system indexed by one number looks like.
 const seBasicAllowanceBands: PbbBand[] = [
   { upTo: 0.99, base: 0.423, rate: 0 },
   { upTo: 2.72, base: 0.423, rate: 0.2 },
@@ -180,7 +146,6 @@ const seParams: SEParams = {
       { upTo: 8.08, base: 1.813, rate: 0.199 },
       { upTo: null, base: 2.776, rate: 0 },
     ],
-    // the withdrawal at the top was abolished with effect from 2025
     taper: null,
   },
   earnedIncomeCredit: { rate: 0.0075, from: 40000, cap: 1500 },
@@ -189,18 +154,12 @@ const seParams: SEParams = {
   regions: seRegions,
 };
 
-// Two of the three moved between the years: the national average by four
-// hundredths of a point, and Stockholm by the 24 öre the city added to its own
-// rate in 2025. Gothenburg's 32.60% is the same figure in both.
 const seRegions2024: SERegion[] = seRegions.map((r) => {
   if (r.code === "AVG") return { ...r, name: "National average (32.37%)", municipalRate: 0.3237 };
   if (r.code === "STO") return { ...r, name: "Stockholm (30.36%)", municipalRate: 0.3036 };
   return r;
 });
 
-// 2024: a smaller price base amount, a lower skiktgräns, a jobbskatteavdrag
-// that climbed more slowly above 3.24 price base amounts and stopped lower —
-// and was still withdrawn again at the very top.
 const seParams2024: SEParams = {
   ...seParams,
   stateThreshold: 598500,

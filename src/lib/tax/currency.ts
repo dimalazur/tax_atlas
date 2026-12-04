@@ -1,6 +1,5 @@
 import type { ExchangeRateDoc } from "./types";
 
-/** units of `currency` per euro; the euro, and anything unseeded, is 1 */
 export function rateFor(rates: ExchangeRateDoc[], currency: string): number {
   if (currency === "EUR") return 1;
   return rates.find((r) => r.base === "EUR" && r.quote === currency)?.rate ?? 1;

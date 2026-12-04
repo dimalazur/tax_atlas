@@ -10,21 +10,14 @@ import { dkk, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Denmark — 8% off the top, then municipal, bottom and top-bracket tax
-// ---------------------------------------------------------------------------
-
 export interface DKRegion extends RegionOption {
   municipalRate: number;
-  /** church tax, paid only by members of the Folkekirke */
   churchRate: number;
 }
 
-/** a deduction of a share of earned income, stopping at a fixed amount */
 export interface DKAllowance {
   rate: number;
   cap: number;
-  /** and, where the allowance only starts once income has passed a point */
   from?: number;
 }
 
@@ -34,14 +27,10 @@ export interface DKParams {
   topRate: number;
   topThreshold: number;
   personalAllowance: number;
-  /** ligningsmæssige fradrag: these reach the municipality's base and nothing else */
   employmentAllowance: DKAllowance;
-  /** and again, to a parent bringing up children alone */
   loneParentAllowance: DKAllowance;
   jobAllowance: DKAllowance;
-  /** the highest the municipal, bottom and top rates may come to together */
   taxCeiling: number;
-  /** the employer's whole statutory cost, a fixed annual amount */
   employerAnnual: number;
   regions: DKRegion[];
 }
@@ -50,9 +39,6 @@ const dkAllowance = (a: DKAllowance, income: number) =>
   Math.min(Math.max(0, income - (a.from ?? 0)) * a.rate, a.cap);
 
 function assessDK(p: DKParams, { gross, children, region }: PersonContext<DKRegion>) {
-  // A spouse with no income of their own is the case the transfer below exists
-  // for, so the whole of their personfradrag has to be reported as unused here
-  // rather than falling out of an early return as a zero.
   if (gross <= 0)
     return {
       am: 0,
@@ -64,10 +50,6 @@ function assessDK(p: DKParams, { gross, children, region }: PersonContext<DKRegi
       alone: { taxable: 0, tax: 0 },
     };
 
-  // A sole trader outside the virksomhedsordning pays the labour market
-  // contribution on profit exactly as an employee pays it on salary, and earns
-  // the same employment allowance on it. The two regimes really do coincide
-  // here; what separates them in Denmark is the scheme this model leaves out.
   const am = gross * p.labourMarketRate;
   const base = gross - am;
   const municipalRate = region?.municipalRate ?? 0;
@@ -77,8 +59,6 @@ function assessDK(p: DKParams, { gross, children, region }: PersonContext<DKRegi
   const job = dkAllowance(p.jobAllowance, base);
   const loneParent = children > 0 ? dkAllowance(p.loneParentAllowance, base) : 0;
 
-  // §19 personskatteloven: where the three rates come to more than the ceiling,
-  // it is the top-bracket rate that gives way. Church tax sits outside it.
   const over = Math.max(0, municipalRate + p.bottomRate + p.topRate - p.taxCeiling);
   const price = (localDeductions: number) => {
     const taxable = Math.max(0, base - localDeductions - p.personalAllowance);
@@ -90,22 +70,15 @@ function assessDK(p: DKParams, { gross, children, region }: PersonContext<DKRegi
   return {
     am,
     base,
-    /** what this person's own income could not absorb of their personfradrag */
     unused: Math.max(0, p.personalAllowance - base),
-    /** and what a krone of somebody else's is worth once it arrives here */
     allowanceRate: localRate + p.bottomRate,
     ...price(employment + job + loneParent),
-    // priced again without the allowance only a parent on their own may have,
-    // since a single assessment cannot see whether there is a spouse
     alone: price(employment + job),
   };
 }
 
 const calcDK = perPerson({
   assess: assessDK,
-  // §5A kildeskatteloven: a personfradrag its owner cannot use passes to their
-  // spouse. It arrives as a deduction, so it is worth the municipal and
-  // bottom-bracket rates together — and only up to the tax there is to cancel.
   adjust: (people) => {
     if (people.length < 2) return people;
     let spare = people.reduce((a, x) => a + x.unused, 0);
@@ -174,19 +147,12 @@ const dkParams: DKParams = {
   regions: dkRegions,
 };
 
-// 2024, before the amounts below were indexed and before the employment
-// allowance and the lone parent's were both raised outright — the rates as
-// well as the ceilings, which is why 2024 relieves a working income at 10.65%
-// and 6.25% where the current year relieves it at 12.30% and 11.50%.
 const dkParams2024: DKParams = {
   ...dkParams,
   topThreshold: 588900,
   personalAllowance: 49700,
   employmentAllowance: { rate: 0.1065, cap: 45100 },
   loneParentAllowance: { rate: 0.0625, cap: 25300 },
-  // the floor the job allowance is counted from is 216,100 in 2024, not the
-  // round 210,000 the reconstruction carried: §20 regulates it like any other
-  // threshold and it has never been a round number
   jobAllowance: { rate: 0.045, cap: 2800, from: 216100 },
 };
 

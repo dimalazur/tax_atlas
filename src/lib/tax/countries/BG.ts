@@ -9,25 +9,20 @@ import { bgn, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Bulgaria — a 10% flat rate with capped contributions
-// ---------------------------------------------------------------------------
-
 export interface BGParams {
   rate: number;
   employeeSocialRate: number;
   socialCeilingMonthly: number;
   employerRate: number;
-  /** annual taxable-income relief for the first, second, third-and-later child */
   childRelief: number[];
   selfEmployed: {
     socialRate: number;
     expenseRate: number;
-    /** a declared base under this is lifted to it, however small the income */
     minimumBaseMonthly: number;
   };
 }
 
+// not perPerson: the child relief is the household's, claimed once
 function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as BGParams;
   const married = input.maritalStatus === "married";
@@ -36,10 +31,6 @@ function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const ceiling = p.socialCeilingMonthly * 12;
   const floor = p.selfEmployed.minimumBaseMonthly * 12;
 
-  // Both ends of the insurable income are bounds, not one: a self-insured
-  // person's base is lifted to the minimum as readily as it is stopped at the
-  // maximum, and the minimum is where most of the range this page is asked
-  // about actually sits.
   const baseOf = (gross: number) =>
     self
       ? Math.min(Math.max(gross * (1 - p.selfEmployed.expenseRate), floor), ceiling)
@@ -62,8 +53,6 @@ function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     incomeTax,
     contributions,
     netAnnual: net,
-    // the employer is charged on the same insurable income as the employee, so
-    // its ceiling stops the employer's contribution too
     employerCostAnnual: self
       ? null
       : grossTotal +
@@ -83,15 +72,12 @@ function calcBG(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 const bgParams: BGParams = {
   rate: 0.1,
   employeeSocialRate: 0.1378,
-  // the ceiling in force from 1 April 2025; it stood at BGN 3,750 until then
   socialCeilingMonthly: 4130,
   employerRate: 0.1892,
   childRelief: [6000, 12000, 18000],
   selfEmployed: { socialRate: 0.278, expenseRate: 0.25, minimumBaseMonthly: 1077 },
 };
 
-// Both bounds stood where they had stood for the whole of 2024; it was 1 April
-// 2025 that moved each of them.
 const bgParams2024: BGParams = {
   ...bgParams,
   socialCeilingMonthly: 3750,
@@ -144,8 +130,6 @@ export const BG: CountryModule = {
   calculator: calcBG,
   rules: [...rules2025, ...priorYearVerified(rules2025, { "": bgParams2024 }, {
       verifiedAt: "2026-08-31",
-      // the budget act is where both bounds are set, and it is not the NRA's —
-      // so the name cannot be carried over from the current year's rows
       source: bothTypes({
         url: "https://nssi.bg/wp-content/uploads/zbdoo-2024.pdf",
         name: "Закон за бюджета на държавното обществено осигуряване за 2024 г. (ДВ, бр. 106/2023) — осигурителен доход",

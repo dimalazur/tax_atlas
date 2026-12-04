@@ -4,50 +4,30 @@ import { pc, ron } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Romania — flat 10% after contributions, which carry most of the burden
-// ---------------------------------------------------------------------------
-
 export interface ROParams {
   rate: number;
   casRate: number;
   cassRate: number;
   employerRate: number;
-  /** the figure art. 77 and art. 148 both measure themselves against */
   minimumWageMonthly: number;
-  /** art. 77: what an employee keeps out of the base before the 10% lands */
   deduction: {
-    /** at the minimum wage itself, by dependants: none, one, two, three, four or more */
     basePercent: number[];
-    /** and falling this much for every `stepGross` of monthly gross above it */
     stepPercent: number;
     stepGross: number;
-    /** granted no further above the minimum wage than this */
     reach: number;
-    /** art. 77(6)(b): on top of the table, per child at school, to one parent */
     perChildMonthly: number;
   };
-  /** art. 62^1: exempt from the tax base and from every contribution */
   minimumWageRelief: { monthly: number; grossCeilingMonthly: number };
   selfEmployed: {
     casRate: number;
     cassRate: number;
-    /** months of minimum wage forming the pension base at each income step */
     casBaseMonths: number[];
     casThresholdMonths: number[];
-    /** art. 170: a health base under this is lifted to it, and over that stopped */
     cassFloorMonths: number;
     cassCeilingMonths: number;
   };
 }
 
-/**
- * The deduction table of art. 77(2), which is a percentage of the minimum wage
- * read off two axes: how many people the earner supports, and how far their own
- * monthly gross has climbed above the minimum wage. It runs out entirely
- * `reach` above it, so this is a relief for the bottom of the range and nothing
- * at all at the top.
- */
 const roDeductionMonthly = (p: ROParams, monthlyGross: number, dependants: number) => {
   const d = p.deduction;
   const above = monthlyGross - p.minimumWageMonthly;
@@ -74,9 +54,6 @@ function assessRO(p: ROParams, { gross, employmentType, children }: PersonContex
         ? se.casBaseMonths[se.casBaseMonths.length - 1]
         : (se.casBaseMonths[step - 1] ?? 0);
     const cas = months * p.minimumWageMonthly * se.casRate;
-    // The two contributions are bounded differently and deliberately so: the
-    // pension one is a step function of a base that ignores the income, while
-    // the health one follows the income between a floor and a ceiling.
     const cassBase = Math.min(
       Math.max(gross, se.cassFloorMonths * p.minimumWageMonthly),
       se.cassCeilingMonths * p.minimumWageMonthly,
@@ -96,8 +73,6 @@ function assessRO(p: ROParams, { gross, employmentType, children }: PersonContex
     };
   }
 
-  // art. 62^1 lifts 300 lei out of the base entirely — tax and every
-  // contribution, the employer's included — for someone paid the minimum wage.
   const monthly = gross / 12;
   const r = p.minimumWageRelief;
   const relief =
@@ -107,13 +82,9 @@ function assessRO(p: ROParams, { gross, employmentType, children }: PersonContex
   const cass = base * p.cassRate;
   const net = Math.max(0, base - cas - cass);
 
-  // Whether the spouse counts as a dependant is not visible from inside one
-  // assessment, so every column of the table is priced and `adjust` picks.
   const at = (dependants: number) => {
     const monthlyDeduction =
       roDeductionMonthly(p, monthly, dependants) + children * p.deduction.perChildMonthly;
-    // art. 77(1): the whole deduction is given only as far as there is income
-    // to give it out of
     const deduction = Math.min(net, monthlyDeduction * 12);
     const taxable = net - deduction;
     return { deduction, taxable, tax: taxable * p.rate };
@@ -135,9 +106,6 @@ function assessRO(p: ROParams, { gross, employmentType, children }: PersonContex
 
 const calcRO = perPerson({
   assess: assessRO,
-  // art. 77(3): a spouse whose own income stays under a fifth of the minimum
-  // wage is a dependant of the one who earns, which moves the earner a column
-  // along a table their own assessment cannot see the rest of.
   adjust: (people) => {
     const dependent = people.filter((x) => x.idle).length;
     if (people.length < 2 || dependent === 0) return people;
@@ -163,9 +131,6 @@ const calcRO = perPerson({
       incomeTax: total((x) => x.tax),
       contributions,
       employerCost: grossTotal + total((x) => x.employer),
-      // Both reliefs are narrated only where they exist. Neither reaches far up
-      // the range, and a run of zero lines on every other salary reads as a
-      // mechanism that did nothing rather than one that did not apply.
       steps: [
         ...(relief > 0 ? [{ label: "Exempt at the minimum wage", amount: -relief }] : []),
         {
@@ -204,24 +169,12 @@ const roParams: ROParams = {
   },
 };
 
-// 2024 moved twice, and the two figures below are pinned by different rules.
-// The contribution bases follow the minimum wage in force on 1 January, which
-// art. 170 of the Fiscal Code says in so many words, so RON 3,300 is the
-// statutory figure however far July's RON 3,700 reached. The exempt sum is a
-// mid-year change like any other and takes the standing convention: 300 lei,
-// the amount in force from 1 July over the last six months of the year.
 const roParams2024: ROParams = {
   ...roParams,
   minimumWageMonthly: 3300,
   minimumWageRelief: { monthly: 300, grossCeilingMonthly: 4000 },
 };
 
-// Both years read the same two places in the Fiscal Code — nothing in the
-// mechanism moved between them — so a citation has to distinguish them by the
-// minimum wage everything else is a multiple of, and the government decision
-// that sets it is a dated PDF rather than a consolidated text that restates
-// itself every year. The statute is named beside it, since the rates and the
-// multiples are the law's and not the decision's.
 const CF_EMPLOYEE = "Codul fiscal (Legea 227/2015), art. 77 și titlul V";
 const CF_SELF_EMPLOYED = "Codul fiscal (Legea 227/2015), art. 148 și art. 170";
 
@@ -281,9 +234,6 @@ export const RO: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": roParams2024 }, {
       verifiedAt: "2026-08-31",
-      // 3.300 lei is the figure standing in January, which is the one art. 170
-      // pins the contribution bases to — so it is the year's own decision the
-      // rule cites, not July's.
       source: {
         employee: { url: HG_SALARIU_2024, name: `${SALARIU_2024} / ${CF_EMPLOYEE}` },
         self_employed: { url: HG_SALARIU_2024, name: `${SALARIU_2024} / ${CF_SELF_EMPLOYED}` },

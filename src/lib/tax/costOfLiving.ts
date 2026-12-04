@@ -1,11 +1,5 @@
 import type { CostOfLivingSeed } from "./types";
 
-/**
- * The day the price levels and rents below were last checked against their
- * sources. Prices move on an annual publication cycle, not a daily one, so this
- * date is deliberately separate from the exchange rates': one going stale says
- * nothing about the other.
- */
 export const COST_OF_LIVING_VERIFIED_AT = "2026-08-30";
 
 const PRICE_LEVEL_SOURCE = {
@@ -20,7 +14,6 @@ const RENT_SOURCE = {
   sourceUrl: "https://www.numbeo.com/cost-of-living/",
 };
 
-/** monthly EUR asking rents for a typical flat; market estimates, never quotes */
 const rents = (
   capitalName: string,
   capital: [number, number, number],
@@ -32,7 +25,6 @@ const rents = (
   ...RENT_SOURCE,
 });
 
-/** price levels are the published Eurostat 2024 table, transcribed whole */
 export const costOfLiving = [
   {
     countryCode: "DE",

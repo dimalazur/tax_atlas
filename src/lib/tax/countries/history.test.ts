@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 import { PRIOR_TAX_YEAR, bothTypes, priorYearVerified, type CheckedPriorYear } from "./history";
 import type { RuleSeed } from "../types";
 
-// These helpers are what turn one country module into two years of rules, so no
-// country writes its 2024 out by hand. They are exercised through an invented
-// country rather than a real one: what the next prior year inherits is decided
-// here, and a real country's 2024 has already been checked either way.
-
 const seed = (over: Partial<RuleSeed> = {}): RuleSeed => ({
   countryCode: "XX",
   taxYear: 2025,
@@ -31,10 +26,6 @@ const citationOf = (rules: RuleSeed[], employmentType: RuleSeed["employmentType"
   return { url: rule?.sourceUrl, name: rule?.sourceName };
 };
 
-// A citation is one thing: a link, and what the link reaches. Splitting it in
-// two is what let a 2024 rule wear a name written for 2025's document while
-// pointing at 2024's — the link was repointed and the name was left where it
-// was, because nothing required them to move together.
 describe("what a checked prior year cites", () => {
   it("keeps the rule's own citation where the year is published on the same page", () => {
     const rules = derive({ verifiedAt: "2026-08-31" });
@@ -60,9 +51,6 @@ describe("what a checked prior year cites", () => {
     expect(citationOf(rules, "self_employed")).toEqual(citationOf(rules, "employee"));
   });
 
-  // The usual case is one side reaching back and the other not: an employee's
-  // scale and a trade's contributions are two documents, and it is normally the
-  // second that stops publishing the older year.
   it("leaves a side the country did not repoint on its own citation", () => {
     const rules = derive({
       verifiedAt: "2026-08-31",
@@ -107,16 +95,11 @@ describe("what a checked prior year cites", () => {
     expect(citationOf(rules, "employee").url).toBe("https://example.gov/rates/2024");
   });
 
-  // The guarantee is the type's rather than this assertion's. If a citation
-  // ever splits back into two independent halves, this directive stops
-  // suppressing anything and `tsc` fails on the unused expectation — which is
-  // what makes the typechecker the test here, and vitest only the messenger.
   it("will not take a citation that is only a link", () => {
     const half = {
       verifiedAt: "2026-08-31",
       source: {
-        // @ts-expect-error — half a citation: a link repointed at 2024 with
-        // nothing said about what it now reaches
+        // @ts-expect-error — a link with nothing said about what it reaches
         employee: { url: "https://example.gov/rates/2024" },
       },
     } satisfies CheckedPriorYear;

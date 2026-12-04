@@ -12,15 +12,11 @@ import { bracketRows, eur, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// France — barème with quotient familial
-// ---------------------------------------------------------------------------
-
 export interface FRParams {
   brackets: Bracket[];
   employee: {
     contributionLines: { name: string; rate: number }[];
-    deductibleRate: number; // share of gross deductible before barème
+    deductibleRate: number; 
     abatementRate: number;
     abatementCap: number;
   };
@@ -36,6 +32,7 @@ function frParts(input: HouseholdInput): number {
   return parts;
 }
 
+// not perPerson: the quotient familial taxes parts, not people
 function calcFR(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as FRParams;
   const notes = [...rule.assumptions];
@@ -68,6 +65,7 @@ function calcFR(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     taxableBeforeAbatement = Math.max(0, afterDeductible - abatement);
   }
 
+// divide, tax, multiply back
   const perPart = taxableBeforeAbatement / parts;
   const incomeTax = Math.max(0, progressiveTax(p.brackets, perPart) * parts);
 
@@ -116,10 +114,6 @@ const frBase: FRParams = {
   halfPartCapPerChild: null,
 };
 
-// The barème a year carries is the one its own income is assessed on, which is
-// legislated the following winter: for 2024 income that is article 2 of the loi
-// de finances pour 2025, indexing every limit by 1.8%. The reconstruction had
-// carried the barème for 2023 income instead, a whole year behind.
 const frBase2024: FRParams = {
   brackets: [
     { upTo: 11497, rate: 0 },
@@ -135,13 +129,9 @@ const frBase2024: FRParams = {
     ],
     deductibleRate: 0.1799,
     abatementRate: 0.1,
-    // indexed with the barème, so this moved by the same 1.8%
     abatementCap: 14426,
   },
   employerRate: 0.42,
-  // 21.1% to 30 June and 23.1% after it. The year carries the later figure:
-  // it holds for the second half of 2024, and for six of the nine months the
-  // ratified convention weighs.
   micro: { socialRate: 0.231, abatementRate: 0.34, abatementMin: 305 },
   halfPartCapPerChild: null,
 };

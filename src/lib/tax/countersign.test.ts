@@ -32,59 +32,25 @@ import type { PTParams } from "./countries/PT";
 import type { SEParams } from "./countries/SE";
 import type { ROParams } from "./countries/RO";
 
-// The countersignature the launch spec asked for. fixtures.test.ts pins what
-// the self-employed regimes compute — one net per country, derived by hand
-// from the statute — which catches a step in the wrong order but not two errors
-// that cancel, and never says where a rate came from. This file pins the other
-// half: each published number on its own, against the document that publishes
-// it, named and linked so a reader can check the check.
-//
-// A row here is a claim about the world, not about the code. When a rate
-// changes, this file fails first and says which authority to go and read.
-
-/**
- * One published figure, or a published table read out in the order it is
- * printed. `null` stands for a bound the published rule does not have — an open
- * top band, or a taper the year in question had not yet invented.
- */
 type Figure = number | null | (number | null)[];
 
 interface Countersigned {
-  /** the parameter as its own authority names it */
   parameter: string;
-  /** what the shipped rule says */
   seeded: Figure;
-  /** what the document says */
   published: Figure;
-  /** the document and the article inside it, precise enough to look the number up */
   source: string;
-  /** the document itself: a deep link, never an authority's front door */
   url: string;
 }
 
-/**
- * The same row, for a figure whose own authority publishes something else:
- * `published` is what the document says *instead of* what we ship. It cannot be
- * signed — a countersignature quoting a number its document contradicts is the
- * defect this file exists to catch — but the divergence is a fact about the
- * world too, and one that should fail here the day somebody resolves it, so the
- * row can go back where it belongs.
- */
 type Diverging = Countersigned;
 
 interface CountryCheck {
   code: string;
-  /** the special regime, where the rule being countersigned is not the general one */
   regime?: string;
-  /** the year this check reads; the current one unless said otherwise */
   taxYear?: number;
-  /** the params key holding what only the self-employed path reads, or the whole
-   * parameter set where the regime has no separate section of its own */
   section?: string;
-  /** every key of that section a row below accounts for */
   covers: string[];
   rows: Countersigned[];
-  /** the figures this country cannot sign, and what its authority says instead */
   diverging?: Diverging[];
 }
 
@@ -131,8 +97,6 @@ const lu = selfEmployedRule("LU").params as LUParams;
 const gb = selfEmployedRule("GB").params as GBParams;
 const no = selfEmployedRule("NO").params as NOParams;
 const ch = selfEmployedRule("CH").params as CHParams;
-/** the canton, and its scale narrowed to the shape that canton publishes */
-/** a canton of a given year's parameters, and its scale narrowed to what that canton publishes */
 const cantonOf = (p: CHParams, code: string) => p.regions.find((r) => r.code === code)!;
 const tariffs = (p: CHParams, code: string) => {
   const scale = cantonOf(p, code).scale;
@@ -144,8 +108,6 @@ const bareme = (p: CHParams, code: string) => {
   if (scale.kind !== "splitting") throw new Error(`${code} does not tax by splitting`);
   return scale;
 };
-// the prior year, now that it has been checked against the tables published
-// for it rather than reconstructed from the current year's
 const gb24 = selfEmployedRule("GB", undefined, 2024).params as GBParams;
 const no24 = selfEmployedRule("NO", undefined, 2024).params as NOParams;
 const ch24 = selfEmployedRule("CH", undefined, 2024).params as CHParams;
@@ -174,11 +136,8 @@ const de24 = selfEmployedRule("DE", undefined, 2024).params as DEParams;
 const es24 = selfEmployedRule("ES", undefined, 2024).params as ESParams;
 const fr24 = selfEmployedRule("FR", undefined, 2024).params as FRParams;
 const it24 = selfEmployedRule("IT", undefined, 2024).params as ITParams;
-/** Italy's current year, named for its year because a bare `it` is vitest's */
 const it25 = selfEmployedRule("IT").params as ITParams;
-/** one of Italy's regions, whose surcharges are as much a published figure as the scale */
 const itRegion = (p: ITParams, code: string) => p.regions.find((r) => r.code === code)!;
-/** its scale read out the way the Dipartimento delle Finanze prints it: bounds, then rates */
 const itScale = (p: ITParams, code: string) => [
   ...itRegion(p, code).regionalBrackets.map((b) => b.upTo),
   ...itRegion(p, code).regionalBrackets.map((b) => b.rate),
@@ -188,10 +147,8 @@ const nl24 = selfEmployedRule("NL", undefined, 2024).params as NLParams;
 const pt24 = selfEmployedRule("PT", undefined, 2024).params as PTParams;
 const se24 = selfEmployedRule("SE", undefined, 2024).params as SEParams;
 
-/** 2024's earned income deduction in the only shape that has one; null would fail the rows below */
 const fi24Earned = fi24.earnedIncomeDeduction;
 
-/** 2024's allowance in the only shape that has a slope; null would fail the row below */
 const lv24Withdrawal = differentiatedOrNull(lv24.nonTaxable);
 
 const checks: CountryCheck[] = [
@@ -203,7 +160,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Health + care insurance paid in full by the member, 2024",
-        // 14.6 allgemeiner Beitragssatz + 1.7 average Zusatzbeitrag + 3.4 Pflege
         seeded: de24.selfEmployed.healthCareRate,
         published: 0.197,
         source: "§241 SGB V (14,6 %), BMG-Bekanntmachung nach §242a SGB V für 2024 (1,7 %), Pflege 3,4 %",
@@ -241,7 +197,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Kinder- und Betreuungsfreibetrag je Kind, beide Elternteile 2024",
-        // 3.306 + 1.464 per parent; the first of the two was raised from 3.192
         seeded: de24.childAllowancePerChild,
         published: 9540,
         source: "§32 Abs. 6 Satz 1 EStG, Fassung vom 2. Dezember 2024",
@@ -302,7 +257,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Tipo total de cotización RETA 2024",
-        // 28.30 comunes + 1.30 profesionales + 0.90 cese + 0.10 formación + 0.70 MEI
         seeded: es24.autonomo.contributionRate,
         published: 0.313,
         source: "Orden PJC/51/2024, art. 16.2 — con el MEI al 0,70 %",
@@ -324,8 +278,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Cotización del trabajador y base máxima anual 2024",
-        // 4.70 comunes + 1.55 desempleo + 0.10 formación + 0.12 MEI, hasta
-        // 4.720,50 € al mes
         seeded: [es24.employee.rate, es24.employee.ceilingAnnual],
         published: [0.0647, 56646],
         source: "Orden PJC/51/2024, art. 3 y art. 9",
@@ -333,8 +285,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Tipo empresarial 2024, sin la tarifa de accidentes de trabajo",
-        // 23.60 + 5.50 + 0.60 + 0.20 + 0.58; AT/EP se cotiza por la tarifa de
-        // actividades y no tiene un tipo nacional
         seeded: es24.employerRate,
         published: 0.3048,
         source: "Orden PJC/51/2024, art. 9 — cuotas a cargo de la empresa",
@@ -357,7 +307,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Taux global de cotisations 2024, activité libérale non réglementée (BNC)",
-        // 21.1% jusqu'au 30 juin, 23.1% ensuite
         seeded: fr24.micro.socialRate,
         published: 0.231,
         source: "Décret n° 2024-484 du 30 mai 2024, art. 1er — taux au 1er juillet 2024",
@@ -436,17 +385,12 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Aliquota IVS a carico del lavoratore dipendente, 2024",
-        // la circolare che spiega l'esonero del 2024 lo calcola proprio su
-        // questa quota, e per farlo la scrive: 9,19% nei periodi di paga 2024
         seeded: it24.employeeSocialRate,
         published: 0.0919,
         source:
           "INPS, circolare 11/2024 — «la quota di contribuzione IVS a carico del lavoratore sia pari al 9,19%»",
         url: "https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2024.01.circolare-numero-11-del-16-01-2024_14436.html",
       },
-      // Le tre tabelle regionali del 2024 sono quelle del 2025, ma sono state
-      // lette per l'anno d'imposta 2024 e non trascinate dall'anno corrente —
-      // ognuna dalla pagina della propria regione, come per l'anno corrente.
       {
         parameter: "Addizionale regionale 2024 — Lombardia",
         seeded: itScale(it24, "LOM"),
@@ -489,7 +433,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Media nazionale 2024 dell'addizionale regionale, fascia per fascia",
-        // 1,3752, 1,6524, 1,9743 e 2,0900 % sulle 21 tabelle regionali del 2024
         seeded: itScale(it24, "AVG"),
         published: [15000, 28000, 50000, null, 0.0138, 0.0165, 0.0197, 0.0209],
         source:
@@ -519,10 +462,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Le mensilità su cui l'esonero 2024 si legge",
-        // la norma parametra la soglia «su base mensile per tredici
-        // mensilità», e la circolare aggiunge che la tredicesima non
-        // concorre alla soglia e non è oggetto di esonero: tredici mensilità,
-        // dodici delle quali esonerate
         seeded: [
           it24.contributionRelief?.instalments ?? null,
           it24.contributionRelief?.relieved ?? null,
@@ -549,7 +488,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Cotisation maladie de l'indépendant 2024",
-        // l'avis imprime les deux lignes séparément: 6,10% est notre somme
         seeded: lu24.selfEmployed.healthRate,
         published: 0.061,
         source:
@@ -565,7 +503,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Plafond cotisable mensuel 2024 et abattement de l'assurance dépendance",
-        // cinq fois le salaire social minimum, et un quart de celui-ci
         seeded: [lu24.ceilingMonthly, lu24.dependency.abatementMonthly],
         published: [12854.65, 642.73],
         source: "Paramètres sociaux au 1er janvier 2024 — 5× et ¼ du SSM de 2.570,93 €",
@@ -593,8 +530,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Classe 1a 2024 — part du complément, montant de référence et plancher du plafonnement",
-        // la moitié du complément à 49.752 €, remplacée pour 2025 par un quart
-        // du complément à 79.380 €
         seeded: [lu24.classOneA.fraction, lu24.classOneA.complementTo, lu24.classOneA.cappedFrom],
         published: [0.5, 49752, 41814],
         source: "art. 120bis L.I.R. tel qu'applicable à partir de l'année d'imposition 2024",
@@ -612,7 +547,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "CIS et CI-CO2 salarié 2024 — montants et bornes",
-        // le crédit carbone dans sa première année, à 168 € et non 192 €
         seeded: [
           lu24.credit.max,
           lu24.credit.carbonMax,
@@ -674,8 +608,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Arbeidskorting 2024 — knikpunten en opbouwpercentages",
-        // 11.490 × 8,425 % + 13.330 × 31,433 % + 15.137 × 2,471 % is € 5.532,
-        // het maximum dat de Belastingdienst voor 2024 publiceert
         seeded: [
           ...nl24.labourCredit.pieces.map((x) => x.upTo),
           ...nl24.labourCredit.pieces.map((x) => x.rate),
@@ -703,7 +635,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Contribuição efetiva sobre a faturação 2024",
-        // 21,4 % sobre um rendimento relevante de 70 % da faturação
         seeded: pt24.selfEmployed.socialEffectiveRate,
         published: 0.1498,
         source: "Código Contributivo, art. 162.º e 168.º — regime dos trabalhadores independentes",
@@ -718,7 +649,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Escalões do art. 68.º CIRS para 2024 — taxas normais",
-        // seis das nove desceram em agosto de 2024, com efeitos a 1 de janeiro
         seeded: pt24.brackets.map((b) => b.rate),
         published: [0.13, 0.165, 0.22, 0.25, 0.32, 0.355, 0.435, 0.45, 0.48],
         source: "art. 68.º CIRS na redação da Lei n.º 33/2024, de 7 de agosto",
@@ -726,7 +656,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Dedução específica 2024 e dedução por dependente",
-        // 8,54 × o IAS de 509,26 €, que excede o piso de 4.104 € do artigo
         seeded: [pt24.specificDeduction, pt24.childCredit],
         published: [4349.08, 600],
         source: "art. 25.º n.º 1 a) e art. 78.º-A CIRS — IAS de 509,26 € em 2024",
@@ -778,8 +707,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Kommunalskatt i Stockholm och Göteborg 2024, inklusive regionskatten",
-        // Stockholm 17,98 + 12,38 och Göteborg 21,12 + 11,48; Stockholm höjde
-        // sin egen sats med 24 öre till 2025, Göteborg står stilla
         seeded: [
           se24.regions.find((r) => r.code === "STO")!.municipalRate,
           se24.regions.find((r) => r.code === "GOT")!.municipalRate,
@@ -797,8 +724,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Jobbskatteavdragets underlag 2024, 67 kap. 7 § IL, i prisbasbelopp",
-        // 0,91 + 0,3874 × 2,33 är 1,813, och 1,813 + 0,1643 × 4,84 är 2,608 —
-        // tabellen kontrollerar sig själv
         seeded: se24.jobTaxCredit.bands.flatMap((b) => [b.upTo, b.base, b.rate]),
         published: [0.91, 0, 1, 3.24, 0.91, 0.3874, 8.08, 1.813, 0.1643, null, 2.608, 0],
         source: "67 kap. 7 § inkomstskattelagen i sin lydelse för inkomståret 2024",
@@ -806,7 +731,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Avtrappning av jobbskatteavdraget 2024",
-        // avskaffad från 2025, vilket är hela skillnaden i toppen
         seeded: [se24.jobTaxCredit.taper?.fromPbb ?? null, se24.jobTaxCredit.taper?.rate ?? null],
         published: [13.54, 0.03],
         source: "67 kap. 7 § IL i sin lydelse för inkomståret 2024 — 3 % över 13,54 prisbasbelopp",
@@ -831,7 +755,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "GSVG-Beitragssatz 2024, Anteil des Pflichtversicherten",
-        // 6.8 health + 18.5 pension + 1.53 provision, exactly as in 2025
         seeded: at24.selfEmployed.socialRate,
         published: 0.2683,
         source: "Beitragsrechtliche Werte 2024, Abschnitt D — KV 6,80 %, PV 18,50 %, BV 1,53 %",
@@ -839,7 +762,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Höchstbeitragsgrundlage GSVG 2024, auf das Jahr gerechnet",
-        // €7,070 a month, twelve times over
         seeded: at24.selfEmployed.ceilingAnnual,
         published: 84840,
         source: "Beitragsrechtliche Werte 2024, Abschnitt D — Höchstbeitragsgrundlage 7.070,00 €",
@@ -880,7 +802,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Freigrenze für sonstige Bezüge 2024",
-        // raised from €2,100 in March 2024 with effect from the start of it
         seeded: at24.specialPaymentExemptUpTo,
         published: 2447,
         source: "§67 Abs. 1 EStG 1988 — Steuerbuch 2025, Seite 67",
@@ -902,8 +823,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Dienstnehmer- und Dienstgeberanteil, Angestellte 2024",
-        // 3,87 + 10,25 + 0,50 + 0,50 on one side and 3,78 + 1,10 + 12,55 +
-        // 2,95 + 0,10 + 0,50 on the other, the graded unemployment share apart
         seeded: [at24.socialRate, at24.employer.socialRate],
         published: [0.1512, 0.2098],
         source: "Beitragsrechtliche Werte 2024, A.3 d) Angestellte — 18,07 % / 20,98 % insgesamt",
@@ -987,8 +906,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Belastingkrediet per kind ten laste, aanslagjaar 2025",
-        // the same €550 in both years: the indexation of this one was frozen,
-        // which is why the current year's figure carries back unchanged
         seeded: be24.childTaxCredit,
         published: 550,
         source: "WIB92 art. 134 §3 — bedrag aanslagjaar 2025",
@@ -996,8 +913,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Werknemersbijdrage sociale zekerheid 2024",
-        // de instructies dragen het kwartaal waarop ze slaan, maar tellen de
-        // werknemersbijdrage niet op: 7,50 + 3,55 + 1,15 + 0,87 is onze som
         seeded: be24.socialRate,
         published: 0.1307,
         source:
@@ -1006,9 +921,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Basiswerkgeversbijdrage van de private profitsector",
-        // de instructies rekenen met 24,92 % en houden de structurele
-        // vermindering apart; 25 % is het vaste percentage waarin de RSZ ze
-        // al heeft verwerkt, en het percentage dat het model draagt
         seeded: be24.employerRate,
         published: 0.25,
         source: "RSZ — «De werkgeversbijdrage bedraagt voor de private profitsector 25%»",
@@ -1052,7 +964,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Jobfradrag 2024: procent, bundgrænse og maksimum",
-        // the bundgrænse the reconstruction had as a round 210,000
         seeded: [dk24.jobAllowance.rate, dk24.jobAllowance.from ?? 0, dk24.jobAllowance.cap],
         published: [0.045, 216100, 2800],
         source: "Ligningsloven § 9 K stk. 1 og 2 — beløbsgrænser efter § 20, 2024",
@@ -1067,7 +978,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "ATP-bidrag, arbejdsgiverens andel 2024, på årsbasis",
-        // 198,00 kr. a month for an employee working at least 117 hours
         seeded: dk24.employerAnnual,
         published: 2376,
         source: "ATP — A-sats 297,00 kr. månedligt fra 1. januar 2024, arbejdsgiveren betaler to tredjedele",
@@ -1118,8 +1028,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Työtulovähennys 2024 — prosentti, enimmäismäärä ja lapsikorotus",
-        // there was no per-child increase in 2024; the current year's €50 is
-        // the later invention, which is why this row publishes a zero
         seeded: [fi24.workCredit.rate, fi24.workCredit.max, fi24.workCredit.perChild],
         published: [0.12, 2140, 0],
         source: "TVL 125 § sellaisena kuin se on laissa 1194/2023",
@@ -1222,7 +1130,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Class S minimum annual contribution 2024, blended across the 1 October change",
-        // €500 until 30 September and €650 after it
         seeded: ie24.selfEmployed.minimumPrsi,
         published: 537.5,
         source: "SW14 2024 — proportionate minimum payment of €537.50 on 2024 self-employed income",
@@ -1292,8 +1199,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Employer PRSI 2024 — blended rates and the threshold between them",
-        // 11.05% and 8.8% to 30 September, 11.15% and 8.9% after it; the
-        // threshold is the €441 of the first nine months, not the later €496
         seeded: [ie24.employerPrsi.rate, ie24.employerPrsi.lowerRate, ie24.employerPrsi.weeklyThreshold],
         published: [0.11075, 0.08825, 441],
         source: "SW14 2024 — Class A1 and AL, both sides of the 1 October change",
@@ -1308,8 +1213,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Cotisation pension de l'indépendant — les deux parts",
-        // l'indépendant porte les deux parts, mais l'avis n'imprime que le
-        // taux global: le partage 8% + 8% est notre lecture, pas la sienne
         seeded: lu.selfEmployed.pensionRate,
         published: 0.16,
         source: "CCSS, avis aux non-salariés du 14.03.2025 — taux au 01.01.2025, «Assurance pension 16,00 %»",
@@ -1317,7 +1220,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Cotisation maladie de l'indépendant — en nature et en espèces",
-        // 5.60% in kind and 0.50% in cash, both halves together
         seeded: lu.selfEmployed.healthRate,
         published: 0.061,
         source:
@@ -1397,8 +1299,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Cotisations du salarié — pension et maladie",
-        // l'avis imprime la maladie en deux lignes, 2,80% et 0,25%: 3,05%
-        // est la somme que le paramètre porte
         seeded: [lu.pensionRate, lu.healthRate],
         published: [0.08, 0.0305],
         source:
@@ -1407,8 +1307,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Abattement mensuel de l'assurance dépendance — un quart du SSM",
-        // le taux de 1,40% est dans l'avis de janvier, l'abattement dans
-        // celui de juillet: une ligne par document, chacune avec le sien
         seeded: lu.dependency.abatementMonthly,
         published: 675.93,
         source:
@@ -1447,9 +1345,6 @@ const checks: CountryCheck[] = [
     diverging: [
       {
         parameter: "Plafond cotisable mensuel — cinq fois le salaire social minimum",
-        // 279,30 × 5 × 968,04/100 côté CCSS, l'indice appliqué avant l'arrondi;
-        // cinq fois le SSM déjà arrondi côté paramètre. Deux centimes d'écart,
-        // et une signature de moins tant qu'ils ne sont pas réconciliés.
         seeded: lu.ceilingMonthly,
         published: 13518.68,
         source: "CCSS, avis aux employeurs du 11.07.2025 — «Maximum cotisable (5 x SSM) 13.518,68 €»",
@@ -1471,7 +1366,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Maximum annual income on which Class 2 is charged",
-        // 15% of it is €4,245.50, which is where the contribution stops
         seeded: mt.classTwo.maximumIncome,
         published: 28303.35,
         source: "Department of Social Security — Class 2 contribution rates 2025",
@@ -1709,7 +1603,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "1η ασφαλιστική κατηγορία μη μισθωτών — μηνιαία εισφορά 2025",
-        // 180.58 pension + 5.82 sickness in cash + 58.25 in kind
         seeded: gr.selfEmployed.contributionMonthly,
         published: 244.65,
         source:
@@ -1776,9 +1669,6 @@ const checks: CountryCheck[] = [
     diverging: [
       {
         parameter: "Ποσοστό εισφοράς μισθωτού από 1.1.2025",
-        // η εγκύκλιος τυπώνει 13,37% και οι κλάδοι της το επιβεβαιώνουν στο
-        // άθροισμα: 6,67 + 1,65 + 0,40 + 1,20 + 0,10 + 0,35 + 3,00. Τα τρία
-        // χιλιοστά που κρατά ο κανόνας μας δεν τα δημοσιεύει κανείς
         seeded: gr.employeeRate,
         published: 0.1337,
         source:
@@ -1829,7 +1719,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Társadalombiztosítási járulék mértéke",
-        // 10% pension, 7% health and 1.5% labour market as one rate since 2020
         seeded: hu.employeeSocialRate,
         published: 0.185,
         source: "2019. évi CXXII. törvény 25. §",
@@ -1886,7 +1775,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Najviša mjesečna osnovica — koeficijent 6,00",
-        // six times the €1,798 average gross wage of January to August 2024
         seeded: hr.socialCeilingMonthly,
         published: 10788,
         source: "Naredba o iznosima osnovica za obračun doprinosa za 2025. (NN 137/2024)",
@@ -1943,8 +1831,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Skupna stopnja prispevkov samozaposlene osebe",
-        // both halves of every fund, since a sole trader is employer and
-        // employee at once; the 2% for long-term care is counted separately
         seeded: si.selfEmployed.rate,
         published: 0.382,
         source: "ZPIZ-2 in ZZVZZ — stopnje prispevkov za samozaposlene, 2025",
@@ -2062,7 +1948,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Sadzba poistného na zdravotné poistenie SZČO",
-        // raised for 2024 to 2027; 7.5% for a trader with a recognised disability
         seeded: sk.selfEmployed.healthRate,
         published: 0.15,
         source: "§12 zákona č. 580/2004 Z. z. — dočasne zvýšená sadzba na roky 2024–2027",
@@ -2077,7 +1962,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Nezdaniteľná časť základu dane na daňovníka",
-        // 21 times the subsistence minimum of €273.99
         seeded: sk.allowance.max,
         published: 5753.79,
         source: "§11 ods. 2 písm. a) zákona č. 595/2003 Z. z., rok 2025",
@@ -2085,7 +1969,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Hranica, nad ktorou sa nezdaniteľná časť kráti, a konštanta krátenia",
-        // 92.8 and 44.2 times the subsistence minimum
         seeded: [sk.allowance.from, sk.allowance.base],
         published: [25426.27, 12110.36],
         source: "§11 ods. 2 písm. b) zákona č. 595/2003 Z. z. — 12 110,36 − (ZD / 4)",
@@ -2114,7 +1997,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Základ dane, nad ktorým sa daňový bonus kráti",
-        // 1.5 times twelve average monthly wages
         seeded: sk.childBonus.reduceFrom,
         published: 25740,
         source: "§33 ods. 8 zákona č. 595/2003 Z. z. v znení od 1. 1. 2025",
@@ -2243,8 +2125,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Pajamų mokesčio kredito dydis iki 20 000 Eur pelno",
-        // the credit is 10 points of the 15, which is what makes the effective
-        // rate 5% rather than the 15% the rate table shows
         seeded: lt.selfEmployed.creditRate,
         published: 0.1,
         source: "GPMĮ 18-2 str. 1 d.",
@@ -2259,8 +2139,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Riba, ties kuria kreditas lygus nuliui",
-        // 2/300 000 for each euro over 20,000 spends ten points in exactly
-        // 15,000 euros, which is where the statute's coefficient is checked
         seeded: lt.selfEmployed.creditTo,
         published: 35000,
         source: "GPMĮ 18-2 str. 2 d. — koeficientas 2/300 000",
@@ -2290,7 +2168,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Valstybinio socialinio draudimo įmoka (VSD)",
-        // the same rate the employee pays, which is why it sits here once
         seeded: lt.pensionRate,
         published: 0.1252,
         source: "Sodra — 2025 m. įmokų tarifai",
@@ -2312,8 +2189,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Darbdavio įmokos pagal neterminuotą sutartį",
-        // 1,77% yra I nelaimingų atsitikimų grupės suma: nedarbo 1,31 +
-        // nelaimingų atsitikimų 0,14 + garantinis 0,16 + ilgalaikio darbo 0,16
         seeded: lt.employerRate,
         published: 0.0177,
         source: "Sodra — 2025 m. įmokų tarifai draudėjams, neterminuota darbo sutartis, I grupė",
@@ -2359,8 +2234,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Nejvyšší uplatnitelné výdaje procentem",
         seeded: cz.selfEmployed.expenseCap,
-        // the same sentence as the rate above, which is why a model can read
-        // one and miss the other: "nejvýše lze však uplatnit výdaje do částky"
         published: 1200000,
         source: "§7 odst. 7 písm. b) ZDP",
         url: "https://www.zakonyprolidi.cz/cs/1992-586#p7-7-b",
@@ -2368,8 +2241,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Vyměřovací základ OSVČ, podíl daňového základu (sociální)",
         seeded: cz.selfEmployed.socialBaseShare,
-        // 50% before 2024 and 55% since, in one sentence — a figure with a
-        // date attached to it, and the sort a stale transcription gets wrong
         published: 0.55,
         source: "§5b odst. 1 zákona č. 589/1992 Sb., o pojistném na sociální zabezpečení",
         url: "https://www.zakonyprolidi.cz/cs/1992-589#p5b-1",
@@ -2377,7 +2248,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Sazba pojistného na důchodové pojištění a státní politiku zaměstnanosti",
         seeded: cz.selfEmployed.socialRate,
-        // 28% pension + 1.2% employment policy
         published: 0.292,
         source: "§7 odst. 1 písm. c) zák. 589/1992 Sb.",
         url: "https://www.zakonyprolidi.cz/cs/1992-589#p7",
@@ -2385,7 +2255,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Nejnižší roční vyměřovací základ, hlavní činnost",
         seeded: cz.selfEmployed.socialFloor,
-        // 35% of the 46,557 Kč average wage is 16,295 Kč a month, twelve times
         published: 195540,
         source:
           "§5b odst. 2 písm. a) a §14 odst. 5 zák. 589/1992 Sb. — 35 % průměrné mzdy, 16 295 Kč měsíčně pro rok 2025",
@@ -2408,9 +2277,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Minimální roční vyměřovací základ, zdravotní pojištění",
         seeded: cz.selfEmployed.healthFloor,
-        // "dvanáctinásobek 50 % průměrné mzdy" — 23,278.50 Kč a month. Health
-        // and social use different fractions of the same wage, so the two
-        // floors are different numbers and neither stands in for the other.
         published: 279342,
         source: "§3a odst. 2 zák. 592/1992 Sb.",
         url: "https://www.zakonyprolidi.cz/cs/1992-592#p3a-2",
@@ -2425,9 +2291,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "GSVG-Beitragssatz, Anteil des Pflichtversicherten",
         seeded: at.selfEmployed.socialRate,
-        // 6.8 health + 18.5 pension + 1.53 provision. The 7.65% and 22.8% the
-        // statute names first are the whole contribution; the Bund carries the
-        // rest of each, which is why the freelancer's own rate is neither.
         published: 0.2683,
         source:
           "§27 Abs. 1a Z 1 GSVG (6.8%), §27 Abs. 2 Z 1 GSVG (18.5%), §52 Abs. 1 BMSVG (1.53%)",
@@ -2436,7 +2299,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Höchstbeitragsgrundlage, auf das Jahr gerechnet",
         seeded: at.selfEmployed.ceilingAnnual,
-        // 35 × €215.00 is the €7,525 a month everyone quotes, twelve times over
         published: 90300,
         source:
           "§48 GSVG — 35× the daily Höchstbeitragsgrundlage published under §108 Abs. 3 ASVG, €215.00 for 2025",
@@ -2466,7 +2328,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Health + care insurance paid in full by the member",
         seeded: de.selfEmployed.healthCareRate,
-        // 14.6 allgemeiner Beitragssatz + 2.5 average Zusatzbeitrag + 3.6 Pflege
         published: 0.207,
         source:
           "§241 SGB V (14.6%), BMG announcement under §242a SGB V for 2025 (2.5%), PBAV 2025 (3.6%)",
@@ -2521,9 +2382,6 @@ const checks: CountryCheck[] = [
     ],
     rows: [
       {
-        // the bands and the bases are countersigned separately because the
-        // calculator reads them for different things — the band decides which
-        // row a person is on, the base decides what that row costs
         parameter: "Tramos de rendimientos netos, €/mes (tabla reducida y general)",
         seeded: es.autonomo.monthlyBaseTiers.map((t) => t.upToMonthlyNet),
         published: [
@@ -2545,7 +2403,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Tipo total de cotización RETA",
         seeded: es.autonomo.contributionRate,
-        // 28.30 comunes + 1.30 profesionales + 0.90 cese + 0.10 formación + 0.80 MEI
         published: 0.314,
         source: "Orden PJC/178/2025, art. 18.2",
         url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-3780",
@@ -2560,7 +2417,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Gastos de difícil justificación (estimación directa simplificada)",
         seeded: es.autonomo.expenseRate,
-        // 7% was the 2023 rate alone; art. 30 RIRPF puts it back at 5% after it
         published: 0.05,
         source: "Reglamento del IRPF, art. 30.2ª — as AEAT publishes it for 2025",
         url: "https://sede.agenciatributaria.gob.es/Sede/irpf/empresarios-individuales-profesionales/regimenes-determinar-rendimiento-actividad/estimacion-directa-simplificada.html",
@@ -2574,10 +2430,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Tipo empresarial 2025, sin la tarifa de accidentes de trabajo",
-        // 23.60 comunes + 5.50 desempleo + 0.60 formación + 0.20 FOGASA +
-        // 0.67 MEI. AT/EP se cotiza por la tarifa de la disposición adicional
-        // cuarta de la Ley 42/2006 y no tiene un tipo nacional, de modo que la
-        // cifra publicada aquí lo excluye en vez de estimarlo
         seeded: es.employerRate,
         published: 0.3057,
         source: "Orden PJC/178/2025, art. 9 — cuotas a cargo de la empresa",
@@ -2613,8 +2465,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Detrazione per lavoro dipendente 2025 — i tre scaglioni dell'art. 13",
-        // 1.955 € fino a 15.000; poi 1.910 aumentati di 1.190 × (28.000 − R) /
-        // 13.000; poi 1.910 × (50.000 − R) / 22.000, che si annulla a 50.000
         seeded: [
           it25.employmentCredit[0].fixed,
           it25.employmentCredit[1].fixed,
@@ -2645,9 +2495,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Nessun esonero sulla quota IVS del lavoratore nel 2025",
-        // la l. 207/2024 non ha prorogato l'esonero del 2024: al suo posto la
-        // somma sotto i 20.000 € e l'ulteriore detrazione sopra, entrambe
-        // attraverso la dichiarazione e non la busta paga
         seeded: it25.contributionRelief?.bands[0].points ?? null,
         published: null,
         source: "l. 207/2024, art. 1, commi 4-6 — misura sostitutiva, nessuna proroga dell'esonero",
@@ -2655,9 +2502,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Aliquota IVS a carico del lavoratore dipendente, 2025",
-        // l'aliquota del FPLD non si rinnova ogni anno: si legge dove l'INPS
-        // la scrive per esteso, e nessuna norma del 2025 l'ha toccata — la
-        // l. 207/2024 ha soppresso l'esonero, non la quota su cui si applicava
         seeded: it25.employeeSocialRate,
         published: 0.0919,
         source:
@@ -2673,8 +2517,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Addizionale regionale 2025 — Lazio, con la maggiorazione disapplicata",
-        // la tabella porta il 3,33% da 15.000 in su, ma la maggiorazione
-        // dell'1,60% non si applica fino a 28.000 €, dove resta l'1,73% su tutto
         seeded: [
           ...itScale(it25, "LAZ"),
           itRegion(it25, "LAZ").flatBelow?.upTo ?? null,
@@ -2707,14 +2549,8 @@ const checks: CountryCheck[] = [
           "Dipartimento delle Finanze, elenco annuale delle aliquote dell'addizionale comunale, anno d'imposta 2025",
         url: "https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Addizionale-comunale-allIRPEF/aliquote-applicabili/elenco-aliquote-2025/",
       },
-      // Le due righe che seguono non trascrivono una cifra pubblicata: nessuno
-      // pubblica una media italiana, e questa è calcolata sulle tabelle che
-      // sono pubblicate. La fonte dice l'aritmetica e il link porta all'insieme
-      // su cui è fatta, che è quanto serve a un lettore per rifarla.
       {
         parameter: "Media nazionale 2025 dell'addizionale regionale, fascia per fascia",
-        // 1,3962, 1,7162, 2,1405 e 2,2881 % sulle 21 tabelle regionali,
-        // arrotondate ai due decimali in cui l'Italia pubblica le aliquote
         seeded: itScale(it25, "AVG"),
         published: [15000, 28000, 50000, null, 0.014, 0.0172, 0.0214, 0.0229],
         source:
@@ -2746,7 +2582,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Contribuição efetiva sobre a faturação",
         seeded: pt.selfEmployed.socialEffectiveRate,
-        // 21.4% charged on a relevant income of 70% of services turnover
         published: 0.1498,
         source: "Guia Prático — Regime dos Trabalhadores Independentes, Segurança Social",
         url: "https://www.seg-social.pt/trabalhadores-independentes",
@@ -2824,9 +2659,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Bazele anuale de calcul al CAS, în salarii minime",
         seeded: ro.selfEmployed.casBaseMonths,
-        // the same two numbers as the row above and not the same fact: one
-        // says when the contribution starts, the other what it is charged on,
-        // and a base that ignores income is the whole shape of the regime
         published: [12, 24],
         source: "Codul fiscal, art. 148 alin. (2) lit. a) și b)",
         url: "https://www.noulcodfiscal.ro/titlu-5/capitol-2/sectiune-6/articol-148.html",
@@ -2841,16 +2673,12 @@ const checks: CountryCheck[] = [
       {
         parameter: "Plafonul minim al bazei anuale de calcul al CASS, în salarii minime",
         seeded: ro.selfEmployed.cassFloorMonths,
-        // not in art. 170 with the ceiling, but in the article about paying:
-        // someone under the floor pays the difference up to it
         published: 6,
         source: "Codul fiscal, art. 174 alin. (5)",
         url: "https://www.noulcodfiscal.ro/titlu-5/capitol-3/sectiune-5/articol-174.html",
       },
       {
         parameter: "Salariul de bază minim brut pe țară garantat în plată, 1 ianuarie 2025",
-        // every threshold above is a multiple of this one number, so it is
-        // countersigned here even though it sits outside the section
         seeded: ro.minimumWageMonthly,
         published: 4050,
         source: "HG nr. 1506/2024, M. Of. nr. 1185 din 28 noiembrie 2024",
@@ -2886,7 +2714,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Class S minimum annual contribution 2025",
         seeded: ie.selfEmployed.minimumPrsi,
-        // raised from €500 on 1 October 2024, so this is the first full year of it
         published: 650,
         source: "Department of Social Protection — PRSI Class S rates",
         url: "https://www.gov.ie/en/department-of-social-protection/publications/prsi-class-s-rates/",
@@ -2907,9 +2734,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Employer PRSI threshold 2025, the figure in force for the first nine months",
-        // €496 from January to September and €527 after it; a weekly threshold
-        // between two published figures is a rule nobody applies, so the year
-        // carries the earlier one rather than a blend
         seeded: ie.employerPrsi.weeklyThreshold,
         published: 496,
         source: "PRSI advance notice of 2025 changes — higher employer rate above €496, €527 from 1 October",
@@ -2917,8 +2741,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Class S PRSI rate 2025, blended across the 1 October change",
-        // 4.1% to 30 September and 4.2% after it; Revenue publishes exactly this
-        // blend for the self-assessed, which is why the employee rule carries it too
         seeded: ie.prsi.rate,
         published: 0.04125,
         source: "Advance Notice of PRSI changes 2025 + Revenue self-assessment blended rate",
@@ -2955,8 +2777,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Maximumplafond 2025",
         seeded: be.selfEmployed.ceilingAnnual,
-        // the figure the rule carried before this audit was a rounded 105,000,
-        // and the 2024 rule carried this one
         published: 108238.4,
         source: "RSVZ — Sociale bijdragen 2025",
         url: "https://socialsecurity.belgium.be/sites/default/files/content/docs/nl/sociaal-beleid-vorm-geven/zelfstandigen/bijdragennota_2025_tabel_n.pdf",
@@ -2970,8 +2790,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Maximaal toerekenbaar beroepsinkomen (huwelijksquotiënt), aj. 2026",
-        // shared with the employee rule, and the figure that was two assessment
-        // years stale before this audit
         seeded: be.maritalQuotient.cap,
         published: 13460,
         source: "Geïndexeerde bedragen inzake inkomstenbelastingen, aanslagjaar 2026",
@@ -2993,8 +2811,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Maximumbedrag van het belastingkrediet per kind ten laste",
-        // the indexed tables print 570; the indexation was frozen, and the
-        // figure that applies is the aanslagjaar 2025 one
         seeded: be.childTaxCredit,
         published: 550,
         source:
@@ -3017,8 +2833,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Prisbasbelopp 2025",
-        // the one number the grundavdrag and the jobbskatteavdrag are both
-        // written in multiples of, so it moves every figure Sweden publishes
         seeded: se.priceBase,
         published: 58800,
         source: "Skatteverket — Skiktgränser, brytpunkter, prisbasbelopp m.m.",
@@ -3033,8 +2847,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Grundavdraget, 63 kap. 3 § IL, i prisbasbelopp",
-        // read out as the statute prints it: where each band ends, what the
-        // allowance is worth where it begins, and how fast it moves across
         seeded: se.basicAllowance.bands.flatMap((b) => [b.upTo, b.base, b.rate]),
         published: [
           0.99, 0.423, 0, 2.72, 0.423, 0.2, 3.11, 0.77, 0, 7.88, 0.77, -0.1, null, 0.293, 0,
@@ -3045,9 +2857,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Jobbskatteavdragets underlag 2025, 67 kap. 7 § IL, i prisbasbelopp",
         seeded: se.jobTaxCredit.bands.flatMap((b) => [b.upTo, b.base, b.rate]),
-        // the constants are what the previous band reaches: 0.91 + 0.3874 ×
-        // 2.33 is 1.813, and 1.813 + 0.199 × 4.84 is 2.776, so the table
-        // checks itself
         published: [0.91, 0, 1, 3.24, 0.91, 0.3874, 8.08, 1.813, 0.199, null, 2.776, 0],
         source: "67 kap. 7 § IL, nuvarande lydelse i prop. 2025/26:32",
         url: "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/proposition/sankt-skatt-pa-arbetsinkomster-pension-och-sjuk-_hd0332/html/",
@@ -3070,10 +2879,6 @@ const checks: CountryCheck[] = [
   },
   {
     code: "DK",
-    // Denmark has no self-employed-only parameters: a sole trader outside the
-    // virksomhedsordning meets exactly the employee's figures, which is the
-    // finding rather than an omission. The rows below are therefore the whole
-    // rule's, and the section held to them is the one the model still keys off.
     section: "employmentAllowance",
     covers: ["rate", "cap"],
     rows: [
@@ -3100,8 +2905,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Topskattegrænse 2025, efter AM-bidrag",
-        // 665,000 before the labour market contribution, which is the figure
-        // most tables print — this is the same threshold net of the 8%
         seeded: dk.topThreshold,
         published: 611800,
         source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
@@ -3116,9 +2919,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Beskæftigelsesfradrag 2025, procent og maksimum",
-        // the maximum had been updated to the 2025 figure and the percentage
-        // left at 2024's, so the allowance reached its ceiling 60,000 kr of
-        // income later than it does
         seeded: [dk.employmentAllowance.rate, dk.employmentAllowance.cap],
         published: [0.123, 55600],
         source: "Skattestyrelsen — Beskæftigelses- og jobfradrag, satser 2025",
@@ -3161,8 +2961,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Осигурителни вноски за самоосигуряващо се лице",
-        // 14.8% пенсионен фонд + 5% универсален пенсионен фонд + 8% здравно,
-        // без фонда за общо заболяване и майчинство, който е по избор
         seeded: bg.selfEmployed.socialRate,
         published: 0.278,
         source: "КСО чл. 4а и ЗЗО чл. 40 — размери за 2025 г.",
@@ -3185,8 +2983,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Максимален месечен осигурителен доход, от 1 април 2025",
-        // the same ceiling bounds the employee, the self-insured and the
-        // employer, which is why it sits here rather than in three places
         seeded: bg.socialCeilingMonthly,
         published: 4130,
         source: "Закон за бюджета на ДОО за 2025 г. — повишен от 3 750 лв. на 1 април",
@@ -3237,8 +3033,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "FIE sotsiaalmaksu miinimumkohustuse aluseks olev aastane summa 2025",
-        // twelve times the €820 monthly rate, which is what the €811.80
-        // quarterly obligation EMTA publishes is a quarter of
         seeded: ee.selfEmployed.minimumBaseAnnual,
         published: 9840,
         source: "EMTA — 2025. aasta maksumuudatused (kuumäär 820 €)",
@@ -3246,8 +3040,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "FIE sotsiaalmaksu maksimaalne aastane baas 2025",
-        // ten minimum wages a month, twelve months: 886 × 10 × 12, which caps
-        // the obligation at €35,085.60
         seeded: ee.selfEmployed.maximumBaseAnnual,
         published: 106320,
         source: "Sotsiaalmaksuseadus § 2 lg 4 — 10-kordne kuu miinimumpalk",
@@ -3294,8 +3086,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Iðgjöld á reiknað endurgjald",
-        // 4% employee pension + 11.5% employer pension + 6.35% tryggingagjald,
-        // all of which a sole trader pays on the remuneration they set
         seeded: is.selfEmployed.contributionRate,
         published: 0.2185,
         source: "Skatturinn — reiknað endurgjald og tryggingagjald 2025",
@@ -3303,8 +3093,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Persónuafsláttur 2025, á ári",
-        // the published annual figure; twelve times the published monthly one
-        // is 824,292, and the law prints 824,288
         seeded: is.personalCredit,
         published: 824288,
         source: "Skatturinn — helstu tölur og prósentur 2025",
@@ -3312,8 +3100,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Tekjuskattur ríkisins, þrepin þrjú",
-        // adding the 14.94% average útsvar to each gives 31.49%, 37.99% and
-        // 46.29%, which are the withholding percentages Skatturinn publishes
         seeded: is.stateBands.map((b) => b.rate),
         published: [0.1655, 0.2305, 0.3135],
         source: "lög nr. 90/2003 § 66, staðgreiðsluhlutföll 2025",
@@ -3321,7 +3107,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Þrepamörk 2025, á ári",
-        // twelve times the monthly 472,005 and 1,325,127 the table prints
         seeded: is.stateBands.map((b) => b.upTo),
         published: [5664060, 15901524, null],
         source: "Skatturinn — skattþrep í staðgreiðslu 2025",
@@ -3353,8 +3138,6 @@ const checks: CountryCheck[] = [
   {
     code: "PL",
     regime: "ryczalt",
-    // the regime has no self-employed sub-section: the whole parameter set is
-    // what only it reads, so the whole parameter set is what is held here
     covers: ["rate", "zusAnnual", "healthDeductibleShare", "healthTiers"],
     rows: [
       {
@@ -3366,7 +3149,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Miesięczna składka zdrowotna w 2025 r., trzy progi",
-        // 9% of 60%, 100% and 180% of 8,549.18 zł, the Q4 2024 average wage
         seeded: ryczalt.healthTiers.map((t) => t.monthly),
         published: [461.66, 769.43, 1384.97],
         source:
@@ -3390,9 +3172,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Roczne składki ZUS (duży ZUS z chorobowym i FP)",
-        // the same figure the linear regime carries, since the social
-        // contributions do not depend on which income tax was chosen —
-        // twelve months of 1,773.96 zł, 34.09% of the 5,203.80 zł base
         seeded: ryczalt.zusAnnual,
         published: 21287.52,
         source: "ZUS — podstawa 5 203,80 zł miesięcznie w 2025 r. (60% prognozowanego wynagrodzenia)",
@@ -3415,7 +3194,6 @@ const checks: CountryCheck[] = [
       {
         parameter: "Roczne składki ZUS (duży ZUS z chorobowym i FP)",
         seeded: pl.linear.zusAnnual,
-        // 1,773.96 a month on the 5,203.80 declared base, twelve months
         published: 21287.52,
         source: "ZUS — podstawa 5 203,80 zł miesięcznie w 2025 r. (60% prognozowanego wynagrodzenia)",
         url: "https://www.zus.pl/-/nowe-wysoko%C5%9Bci-sk%C5%82adek-na-ubezpieczenia-spo%C5%82eczne-w-2025-r.",
@@ -3505,7 +3283,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Class 1 secondary threshold and employer rate",
-        // £96 a week; the annual figure the legislation names is £5,000
         seeded: [gb.employer.threshold, gb.employer.rate],
         published: [5000, 0.15],
         source: "National Insurance Contributions (Secondary Class 1 Contributions) Act 2025",
@@ -3907,7 +3684,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Roczne składki ZUS przedsiębiorcy w 2024 r.",
-        // 12 × 1 600,32 zł, czyli 34,09% podstawy 4 694,40 zł
         seeded: pl24.linear.zusAnnual,
         published: 19203.84,
         source: "ZUS — podstawa 4 694,40 zł miesięcznie w 2024 r. (60% prognozowanego wynagrodzenia)",
@@ -4578,7 +4354,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Maximum annual income on which Class 2 is charged in 2024",
-        // 15% of it is €4,151.90, or the €79.84 a week the SC category charges
         seeded: mt24.classTwo.maximumIncome,
         published: 27679.35,
         source: "MTCA Class 2 contribution rates 2024 — SC from €27,679.36 for those born after 1961",
@@ -4600,7 +4375,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Single rates 2024 — band ceilings",
-        // five rows, not four: the 25% band is cut at €19,500
         seeded: mt24.single.map((b) => b.upTo),
         published: [9100, 14500, 19500, 60000, null],
         source: "MTCA tax rates, basis year 2024 — single computation",
@@ -4665,7 +4439,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Sadzba zdravotného poistenia SZČO od 1. 1. 2024",
-        // raised from 14% with the consolidation package, and unchanged since
         seeded: sk24.selfEmployed.healthRate,
         published: 0.15,
         source: "Zákon č. 530/2023 Z. z. — sadzby zdravotného poistenia od 1. 1. 2024 do 31. 12. 2027",
@@ -4673,7 +4446,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Minimálny vymeriavací základ SZČO v roku 2024",
-        // half the 2022 average wage of €1,304
         seeded: sk24.selfEmployed.minimumBaseMonthly,
         published: 652,
         source: "Sociálna poisťovňa — minimálny vymeriavací základ 652 € od 1. januára 2024",
@@ -4681,7 +4453,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Hranica 25 % sadzby v roku 2024",
-        // 176.8 times the subsistence minimum of €268.88
         seeded: sk24.brackets.map((b) => b.upTo),
         published: [47537.98, null],
         source:
@@ -4690,7 +4461,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Nezdaniteľná časť základu dane v roku 2024",
-        // 21×, 92.8× and 44.2× the same subsistence minimum
         seeded: [sk24.allowance.max, sk24.allowance.from, sk24.allowance.base],
         published: [5646.48, 24952.06, 11884.5],
         source: "§11 zákona č. 595/2003 Z. z. — 21-, 92,8- a 44,2-násobok životného minima 268,88 €",
@@ -4698,7 +4468,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Maximálny vymeriavací základ sociálneho poistenia v roku 2024",
-        // seven times the 2022 average wage, not the eleven times of 2025
         seeded: sk24.socialCeilingMonthly,
         published: 9128,
         source: "Sociálna poisťovňa — maximálny vymeriavací základ 9 128 € mesačne v roku 2024",
@@ -4713,8 +4482,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Sadzby poistného zamestnávateľa v roku 2024",
-        // the health rate rose to 11% on 1 January 2024, a year earlier than
-        // the reconstruction had it
         seeded: [sk24.employer.social, sk24.employer.accident, sk24.employer.health],
         published: [0.244, 0.008, 0.11],
         source: "Zákon č. 530/2023 Z. z. — zdravotné zamestnávateľa z 10 % na 11 % od 1. 1. 2024",
@@ -4751,7 +4518,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Najnižja osnova za prispevke samozaposlenih v letu 2024",
-        // 60% of the €2,220.95 average gross wage of 2023
         seeded: si24.selfEmployed.minimumBaseMonthly,
         published: 1332.57,
         source: "FURS — osnove za plačilo prispevkov 2024, 60 % povprečne plače 2023",
@@ -4759,7 +4525,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Najvišja osnova za prispevke samozaposlenih v letu 2024",
-        // three and a half times the same average
         seeded: si24.selfEmployed.maximumBaseMonthly,
         published: 7773.33,
         source: "FURS — osnove za plačilo prispevkov 2024, 3,5-kratnik povprečne plače 2023",
@@ -4793,7 +4558,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Olajšave za vzdrževane otroke 2024",
-        // the 2024 amounts, before the same 5.2% uprating the scale got
         seeded: si24.childAllowance,
         published: [2698.86, 2934.11, 4894.35, 6854.6, 8814.83],
         source: "ZDoh-2 114. člen — olajšave za prvega do petega otroka za leto 2024",
@@ -4808,7 +4572,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Obvezni zdravstveni prispevek v letu 2024",
-        // its first year, at a flat €35 a month for the whole of it
         seeded: si24.healthLevyMonthly,
         published: 35,
         source: "ZZVZZ-T — obvezni zdravstveni prispevek 35 € mesečno od 1. januara 2024",
@@ -4831,7 +4594,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "Mjesečna osnovica obrtnika koji plaća porez na dohodak, 2024.",
-        // 0.65 of the €1,560 average gross wage of January to August 2023
         seeded: hr24.selfEmployed.baseMonthly,
         published: 1014,
         source: "NN 150/2023, Naredba o iznosima osnovica za 2024. — koeficijent 0,65",
@@ -4846,7 +4608,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Najviša mjesečna osnovica za obračun doprinosa, 2024.",
-        // six times the same average
         seeded: hr24.socialCeilingMonthly,
         published: 9360,
         source: "NN 150/2023, Naredba o iznosima osnovica za 2024. — koeficijent 6,00",
@@ -4939,8 +4700,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Gada diferencētā neapliekamā minimuma parametri 2024. gadā",
-        // the maximum, the income it survives whole to, the income it is gone
-        // at, and the Cabinet's own withdrawal coefficient
         seeded: lv24Withdrawal && [
           lv24Withdrawal.maxAnnual,
           lv24Withdrawal.fullTo,
@@ -5013,7 +4772,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Metinė VSD įmokų riba 2024 m. — 43 VDU",
-        // 43 times the €1,902.70 average wage announced for 2024
         seeded: lt24.selfEmployed.socialCeiling,
         published: 81816.1,
         source: "Sodra — 2024 m. VDU 1 902,70 €, riba 43 VDU individualiai veiklai",
@@ -5046,8 +4804,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "NPD formulė 2024 m.",
-        // €747 to the minimum wage, then half a euro per euro to €2,167, then
-        // the second formula: 400 − 0.18 × (pay − 642)
         seeded: [
           lt24.exemption.max,
           lt24.exemption.mma,
@@ -5085,7 +4841,6 @@ const checks: CountryCheck[] = [
     rows: [
       {
         parameter: "1η ασφαλιστική κατηγορία μη μισθωτών, 2024",
-        // 2023's €230.25 raised by the 3.46% price index the circular applies
         seeded: gr24.selfEmployed.contributionMonthly,
         published: 238.22,
         source: "e-ΕΦΚΑ εγκύκλιος 4/2024 — 1η κατηγορία, αύξηση 3,46 %",
@@ -5100,9 +4855,6 @@ const checks: CountryCheck[] = [
       },
       {
         parameter: "Εισφορά εργοδότη, 2024",
-        // μισό μονάδας πάνω από το 2025 σε κάθε πλευρά: τόσο έκοψε ο κλάδος
-        // υγείας από 1/1/2025. Ο πίνακας ΚΠΚ της 7/2023 ίσχυε «επ' αόριστον»
-        // και είναι εκείνος που κυβέρνησε ολόκληρο το 2024
         seeded: gr24.employerRate,
         published: 0.2229,
         source:
@@ -5134,9 +4886,6 @@ const checks: CountryCheck[] = [
           gr24.credit.exemptFromChildren,
         ],
         published: [777, 900, 1120, 1340, 1580, 1780, 12000, 1000, 20, 5],
-        // τα ποσά της παρ. 1 είναι εκείνα που άλλαξε το άρθρο 43 ν. 5045/2023
-        // από το φορολογικό έτος 2024· η εξαίρεση των πέντε τέκνων στέκει στην
-        // παρ. 2 και είναι παλαιότερη — δύο διατάξεις, όχι μία
         source:
           "ΑΑΔΕ, Εγχειρίδιο ερωτήσεων-απαντήσεων (Μάιος 2025) — άρθρο 16 παρ. 1 ν. 4172/2013 όπως αντικαταστάθηκε με το άρθρο 43 ν. 5045/2023, και παρ. 2 για την απομείωση",
         url: "https://www.aade.gr/sites/default/files/2025-05/egxeiridio_forologika_themata_2025.pdf",
@@ -5145,8 +4894,6 @@ const checks: CountryCheck[] = [
     diverging: [
       {
         parameter: "Ποσοστό εισφοράς μισθωτού, 2024",
-        // τα ίδια τρία χιλιοστά με το 2025: ο πίνακας γράφει 13,87 και στα
-        // δύο έτη, ο κανόνας μας μισή μονάδα πιο πάνω κάθε φορά
         seeded: gr24.employeeRate,
         published: 0.1387,
         source:
@@ -5157,7 +4904,6 @@ const checks: CountryCheck[] = [
   },
 ];
 
-/** how a check names itself: the country, the regime where it has one, the year */
 const label = (check: CountryCheck) =>
   `${check.code}${check.regime ? `:${check.regime}` : ""} ${check.taxYear ?? 2025}`;
 
@@ -5170,21 +4916,12 @@ describe("the self-employed rules, countersigned against primary sources", () =>
         });
       }
 
-      // A figure we could not sign is still a claim, only the other way round:
-      // the rule and its authority disagree, and here is by how much. Written
-      // as a row rather than a comment so that the day somebody reconciles the
-      // two, this fails and asks for its countersignature back.
       for (const row of check.diverging ?? []) {
         it(`${row.parameter} still differs from what ${row.source} publishes`, () => {
           expect(row.seeded, row.url).not.toEqual(row.published);
         });
       }
 
-      // A rate nobody countersigned is the failure this whole file exists to
-      // prevent, and the quiet way to get one is to add a parameter rather than
-      // change one. This holds the country's self-employed section to the rows
-      // above; the scale and the allowances it shares with the employee rule
-      // are that rule's evidence to carry, not this file's.
       it("has a countersignature for every parameter in its self-employed section", () => {
         const rule = selfEmployedRule(check.code, check.regime, check.taxYear);
         const params = rule.params as Record<string, object>;
@@ -5194,12 +4931,6 @@ describe("the self-employed rules, countersigned against primary sources", () =>
     });
   }
 
-  // A row is only worth the document it points at, and a homepage is not a
-  // document: it publishes nothing, so it can never be found wrong, which is
-  // exactly what makes it useless as evidence. Italy's employee IVS rate stood
-  // on inps.it's front door for a year and read as checked. This is a shape
-  // check, not a reachability one — link rot is another file's problem — but a
-  // URL with nothing after the origin cannot be publishing a figure.
   it("cites a document, never a front door", () => {
     const homepages = checks.flatMap((check) =>
       [...check.rows, ...(check.diverging ?? [])]
@@ -5209,11 +4940,6 @@ describe("the self-employed rules, countersigned against primary sources", () =>
     expect(homepages).toEqual([]);
   });
 
-  // The employee regimes were checked against national calculators; these have
-  // none to check against, which is why they are checked parameter by parameter
-  // instead. Read off the seed rather than listed here, so a seventh
-  // self-employed rule cannot reach `verified` without coming through this file
-  // — which is the whole point of writing the countersignature down.
   it("covers every self-employed rule the product calls verified", () => {
     const verified = rules
       .filter((r) => r.employmentType === "self_employed" && r.status === "verified")

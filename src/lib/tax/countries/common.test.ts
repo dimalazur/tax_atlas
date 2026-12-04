@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { perPerson, type PersonContext } from "./common";
 import type { HouseholdInput, RegionOption, TaxRuleDoc } from "../types";
 
-// A country invented for the test, so the combinator is exercised through its
-// interface rather than through whichever real country happens to use it.
-
 interface FlatParams {
   rate: number;
   socialRate: number;
@@ -157,7 +154,6 @@ describe("the per-person calling convention", () => {
         tax: gross * p.rate,
         spare: Math.max(0, 20000 - gross) * p.rate,
       }),
-      // whatever one spouse cannot use, the other may
       adjust: (people) => {
         const spare = people.reduce((a, x) => a + x.spare, 0);
         return people.map((x) => ({ ...x, tax: Math.max(0, x.tax - (spare - x.spare)) }));
@@ -175,13 +171,10 @@ describe("the per-person calling convention", () => {
       household({ grossAnnual: 30000, spouseGrossAnnual: 5000, maritalStatus: "married" }),
     );
     expect(alone.incomeTax).toBeCloseTo(6000, 6);
-    // the low earner's unused 3000 of relief comes off the high earner's bill
     expect(together.incomeTax).toBeCloseTo(6000 + 1000 - 3000, 6);
   });
 
   it("leaves a single household's bill alone, since it can only inherit from itself", () => {
-    // the twist runs unconditionally, so a country writing one need not ask
-    // whether the household is married — this is what makes that safe
     const spending = perPerson({
       assess: (p: FlatParams, { gross }: PersonContext) => ({
         tax: gross * p.rate,

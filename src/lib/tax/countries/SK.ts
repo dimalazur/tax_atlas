@@ -5,17 +5,6 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Slovakia — three tapers stacked on one tax base
-// ---------------------------------------------------------------------------
-
-/**
- * The personal allowance, written the way the statute writes it: a flat amount
- * until the tax base passes a threshold, then a constant less a quarter of the
- * base. The two lines meet exactly at the threshold and the second reaches zero
- * exactly where the 25% band starts — both are checks that the four figures
- * below were transcribed as a set rather than one at a time.
- */
 export interface SKAllowance {
   max: number;
   from: number;
@@ -24,9 +13,7 @@ export interface SKAllowance {
 
 export interface SKChildBonus {
   perChildMonthly: number;
-  /** the share of the tax base the bonus may not exceed, by number of children */
   limits: number[];
-  /** the tax base above which the bonus itself starts shrinking; null before 2025 */
   reduceFrom: number | null;
   reduceRate: number;
 }
@@ -35,13 +22,10 @@ export interface SKParams {
   brackets: Bracket[];
   allowance: SKAllowance;
   employeeSocialRate: number;
-  /** health insurance, which has no ceiling on either side of the payslip */
   healthRate: number;
   socialCeilingMonthly: number;
   employer: {
-    /** the funds the ceiling stops */
     social: number;
-    /** accident insurance, which it does not */
     accident: number;
     health: number;
   };
@@ -49,7 +33,6 @@ export interface SKParams {
   selfEmployed: {
     expenseRate: number;
     expenseCap: number;
-    /** what the tax base is divided by to reach the contribution base */
     coefficient: number;
     socialRate: number;
     healthRate: number;
@@ -60,7 +43,6 @@ export interface SKParams {
 const allowanceAt = (a: SKAllowance, taxBase: number) =>
   taxBase <= a.from ? a.max : Math.max(0, a.base - taxBase / 4);
 
-/** what the bonus is worth once both of its limits have been applied */
 function bonusAt(b: SKChildBonus, children: number, taxBase: number): number {
   if (children <= 0) return 0;
   const claimed = children * b.perChildMonthly * 12;
@@ -79,7 +61,6 @@ interface SKPerson {
   taxable: number;
   tax: number;
   bonus: number;
-  /** pay the employer's capped funds are charged on */
   underCeiling: number;
 }
 
@@ -101,9 +82,6 @@ function assessSK(p: SKParams, { gross, employmentType, children }: PersonContex
   const self = employmentType === "self_employed";
 
   const expenses = self ? Math.min(gross * se.expenseRate, se.expenseCap) : 0;
-  // A trader's contribution base is not the profit but the profit divided by
-  // 1.486 — the statutory coefficient that undoes the fact that contributions
-  // are themselves deductible, so the two do not chase each other in a circle.
   const contributionBase = self
     ? Math.min(Math.max((gross - expenses) / se.coefficient, se.minimumBaseMonthly * 12), ceiling)
     : 0;
@@ -111,8 +89,6 @@ function assessSK(p: SKParams, { gross, employmentType, children }: PersonContex
   const social = self ? contributionBase * se.socialRate : Math.min(gross, ceiling) * p.employeeSocialRate;
   const health = self ? contributionBase * se.healthRate : gross * p.healthRate;
 
-  // The taper reads the tax base before the allowance comes off it, which is
-  // the only reading under which the allowance meets its own threshold.
   const taxBase = gross - expenses - social - health;
   const allowance = allowanceAt(p.allowance, taxBase);
   const taxable = Math.max(0, taxBase - allowance);
@@ -136,9 +112,6 @@ const calcSK = perPerson<SKParams, SKPerson>({
     const bonus = total((x) => x.bonus);
     const self = employmentType === "self_employed";
     return {
-      // the child bonus is a credit against the tax and is refundable beyond
-      // it, which is why this figure can come out below zero for a household
-      // with children and a small tax bill
       incomeTax: total((x) => x.tax) - bonus,
       contributions: [
         { name: self ? "Social insurance (SZČO)" : "Social insurance", amount: social },
@@ -160,8 +133,6 @@ const calcSK = perPerson<SKParams, SKPerson>({
 
 const skParams: SKParams = {
   brackets: [
-    // 176.8 times the subsistence minimum, which is also where the allowance
-    // has finished shrinking
     { upTo: 48441.43, rate: 0.19 },
     { upTo: null, rate: 0.25 },
   ],
@@ -186,15 +157,6 @@ const skParams: SKParams = {
   },
 };
 
-// 2024 ran on the subsistence minimum set in July 2023 — €268.88, from which
-// every allowance and the 25% threshold are struck as multiples — a contribution
-// ceiling of seven average wages rather than eleven, and a child bonus of €140 a
-// month with no income taper on it at all; the taper is a 2025 invention, which
-// is why the prior year carries none.
-//
-// The employer's health rate is *not* one of the differences. It went to 11% on
-// 1 January 2024 with the consolidation package, not a year later, so both years
-// carry the same figure.
 const skParams2024: SKParams = {
   ...skParams,
   brackets: [
@@ -261,12 +223,6 @@ export const SK: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": skParams2024 }, {
       verifiedAt: "2026-08-31",
-      // The current year cites the FAQ article on the child bonus, so the prior
-      // year follows it to the same subject — but 2024's article has since been
-      // taken down, and the directorate's own numbered note stands in its place:
-      // it gives both of the year's rates and says the claim is bounded by a
-      // share of the tax base. The brackets, the allowance and the two 2024
-      // ceilings are elsewhere, as they are in the current year's row too.
       source: {
         employee: {
           url: "https://www.financnasprava.sk/_img/pfsedit/Dokumenty_PFS/Zverejnovanie_dok/Aktualne/DP/Zavis_cinnost/2024/2024.09.16_002_ZC_2024_IM_bonus_dieta.pdf",
@@ -286,8 +242,6 @@ export const SK: CountryModule = {
     }),
   ],
   content: {
-    // the child bonus's own taper exists only from 2025 — and 2024 paid €140 a
-    // month, not €100 — so the credit is described from the year's parameters
     mechanism: (params, et) => {
       const p = params as SKParams;
       if (et === "self_employed")

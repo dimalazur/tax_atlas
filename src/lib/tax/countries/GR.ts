@@ -5,18 +5,11 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Greece — a credit that shrinks, and a freelancer who pays a flat sum
-// ---------------------------------------------------------------------------
-
 export interface GRCredit {
-  /** the credit by number of children, none first */
   amounts: number[];
   reduceFrom: number;
-  /** the credit lost for each `reducePer` of income above that */
   reducePer: number;
   reduceBy: number;
-  /** the number of children at which the reduction stops applying at all */
   exemptFromChildren: number;
 }
 
@@ -27,9 +20,7 @@ export interface GRParams {
   employerRate: number;
   socialCeilingMonthly: number;
   selfEmployed: {
-    /** the first insurance class, which is the one most freelancers sit in */
     contributionMonthly: number;
-    /** the unemployment contribution charged on top of every class */
     unemploymentMonthly: number;
   };
 }
@@ -56,10 +47,6 @@ function assessGR(p: GRParams, { gross, employmentType, children }: PersonContex
   const se = p.selfEmployed;
   const ceiling = p.socialCeilingMonthly * 12;
 
-  // A freelancer's contribution is not a rate at all: it is whichever of the
-  // six classes was chosen, twelve times. Above about €25,000 of income that
-  // makes a Greek freelancer's contribution far smaller than an employee's on
-  // the same money, which is most of what the two regimes differ by.
   const social = self
     ? (se.contributionMonthly + se.unemploymentMonthly) * 12
     : Math.min(gross, ceiling) * p.employeeRate;
@@ -69,8 +56,6 @@ function assessGR(p: GRParams, { gross, employmentType, children }: PersonContex
   return {
     social,
     taxable,
-    // the credit belongs to employment and pension income; business income
-    // meets the scale without it
     tax: self ? tax : Math.max(0, tax - creditAt(p.credit, children, taxable)),
     underCeiling: Math.min(gross, ceiling),
   };
@@ -115,15 +100,12 @@ const grParams: GRParams = {
     reduceBy: 20,
     exemptFromChildren: 5,
   },
-  // both sides cut by half a point each from 1 January 2025
   employeeRate: 0.13367,
   employerRate: 0.2179,
   socialCeilingMonthly: 7572.62,
   selfEmployed: { contributionMonthly: 244.65, unemploymentMonthly: 10 },
 };
 
-// 2024, before the one-point cut in contributions and before the classes and
-// the ceiling were raised by the 2.7% price index.
 const grParams2024: GRParams = {
   ...grParams,
   employeeRate: 0.13867,
@@ -182,9 +164,6 @@ export const GR: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": grParams2024 }, {
       verifiedAt: "2026-08-31",
-      // what moved into 2024 is entirely contributions — the scale and the credit
-      // did not — so both rules are pinned to the circulars that set them, and
-      // both are named for the agency that issued those
       source: {
         employee: {
           url: "https://www.e-efka.gov.gr/el/egkyklioi-kai-genika-eggrapha/egkyklios-5-31012024",

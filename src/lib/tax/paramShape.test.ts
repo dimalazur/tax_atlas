@@ -11,11 +11,6 @@ import { rules } from "./data";
 import { PRIOR_TAX_YEAR } from "./countries/history";
 import type { TaxRuleDoc } from "./types";
 
-// Parameters live in the database and the calculators that read them live in
-// the build, so the two can disagree — and until now the only thing that
-// noticed was a TypeError halfway down a country page. These are the checks
-// that let a page say which rule is stale, and how.
-
 const approved = {
   rate: 0.2,
   allowance: 12000,
@@ -96,8 +91,6 @@ describe("comparing one parameter object against another", () => {
     expect(seen.shape).toContain("brackets");
   });
 
-  // An open-ended band and a bounded one are different shapes, not different
-  // numbers: read the wrong way round, the top band silently stops.
   it("reports an open-ended bound that arrived bounded", () => {
     const seen = compareParams(
       approved,
@@ -108,8 +101,6 @@ describe("comparing one parameter object against another", () => {
     expect(seen.shape).toContain("brackets.1.upTo");
   });
 
-  // A rewritten word is a real disagreement, but not one that stops a
-  // calculator reading the object, so it is reported apart from the shape.
   it("keeps a rewritten word apart from a departure of shape", () => {
     const seen = compareParams(
       approved,
@@ -149,9 +140,6 @@ describe("the parameters this build holds for a stored rule", () => {
     expect(buildParams(rule)).toBeDefined();
   });
 
-  // One calculator reads every year of a country's parameters, so the years
-  // share a shape — which is what lets a year the build no longer carries still
-  // be checked against the year it does.
   it("falls back to another year of the same rule, since one calculator reads them all", () => {
     const rule = { ...storedFrom("CZ", "employee"), taxYear: 1999 };
     expect(buildParams(rule)).toBeDefined();
@@ -202,11 +190,6 @@ describe("reading a stored rule against the build", () => {
   });
 });
 
-// A number in the database that differs from the number in the build is a
-// legitimate state — the update gate writes them, and dates the write. With no
-// such date the difference has no explanation, and the likeliest one is a
-// parameter edited in the build and never seeded, which no page would otherwise
-// mention: the old figure just keeps being shown as though it were current.
 describe("stored numbers that have drifted from the build", () => {
   it("says nothing where the build and the database agree", () => {
     const stored = rules.map(

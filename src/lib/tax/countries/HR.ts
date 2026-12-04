@@ -4,33 +4,21 @@ import { eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Croatia — the surtax abolished, and the rates handed to the municipalities
-// ---------------------------------------------------------------------------
-
-/** a local unit's own pair of rates, within the bands the statute allows it */
 export interface HRRegion extends RegionOption {
   lowerRate: number;
   higherRate: number;
 }
 
 export interface HRParams {
-  /** the annual base above which the higher of the two local rates applies */
   threshold: number;
-  /** the monthly personal allowance every coefficient is a multiple of */
   allowanceBase: number;
-  /** what each child adds, as a multiple of that base, first to fifth */
   childCoefficients: number[];
   pensionRate: number;
-  /** the part of the pension contribution the low-pay relief reduces */
   pillarOneRate: number;
-  /** the relief on the first-pillar base: worth `max` up to `from`, gone at `to` */
   pensionRelief: { max: number; from: number; to: number };
   socialCeilingMonthly: number;
-  /** health insurance, which the employer pays and no ceiling stops */
   employerHealthRate: number;
   selfEmployed: {
-    /** the prescribed monthly base a trade's contributions are never charged on less than */
     baseMonthly: number;
     healthRate: number;
   };
@@ -62,15 +50,10 @@ function assessHR(
   let pension: number;
   let health = 0;
   if (self) {
-    // A trade's contributions are charged on its own income, but never on less
-    // than the base the Naredba prescribes for it — which is what makes a small
-    // Croatian trade cost a fixed sum rather than a rate.
     const base = Math.min(Math.max(gross, se.baseMonthly * 12), ceiling);
     pension = base * p.pensionRate;
     health = base * se.healthRate;
   } else {
-    // The relief reduces the first-pillar base only; the 5% that funds the
-    // second pillar is charged on the whole of pay either way.
     const base = Math.min(gross, ceiling);
     const relief = 12 * reliefAt(p.pensionRelief, gross / 12);
     pension =
@@ -105,9 +88,6 @@ const calcHR = perPerson<HRParams, HRPerson, HRRegion>({
         { name: "Pension insurance (MIO)", amount: pension },
         ...(self ? [{ name: "Health insurance (HZZO)", amount: health }] : []),
       ],
-      // health insurance in Croatia sits entirely on the employer's side of an
-      // employment, which is why the employee's deductions look small and the
-      // employer's cost does not
       employerCost: grossTotal * (1 + p.employerHealthRate),
       steps: [
         {
@@ -122,9 +102,6 @@ const calcHR = perPerson<HRParams, HRPerson, HRRegion>({
   },
 });
 
-// Only 20 of Croatia's 556 local units published rates for 2025; where none was
-// adopted the statutory 20% and 30% apply, which is why that pair is the
-// default rather than the capital's.
 const hrRegions: HRRegion[] = [
   {
     code: "STD",
@@ -149,21 +126,12 @@ const hrParams: HRParams = {
   pensionRate: 0.2,
   pillarOneRate: 0.15,
   pensionRelief: { max: 300, from: 700, to: 1300 },
-  // six times the €1,798 average gross wage of January to August 2024
   socialCeilingMonthly: 10788,
   employerHealthRate: 0.165,
   selfEmployed: { baseMonthly: 1168.7, healthRate: 0.165 },
   regions: hrRegions,
 };
 
-// 2024: a lower threshold, a smaller allowance, contribution bases derived from
-// a lower average wage — and Zagreb still charging the maxima of the old bands,
-// 23.60% and 35.40%, before the 2025 decision brought both down.
-//
-// The average the 2024 bases are struck from is €1,560, the January-to-August
-// 2023 figure the Naredba names; the €1,798 behind the current year's is 2024's.
-// Nothing sits between them, and a base derived from a wage in between belongs
-// to neither year.
 const hrParams2024: HRParams = {
   ...hrParams,
   threshold: 50400,
@@ -243,8 +211,6 @@ export const HR: CountryModule = {
   ],
   content: {
     regionLabel: "Local income tax rates",
-    // the threshold, the allowance and the contribution floor all moved with
-    // the year, so the prose reads them off the year's own parameters
     mechanism: (params, et) => {
       const p = params as HRParams;
       if (et === "self_employed")

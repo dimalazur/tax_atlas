@@ -35,7 +35,6 @@ export const gbp = (n: number) =>
     maximumFractionDigits: n % 1 === 0 ? 0 : 2,
   }).format(n);
 
-/** the same amounts as `eur`/`pln`, rounded, for prose inside an assumption */
 export const eur0 = (n: number) => `€${decimal(Math.round(n))}`;
 export const pln0 = (n: number) => `${decimal(Math.round(n))} zł`;
 export const gbp0 = (n: number) => `£${decimal(Math.round(n))}`;

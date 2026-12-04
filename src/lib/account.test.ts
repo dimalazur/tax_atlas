@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateAccountKey, hashAccountKey, isAccountKey, normalizeAccountKey } from "./account";
 
-// An account is a key its holder keeps. It is generated in the browser and only
-// its hash ever reaches the server, so these two functions are the whole of the
-// authentication story — and the key has to survive being typed by a human.
-
 describe("generateAccountKey", () => {
   it("produces a key of its own accepted shape", () => {
     expect(isAccountKey(generateAccountKey())).toBe(true);

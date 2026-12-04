@@ -5,26 +5,18 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Cyprus — a wide zero band, and two ceilings at very different heights
-// ---------------------------------------------------------------------------
-
 export interface CYParams {
   brackets: Bracket[];
   employeeSocialRate: number;
   ghsEmployeeRate: number;
-  /** the maximum insurable emoluments, which stops social insurance and nothing else */
   socialCeiling: number;
-  /** the health system's own ceiling, nearly three times as high */
   ghsCeiling: number;
-  /** the share of income the deduction for contributions may not exceed */
   deductionCap: number;
   employer: {
     social: number;
     ghs: number;
     redundancy: number;
     training: number;
-    /** the social cohesion fund, charged on the whole of pay */
     cohesion: number;
   };
   selfEmployed: { socialRate: number; ghsRate: number };
@@ -59,9 +51,6 @@ function assessCY(p: CYParams, { gross, employmentType }: PersonContext): CYPers
   const social = underCeiling * (self ? p.selfEmployed.socialRate : p.employeeSocialRate);
   const ghs = underGhsCeiling * (self ? p.selfEmployed.ghsRate : p.ghsEmployeeRate);
 
-  // Contributions are deductible, but only up to a fifth of income. An employee
-  // paying 11.45% is nowhere near that limit; a self-employed person paying
-  // 20.6% is past it, and the excess is taxed as though it had been kept.
   const deduction = Math.min(social + ghs, gross * p.deductionCap);
   const taxable = Math.max(0, gross - deduction);
   return {
@@ -126,8 +115,6 @@ const cyParams: CYParams = {
   selfEmployed: { socialRate: 0.166, ghsRate: 0.04 },
 };
 
-// 2024 differed in one figure: the maximum insurable emoluments, which the
-// rates and the bands were unchanged around.
 const cyParams2024: CYParams = { ...cyParams, socialCeiling: 62868 };
 
 const rules2025: RuleSeed[] = [

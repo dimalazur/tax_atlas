@@ -4,10 +4,6 @@ import { DEFAULT_SNAPSHOT, SUPPORTED_CURRENCIES, type HouseholdSnapshot } from "
 import { costOfLiving, countries, exchangeRates, rules, type RuleSeed } from "./data";
 import type { CostOfLivingDoc, TaxRuleDoc } from "./types";
 
-// The ranking is the home page's whole job, expressed as a function of the
-// published data and the household snapshot. Everything the page used to decide
-// inline is decided here, so a ranking bug is reproducible without a browser.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -78,9 +74,6 @@ describe("a country that cannot be computed", () => {
     expect(failed[0].reason).toContain("ZZ");
   });
 
-  // The failure a stale database produces is a TypeError from inside the
-  // arithmetic, naming whichever property the calculator reached for first.
-  // That names the symptom; the card should name the cause.
   it("names the parameter a stale row is missing, not the property that blew up", () => {
     const stale = structuredClone(asDoc(rules.find((r) => r.countryCode === "DE")!));
     delete (stale.params as Record<string, unknown>).zones;
@@ -139,10 +132,6 @@ describe("the household the visitor described", () => {
   });
 
   it("converts from every currency the data can quote, not just the euro", () => {
-    // Each non-euro currency has to move the answer; a currency silently read as
-    // euros would leave the net identical and go unnoticed on screen. This pins
-    // the tax layer's half of that bargain — whether the form hands the whole
-    // set through is a component concern, and components are not tested here.
     const inEuro = netOf("DE", { income: "60000", currency: "EUR" });
     for (const currency of SUPPORTED_CURRENCIES.filter((c) => c !== "EUR")) {
       expect(netOf("DE", { income: "60000", currency }), currency).not.toBeCloseTo(inEuro, 2);
@@ -245,10 +234,6 @@ describe("the figures a card shows", () => {
   });
 });
 
-// History is never fabricated to fill a gap, so a year nobody has transcribed
-// is answered by the years that exist. Falling back is right — but a ranking
-// that does not say so reads as the year that was asked for, and a screenshot
-// of it would claim numbers nobody has.
 describe("a year a country has no rules for", () => {
   const asked = 2019;
 
@@ -261,7 +246,6 @@ describe("a year a country has no rules for", () => {
       if (r.rule.taxYear === asked) expect(r.missingYear, r.country.code).toBeNull();
       else expect(r.missingYear, r.country.code).toBe(asked);
     }
-    // and what answered instead is a year that exists, not the one that doesn't
     for (const r of fellBack) expect(r.rule.taxYear, r.country.code).not.toBe(asked);
   });
 
@@ -277,17 +261,12 @@ describe("a year a country has no rules for", () => {
   });
 });
 
-// The same countries and the same household seen from three sides. What moves
-// between the views is which figure the order is taken on — and, in the
-// gross-for-net view, where the gross itself comes from.
 describe("what the payer parts with", () => {
   it("counts an employer's whole cost, and a client's invoice for a sole trader", () => {
     for (const r of ask().ranked) {
       expect(r.payerCostEUR, r.country.code).toBeCloseTo(r.employerCostEUR!, 6);
       expect(r.payerCostEUR, r.country.code).toBeGreaterThan(r.grossEUR);
     }
-    // nobody pays employer contributions on a contractor's invoice, so the
-    // invoice is the whole of what the payer parts with
     for (const r of ask({ employmentType: "self_employed" }).ranked) {
       expect(r.employerCostEUR, r.country.code).toBeNull();
       expect(r.payerCostEUR, r.country.code).toBeCloseTo(r.grossEUR, 6);
@@ -309,7 +288,6 @@ describe("ranking by what an employer spends", () => {
     const { ranked } = ask({ view: "cost" });
     expect(ranked).toHaveLength(countries.length);
     for (let i = 1; i < ranked.length; i++) {
-      // to the cent, which is as far as two costs are ever told apart
       expect(Math.round(ranked[i - 1].payerCostEUR * 100)).toBeLessThanOrEqual(
         Math.round(ranked[i].payerCostEUR * 100),
       );
@@ -323,8 +301,6 @@ describe("ranking by what an employer spends", () => {
     expect([...cheapest].sort()).toEqual([...richest].sort());
   });
 
-  // every client pays a contractor the invoice and nothing besides, so the
-  // cost is the same everywhere and the order would otherwise be arbitrary
   it("breaks a tie on cost by what the worker keeps of it", () => {
     const { ranked } = ask({ view: "cost", employmentType: "self_employed" });
     for (const r of ranked) expect(r.payerCostEUR).toBeCloseTo(ranked[0].payerCostEUR, 6);
@@ -419,16 +395,12 @@ describe("solving for the gross a wanted net costs", () => {
     expect(low).toEqual(high);
   });
 
-  // What a contractor pricing a rate is actually asking: to be left with what a
-  // salary would leave, what must the invoice say? Only holding the net equal
-  // makes the two routes comparable, which is why it is answered here.
   it("states what the same net costs the other way round", () => {
     for (const r of wanted().ranked) {
       const where = r.country.code;
       expect(r.otherWay, where).not.toBeNull();
       expect(r.otherWay!.employmentType, where).toBe("self_employed");
       expect(r.otherWay!.grossEUR, where).toBeGreaterThan(40000);
-      // a client owes nothing on top of an invoice, so the two are equal there
       expect(r.otherWay!.payerCostEUR, where).toBeCloseTo(r.otherWay!.grossEUR, 6);
     }
   });
@@ -446,7 +418,6 @@ describe("solving for the gross a wanted net costs", () => {
     const asTrader = wanted({ employmentType: "self_employed" }).ranked.find(
       (r) => r.country.code === "DE",
     )!;
-    // the same two numbers, read from either side
     expect(asEmployee.otherWay!.grossEUR).toBeCloseTo(asTrader.grossEUR, 4);
     expect(asTrader.otherWay!.payerCostEUR).toBeCloseTo(asEmployee.payerCostEUR, 4);
   });
@@ -468,8 +439,6 @@ describe("solving for the gross a wanted net costs", () => {
       maritalStatus: "married",
       spouseIncome: "400000",
     });
-    // the spouse alone already nets more than the target everywhere, so no
-    // gross of the visitor's own can land on it
     expect(ranked).toEqual([]);
     expect(failed).toHaveLength(countries.length);
     for (const f of failed) expect(f.reason).toContain("net");

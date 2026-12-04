@@ -17,7 +17,6 @@ export default function DataHealthPage() {
   const revisions = useQuery(api.updates.reviewQueue, {});
 
   const rules = ruleset?.rules ?? [];
-  // whether every seeded rule actually computes, asked of a typical household
   const broken = ruleset
     ? rankCountries(
         {
@@ -29,11 +28,6 @@ export default function DataHealthPage() {
         DEFAULT_SNAPSHOT,
       ).failed
     : [];
-  // The ranking above only exercises the rules a standard household reaches —
-  // one year, one employment type, no special regimes. These two ask every
-  // stored row whether this build can still read it, and whether it still says
-  // what the build says, which is the pair of questions a stale seed answers no
-  // to long before anyone notices a wrong figure on a page.
   const storedRules = ruleset ? toRuleDocs(ruleset.rules) : [];
   const unreadable = unreadableRules(storedRules);
   const drifted = driftedRules(storedRules);
@@ -49,10 +43,6 @@ export default function DataHealthPage() {
   const byAge = [...rules].sort(
     (a, b) => new Date(a.verifiedAt).getTime() - new Date(b.verifiedAt).getTime(),
   );
-  // A draft's date is the day its parameters were transcribed, not a day anyone
-  // checked them — and a draft can never go stale. So the headline age comes
-  // from the rules that actually claim verification, or the number underneath
-  // the stale window would describe the seed run.
   const oldest = byAge.find((r) => r.status === "verified" || r.status === "stale");
 
   const countryOf = (code: string) => ruleset?.countries.find((c) => c.code === code);

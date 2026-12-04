@@ -37,46 +37,30 @@ export interface HouseholdState {
   setSpouseIncomeStr: (v: string) => void;
   children: string;
   setChildren: (v: string) => void;
-  /** empty string = latest available tax year */
   taxYearStr: string;
   setTaxYearStr: (v: string) => void;
-  /** country code → chosen region code; a missing country uses its default region */
   regions: Record<string, string>;
-  /** an empty region code returns the country to its default region */
   setRegion: (countryCode: string, regionCode: string) => void;
-  /** country code → chosen special regime; a missing country uses its general regime */
   regimes: Record<string, string>;
-  /** an empty regime id returns the country to its general regime */
   setRegime: (countryCode: string, regimeId: string) => void;
-  /** tax years already spent resident in the destination country; "" = not answered */
   yearsResidentStr: string;
   setYearsResidentStr: (v: string) => void;
-  /** "yes" | "no" | "" for not answered */
   recentlyResidentStr: string;
   setRecentlyResidentStr: (v: string) => void;
-  /** confirm or withdraw one self-declared eligibility condition */
   setDeclared: (checkId: string, value: boolean) => void;
-  /** the eligibility answers as the engine consumes them */
   profile: EligibilityProfile;
-  /** rank by purchasing power instead of nominal euros */
   adjustPrices: boolean;
   setAdjustPrices: (v: boolean) => void;
-  /** chosen dwelling as a URL value, e.g. "capital-2"; "" = housing not counted */
   housingStr: string;
   setHousingStr: (v: string) => void;
-  /** which side of the same comparison is being asked for */
   view: ComparisonView;
   setView: (v: ComparisonView) => void;
-  /** the net the gross-for-net view solves for, in the input currency */
   targetNetStr: string;
   setTargetNetStr: (v: string) => void;
-  /** current inputs as one value, the shape the tax layer and the URL both take */
   snapshot: HouseholdSnapshot;
-  /** current inputs as a query string, e.g. "?income=60000&type=self_employed" */
   search: string;
 }
 
-/** a country-code → choice map, where an empty choice drops the country entirely */
 function usePerCountryChoice() {
   const [map, setMap] = useState<Record<string, string>>({});
   const set = useCallback((countryCode: string, value: string) => {
@@ -90,7 +74,6 @@ function usePerCountryChoice() {
   return { map, set, setMap };
 }
 
-/** household inputs synced with the shared ?income=…&type=… URL scheme */
 export function useHouseholdState(): HouseholdState {
   const [incomeStr, setIncomeStr] = useState("60000");
   const [inputCurrency, setInputCurrency] = useState("EUR");
@@ -149,7 +132,6 @@ export function useHouseholdState(): HouseholdState {
     setUrlReady(true);
   }, [setRegions, setRegimes]);
 
-  /** the form's whole state as one value: what the URL carries and what the tax layer computes from */
   const snapshot: HouseholdSnapshot = useMemo(
     () => ({
       income: incomeStr,
@@ -217,7 +199,6 @@ export function useHouseholdState(): HouseholdState {
   };
 }
 
-/** one country's choice among named options, where picking the default clears the URL entry */
 function PerCountryChoice({
   id,
   label,
@@ -254,7 +235,6 @@ function PerCountryChoice({
   );
 }
 
-/** region picker for one country; renders nothing when the country has no regional variation */
 export function RegionSelect({
   countryCode,
   options,
@@ -278,13 +258,10 @@ export function RegionSelect({
   );
 }
 
-/** the picker's stand-in for "no special regime" — Radix rejects an empty option value */
 const GENERAL_REGIME = "general";
 
-/** stand-in for an unanswered question, for the same reason */
 const UNANSWERED = "unanswered";
 
-/** special-regime picker for one country; renders nothing when the country offers none */
 export function RegimeSelect({
   countryCode,
   options,
@@ -310,7 +287,6 @@ export function RegimeSelect({
   );
 }
 
-/** the shared answers every regime's eligibility is judged from */
 export function EligibilityQuestions({ state }: { state: HouseholdState }) {
   const {
     yearsResidentStr,
@@ -367,7 +343,6 @@ export function EligibilityQuestions({ state }: { state: HouseholdState }) {
   );
 }
 
-/** an annual amount as the month it is usually thought in */
 const perMonth = (annual: string, currency: string) =>
   new Intl.NumberFormat("en-IE", {
     style: "currency",
@@ -375,7 +350,6 @@ const perMonth = (annual: string, currency: string) =>
     maximumFractionDigits: 0,
   }).format((Number(annual) || 0) / 12);
 
-/** an amount of money and the currency it is entered in, the form's one money control */
 function MoneyField({
   id,
   label,
@@ -423,11 +397,6 @@ function MoneyField({
   );
 }
 
-/**
- * The three sides of the same comparison, and — story by story the point of the
- * switch — what the one in force is answering, named on screen so that no one
- * reads a payer's cost as a worker's take-home.
- */
 export function ViewSwitch({ state }: { state: HouseholdState }) {
   const { view, setView, employmentType, maritalStatus, spouseIncomeStr } = state;
   const payer = employmentType === "employee" ? "an employer" : "a client";
@@ -475,7 +444,6 @@ export function ViewSwitch({ state }: { state: HouseholdState }) {
       </RadioGroup>
       <p className="text-xs text-muted-foreground">
         {options.find((o) => o.value === view)?.says}
-        {/* the engine costs a household, not a hire: with two earners, two employers pay */}
         {view === "cost" && twoEarners && (
           <>
             {" "}
@@ -487,15 +455,8 @@ export function ViewSwitch({ state }: { state: HouseholdState }) {
   );
 }
 
-/**
- * What a net figure is compared on: nominal euro, purchasing power, or what is
- * left once the rent is paid. Both the ranking and the pair view sort on the
- * figure these produce, so they are set in one place and read the same way on
- * either page.
- */
 export function AdjustmentControls({
   state,
-  /** how the page uses the figure: the ranking sorts on it, the pair view differences it */
   lead = "Ranked by",
 }: {
   state: HouseholdState;
@@ -542,7 +503,6 @@ export function AdjustmentControls({
   );
 }
 
-/** what the figure being compared actually is, in the one wording both pages use */
 export function comparedFigure({ adjustPrices, housingStr }: HouseholdState): string {
   const base = housingStr ? "net income after rent" : "net income";
   return adjustPrices ? `${base} restated in EU-average prices` : base;
@@ -559,17 +519,10 @@ export function HouseholdForm({
 }: {
   state: HouseholdState;
   years?: number[];
-  /** currencies an income may be entered in; defaults to the euro alone */
   currencies?: string[];
   region?: { countryCode: string; options: RegionOption[]; label: string };
   regime?: { countryCode: string; options: TaxRuleDoc[] };
-  /** show the shared eligibility questions — only where a special regime is offered */
   eligibility?: boolean;
-  /**
-   * Which figure the visitor is being asked for. Only the gross-for-net view
-   * asks for a net, and only the comparison page offers that view — everywhere
-   * else the money in this form is a gross.
-   */
   incomeField?: "gross" | "target";
 }) {
   const {

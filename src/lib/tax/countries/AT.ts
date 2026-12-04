@@ -5,80 +5,32 @@ import { bracketRows, eur, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Austria — progressive scale, with the 13th/14th salary on a scale of its own
-// ---------------------------------------------------------------------------
-
-/**
- * The Zuschlag zum Verkehrsabsetzbetrag: a flat supplement to the traffic
- * credit for a low income, withdrawn evenly over a band rather than at a cliff.
- */
 export interface ATTrafficSupplement {
   amount: number;
-  /** paid in full up to this income */
   upTo: number;
-  /** and gone at this one */
   goneAt: number;
 }
 
-/**
- * What an Austrian employer pays on top of a salary. Only the social share
- * stops at the contribution ceiling; the four levies beside it are charged on
- * the whole of the pay, which is why a single combined rate overstates the cost
- * of a senior hire and understates nothing.
- */
 export interface ATEmployerCost {
-  /** Dienstgeberanteil, on the same capped bases as the employee's share */
   socialRate: number;
-  /** and on the special payments, which carry no Wohnbauförderungsbeitrag */
   socialRateSpecial: number;
-  /** Mitarbeitervorsorge (BMSVG) */
   provisionRate: number;
-  /** Dienstgeberbeitrag zum Familienlastenausgleichsfonds */
   familyFundRate: number;
-  /** Zuschlag zum Dienstgeberbeitrag, set by each Landeskammer */
   chamberRate: number;
-  /** Kommunalsteuer */
   municipalRate: number;
 }
 
 export interface ATParams {
   brackets: Bracket[];
-  /** the employee's share on ordinary pay, before the unemployment part */
   socialRate: number;
-  /**
-   * The employee's share on the 13th and 14th salaries, which is a point lower:
-   * neither the Wohnbauförderungsbeitrag nor the Arbeiterkammerumlage is
-   * charged on a special payment.
-   */
   socialRateSpecial: number;
-  /**
-   * The unemployment share the employee pays on top of both, which §2a AMPFG
-   * grades by monthly pay. A step and not a taper: the band a month falls in
-   * sets one rate for the whole of it.
-   */
   unemploymentBands: Bracket[];
-  /** annual ceiling on regular pay (12 × the monthly maximum base) */
   socialCeilingRegular: number;
-  /** annual ceiling on the two special payments */
   socialCeilingSpecial: number;
-  /** share of annual gross paid as the 13th and 14th salaries */
   specialPaymentShare: number;
-  /**
-   * §67(1)'s own scale on the 13th and 14th salaries, cumulative like any other
-   * bracket table: the first €620 free, then 6%, then 27%, then 35.75%. The
-   * flat 6% everyone quotes is only its second band.
-   */
   specialPaymentBrackets: Bracket[];
-  /** above this the fixed rates stop and §67(2) sends the rest to the tariff */
   specialPaymentCeiling: number;
-  /**
-   * §67(1)'s Freigrenze: where the Jahressechstel is no more than this, the
-   * special payments are not taxed at all. A cliff and not an allowance — a
-   * euro over it and the whole of them is back on the scale.
-   */
   specialPaymentExemptUpTo: number;
-  /** §16(3) Werbungskostenpauschbetrag, granted without any proof of expense */
   employeeAllowance: number;
   trafficCredit: number;
   trafficSupplement: ATTrafficSupplement;
@@ -98,7 +50,6 @@ function atTrafficSupplement(s: ATTrafficSupplement, income: number): number {
   return (s.amount * (s.goneAt - income)) / (s.goneAt - s.upTo);
 }
 
-/** the levies charged on the whole of the pay, with no ceiling between them */
 const atUncappedEmployerRate = (e: ATEmployerCost) =>
   e.provisionRate + e.familyFundRate + e.chamberRate + e.municipalRate;
 
@@ -135,11 +86,6 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
   const social =
     Math.min(regular, p.socialCeilingRegular) * (p.socialRate + unemployment) + socialSpecial;
 
-  // A small enough Jahressechstel is the end of it: the special payments are
-  // not taxed at all, at the fixed rates or anywhere else. Otherwise they meet
-  // those rates up to §67(2)'s ceiling, and what is over the ceiling is taxed
-  // as ordinary income, so it joins the base the tariff and the credits are
-  // worked out on.
   const exempt = regular / 6 <= p.specialPaymentExemptUpTo;
   const specialAfterSocial = Math.max(0, special - socialSpecial);
   const specialFixed = exempt ? 0 : Math.min(specialAfterSocial, p.specialPaymentCeiling);
@@ -170,7 +116,6 @@ function assessAT(p: ATParams, { gross, employmentType, children }: PersonContex
   };
 }
 
-// assessed individually; the family bonus is claimed once per child
 const calcAT = perPerson({
   assess: assessAT,
   household: (p, { grossTotal, employmentType, total }) => {
@@ -207,8 +152,6 @@ const atParams: ATParams = {
     { upTo: 1000000, rate: 0.5 },
     { upTo: null, rate: 0.55 },
   ],
-  // health 3.87, pension 10.25, Arbeiterkammer 0.50, Wohnbau 0.50 — the
-  // unemployment share on top of these is the graded one
   socialRate: 0.1512,
   socialRateSpecial: 0.1412,
   unemploymentBands: [
@@ -231,14 +174,12 @@ const atParams: ATParams = {
   employeeAllowance: 132,
   trafficCredit: 487,
   trafficSupplement: { amount: 790, upTo: 19424, goneAt: 29743 },
-  // 12 × the €166.68 a month §33(3a) Z 1 lit. a publishes for a child under 18
   familyBonusPerChild: 2000.16,
   employer: {
     socialRate: 0.2098,
     socialRateSpecial: 0.2048,
     provisionRate: 0.0153,
     familyFundRate: 0.037,
-    // Vienna's; each Landeskammer sets its own, from 0.33% to 0.40%
     chamberRate: 0.0036,
     municipalRate: 0.03,
   },
@@ -250,13 +191,6 @@ const atParams: ATParams = {
   },
 };
 
-// §33(1) EStG as it read for 2024, before the 2025 indexation of every band.
-// What did not move is every contribution rate but the graded unemployment
-// bands: the Angestellte table for 2024 already reads 15.12% on the employee
-// and 20.98% on the employer, so both years carry the same figures for once —
-// 2024's Unfallversicherung at 1.10% and IESG-Zuschlag at 0.10% come to the
-// same total as the current year's pair the other way round. What 2024 held
-// differently is the two ceilings and the bands beneath them.
 const atParams2024: ATParams = {
   ...atParams,
   brackets: [
@@ -274,13 +208,11 @@ const atParams2024: ATParams = {
     { upTo: 2306, rate: 0.02 },
     { upTo: null, rate: 0.0295 },
   ],
-  // 12 × the €6,060 monthly ASVG maximum base, and 2 × it for the special payments
   socialCeilingRegular: 72720,
   socialCeilingSpecial: 12120,
   specialPaymentExemptUpTo: 2447,
   trafficCredit: 463,
   trafficSupplement: { amount: 752, upTo: 18499, goneAt: 28326 },
-  // 12 × the €7,070 monthly GSVG maximum base
   selfEmployed: { ...atParams.selfEmployed, ceilingAnnual: 84840 },
 };
 
@@ -334,9 +266,6 @@ export const AT: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": atParams2024 }, {
       verifiedAt: "2026-08-31",
-      // the BMF's calculator answers for the current year only; the Steuerbuch
-      // it publishes alongside is the book for the 2024 assessment, and holds
-      // every income-tax figure this rule carries
       source: {
         employee: {
           url: "https://www.bmf.gv.at/dam/jcr:060eafef-ba40-43e1-bce2-ac046673681c/250506_Steuerbuch2025_DE_BF.pdf",
@@ -356,8 +285,6 @@ export const AT: CountryModule = {
     }),
   ],
   content: {
-    // the Freigrenze and the Zuschlag's three figures were indexed between the
-    // years, so the prose quotes them from the year's own parameters
     mechanism: (params, et) => {
       const p = params as ATParams;
       if (et === "self_employed")

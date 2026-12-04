@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import { HOUSING_CHOICES, annualRent, netAfterHousing, parseHousing } from "./cost";
 import { costOfLiving, countries } from "./data";
 
-// Housing is opt-in: with no dwelling chosen nothing is subtracted. When one is
-// chosen, the rent comes from published market estimates per country, and a
-// country without an estimate is reported as missing rather than treated as free.
-
 const COUNTRIES = countries.map((c) => c.code);
 
 describe("rent data", () => {

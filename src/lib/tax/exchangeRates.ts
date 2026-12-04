@@ -1,11 +1,5 @@
 import type { ExchangeRateDoc } from "./types";
 
-/**
- * The day the rates below were read off the ECB feed. This is the one dataset a
- * machine rewrites: the daily refresh replaces these rows and stamps its own
- * date, so a stale date here means the automation stopped, not that a person
- * fell behind.
- */
 export const FX_VERIFIED_AT = "2026-08-30";
 
 const FX_SOURCE = {
@@ -15,7 +9,6 @@ const FX_SOURCE = {
   verifiedAt: FX_VERIFIED_AT,
 };
 
-/** units of the quoted currency per euro; every non-euro country needs one */
 export const exchangeRates: ExchangeRateDoc[] = [
   { base: "EUR", quote: "PLN", rate: 4.3365, ...FX_SOURCE },
   { base: "EUR", quote: "CZK", rate: 24.148, ...FX_SOURCE },

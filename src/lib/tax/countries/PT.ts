@@ -13,10 +13,6 @@ import { bracketRows, eur, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Portugal — progressive scale, quociente conjugal, per-child credit
-// ---------------------------------------------------------------------------
-
 export interface PTParams {
   brackets: Bracket[];
   specificDeduction: number;
@@ -26,6 +22,7 @@ export interface PTParams {
   selfEmployed: { taxableCoefficient: number; socialEffectiveRate: number };
 }
 
+// not perPerson: a joint return is taxed on the halved total
 function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as PTParams;
   const notes = [...rule.assumptions];
@@ -47,7 +44,6 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
     contributions = [
       { name: "Social security (employee)", amount: grossTotal * p.employeeSocialRate },
     ];
-    // dedução específica: the higher of the fixed amount and the earner's own SS
     const taxableOf = (gross: number) =>
       gross > 0
         ? Math.max(0, gross - Math.max(p.specificDeduction, gross * p.employeeSocialRate))
@@ -56,6 +52,7 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       taxableOf(input.grossAnnual) + (married ? taxableOf(input.spouseGrossAnnual) : 0);
   }
 
+// englobamento, then back up
   const divisor = married ? 2 : 1;
   const taxBeforeCredits = progressiveTax(p.brackets, taxableTotal / divisor) * divisor;
   const childCredit = Math.min(taxBeforeCredits, input.children * p.childCredit);
@@ -85,14 +82,9 @@ function calcPT(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Portugal — IFICI: flat rate on eligible employment income
-// ---------------------------------------------------------------------------
-
 export interface PTIficiParams {
   flatRate: number;
   employeeSocialRate: number;
-  /** art. 58.º-A taxes the *net* category income, so the same deduction applies */
   specificDeduction: number;
   employerRate: number;
 }
@@ -104,9 +96,6 @@ function calcPTIfici(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
 
   const ss = grossTotal * p.employeeSocialRate;
   const contributions = [{ name: "Social security (employee)", amount: ss }];
-  // art. 58.º-A EBF taxes "os rendimentos líquidos das categorias A e B" — the
-  // net income, which for a salary means after the dedução específica of art.
-  // 25.º CIRS. The flat rate replaces the scale, not the deduction under it.
   const taxableOf = (gross: number) =>
     gross > 0
       ? Math.max(0, gross - Math.max(p.specificDeduction, gross * p.employeeSocialRate))
@@ -151,10 +140,6 @@ const ptParams: PTParams = {
   selfEmployed: { taxableCoefficient: 0.75, socialEffectiveRate: 0.1498 },
 };
 
-// The rates 2024 actually ended with, not the ones it began with: Lei 33/2024
-// of 7 August cut six of the nine, back to 1 January, and the withholding
-// tables of September and October caught the year up. A reconstruction from
-// the budget law alone stops a month too early.
 const ptParams2024: PTParams = {
   brackets: [
     { upTo: 7703, rate: 0.13 },
@@ -167,9 +152,6 @@ const ptParams2024: PTParams = {
     { upTo: 80000, rate: 0.45 },
     { upTo: null, rate: 0.48 },
   ],
-  // art. 25.º: 8.54 × the IAS, which stood at €509.26 in 2024. The €4,104 the
-  // reconstruction carried is the fixed floor the article names first, and it
-  // has been the smaller of the two since 2023.
   specificDeduction: 4349.08,
   childCredit: 600,
   employeeSocialRate: 0.11,
@@ -223,9 +205,6 @@ const rules2025: RuleSeed[] = [
     employmentType: "employee",
     regimeName: "Standard (IRS geral)",
     params: ptParams,
-    // the redação-anterior snapshot, not the live article: art. 68.º now shows
-    // 2026's table, and a link to it would refute the nine rates below rather
-    // than publish them. Its 2024 sibling is pinned the same way.
     sourceName: "art. 68.º CIRS na redação da Lei n.º 55-A/2025, de 22 de julho",
     sourceUrl:
       "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202512.aspx",
@@ -289,9 +268,6 @@ export const PT: CountryModule = {
         url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/ra/Pages/irs68ra_202412.aspx",
         name: "art. 68.º CIRS na redação da Lei n.º 33/2024, de 7 de agosto",
       }),
-      // the IFICI rate replaces the scale, so Lei 33/2024 says nothing about
-      // it; the only figure that moved for that regime is the dedução
-      // específica, which art. 25.º sets
       regimeSource: {
         ifici: {
           url: "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/cirs_rep/Pages/irs25.aspx",

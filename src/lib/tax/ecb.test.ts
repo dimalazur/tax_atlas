@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { parseEcbRates } from "./ecb";
 import { MAX_RATE_DRIFT, reviewRateUpdate } from "./updates";
 
-// A captured response, trimmed to the currencies this site tracks. The feed is
-// the one automated producer in the system, so what it hands the gate has to be
-// exactly what the ECB published — or nothing at all.
 const SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
 <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
   <gesmes:subject>Reference rates</gesmes:subject>

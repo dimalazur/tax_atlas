@@ -4,33 +4,20 @@ import { huf, pc } from "./format";
 import { bothTypes, priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Hungary — one rate, and a family allowance big enough to erase it
-// ---------------------------------------------------------------------------
-
 export interface HUParams {
   rate: number;
-  /** the employee's whole contribution: pension, health and labour market together */
   employeeSocialRate: number;
   employerRate: number;
   minimumWageMonthly: number;
-  /**
-   * What one dependant takes off the monthly tax base, by how many dependants
-   * the household has: a second child raises the figure for both of them, and a
-   * third raises it again for all three.
-   */
   familyAllowance: number[];
   selfEmployed: {
     expenseRate: number;
-    /** months of the minimum wage the flat-rate trader's income is free of tax */
     exemptMonths: number;
-    /** the contribution base floors, as multiples of the monthly minimum wage */
     socialFloorRate: number;
     employerFloorRate: number;
   };
 }
 
-/** the annual amount a household's children take off the tax base */
 const familyAllowanceFor = (table: number[], children: number) =>
   children <= 0 ? 0 : children * table[Math.min(children, table.length) - 1] * 12;
 
@@ -40,7 +27,6 @@ interface HUPerson {
   allowance: number;
   taxable: number;
   tax: number;
-  /** allowance the tax base could not absorb, which the contribution then does */
   credit: number;
 }
 
@@ -52,9 +38,6 @@ function assessHU(p: HUParams, { gross, employmentType, children }: PersonContex
   const se = p.selfEmployed;
   const minimumWage = p.minimumWageMonthly * 12;
 
-  // A flat-rate trader's income is 60% of revenue, and the first half-year of
-  // minimum wage inside it is free of income tax — but not of contributions,
-  // which is the asymmetry that decides whether the regime is worth taking.
   const income = self ? gross * (1 - se.expenseRate) : gross;
   const beforeAllowance = self ? Math.max(0, income - se.exemptMonths * p.minimumWageMonthly) : income;
 
@@ -68,10 +51,6 @@ function assessHU(p: HUParams, { gross, employmentType, children }: PersonContex
     ? Math.max(income, minimumWage * se.employerFloorRate) * p.employerRate
     : 0;
 
-  // Where the allowance runs past the tax base it does not go to waste: the
-  // unused part is worth 15% of itself against the contribution, up to the
-  // whole of it. A Hungarian household with three children can end the year
-  // having paid neither.
   const unused = Math.max(0, allowance - beforeAllowance);
   return {
     social,
@@ -123,9 +102,6 @@ const huParams: HUParams = {
   },
 };
 
-// 2024's minimum wage, and the family allowance at the amounts that had stood
-// unchanged since 2016 — 66,670, 133,330 and 220,000 forint, worth 10,000,
-// 20,000 and 33,000 forint of tax a month.
 const huParams2024: HUParams = {
   ...huParams,
   minimumWageMonthly: 266800,
@@ -180,12 +156,6 @@ export const HU: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": huParams2024 }, {
       verifiedAt: "2026-08-31",
-      // One booklet carries both of the year's figures — the family allowance in
-      // its three steps, and the 266 800 forint monthly minimum wage the
-      // self-employed floors are set by — so both rules cite it. Neither page
-      // it replaces published them: the family-allowance URL answers 200 with
-      // NAV's "oldal nem található" body, which is worse than a 404 because
-      // nothing flags it, and the other was the income tax topic index.
       source: bothTypes({
         url: "https://nav.gov.hu/pfile/file?path=%2Fugyfeliranytu%2Fnezzen-utana%2Finf_fuz%2Finformacios-fuzetek---2024%2F73.-Szja-adoalap-kedvezmenyek-2024.-02.-08",
         name: "NAV, 73. információs füzet — Szja adóalap-kedvezmények (2024. 02. 08.)",

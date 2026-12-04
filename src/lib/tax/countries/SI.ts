@@ -5,16 +5,6 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Slovenia — five bands, and two health charges that are not percentages
-// ---------------------------------------------------------------------------
-
-/**
- * The general allowance, as the Pravilnik writes it: a flat amount for
- * everybody, and below a threshold a further slice that shrinks by €1.17259 for
- * each euro of income. The two meet within four cents of the threshold, which
- * is the check that the three coefficients belong to the same year.
- */
 export interface SIGeneralAllowance {
   flat: number;
   threshold: number;
@@ -25,16 +15,12 @@ export interface SIGeneralAllowance {
 export interface SIParams {
   brackets: Bracket[];
   generalAllowance: SIGeneralAllowance;
-  /** each child's own allowance, first to fifth; a household adds up the ones it has */
   childAllowance: number[];
   employeeRate: number;
   employerRate: number;
-  /** long-term care insurance, charged to each side from 1 July 2025 */
   longTermCareRate: number;
-  /** the compulsory health charge, a flat monthly sum rather than a share of pay */
   healthLevyMonthly: number;
   selfEmployed: {
-    /** both halves of the contribution, since a sole trader is both sides of it */
     rate: number;
     minimumBaseMonthly: number;
     maximumBaseMonthly: number;
@@ -44,7 +30,6 @@ export interface SIParams {
 const generalAllowanceAt = (a: SIGeneralAllowance, income: number) =>
   income > a.threshold ? a.flat : a.flat + (a.extraBase - a.extraSlope * income);
 
-/** the allowances a household's children are worth, added child by child */
 const childAllowanceFor = (table: number[], children: number) =>
   table.slice(0, Math.min(children, table.length)).reduce((a, x) => a + x, 0);
 
@@ -67,11 +52,7 @@ function assessSI(p: SIParams, { gross, employmentType, children }: PersonContex
       (se.rate + 2 * p.longTermCareRate)
     : gross * (p.employeeRate + p.longTermCareRate);
 
-  // The compulsory health charge comes out of net pay rather than off the tax
-  // base — the one deduction on a Slovenian payslip the income tax never sees.
   const taxBase = gross - social;
-  // What the allowance is measured against is the income the law taxes: a
-  // salary before contributions, a trade's profit after them.
   const allowances =
     generalAllowanceAt(p.generalAllowance, self ? taxBase : gross) +
     childAllowanceFor(p.childAllowance, children);
@@ -139,14 +120,6 @@ const siParams: SIParams = {
   },
 };
 
-// 2024's scale and allowances, before the 5.2% indexation — and before both of
-// the health charges moved: the compulsory charge stood at €35 a month, its
-// first year, and long-term care insurance did not exist, which is why its rate
-// is zero here rather than a smaller number.
-//
-// The self-employed bounds follow the 2023 average gross wage of €2,220.95 — 60%
-// of it below, three and a half times it above — which is €104 and €609 a month
-// under the bounds the 2024 average wage sets for 2025.
 const siParams2024: SIParams = {
   ...siParams,
   brackets: [
@@ -222,9 +195,6 @@ export const SI: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": siParams2024 }, {
       verifiedAt: "2026-08-31",
-      // FURS keeps one page per subject and revises it in place, so neither of
-      // these names may claim a year the page does not stand behind — the link
-      // is where the year's figures were read, not where they still are.
       source: {
         employee: {
           url: "https://www.fu.gov.si/davki_in_druge_dajatve/podrocja/dohodnina/letna_odmera_dohodnine/",
@@ -245,9 +215,6 @@ export const SI: CountryModule = {
     }),
   ],
   content: {
-    // long-term care insurance began in July 2025 and no part of 2024 carries
-    // it, so the health charges — and every figure the indexation moved — are
-    // read off the year's own parameters rather than one year's law
     mechanism: (params, et) => {
       const p = params as SIParams;
       const ltc = p.longTermCareRate > 0;

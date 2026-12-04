@@ -3,10 +3,6 @@ import { availableRegimes, calculate, selectRule } from "./engine";
 import { rules, type RuleSeed } from "./data";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
-// Special regimes are extra rule documents, not code branches: they carry their
-// own params, provenance and status, they are never returned by a general-regime
-// lookup, and each one must beat the general regime for the audience it exists for.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,
@@ -56,19 +52,12 @@ describe("regime rule data", () => {
       expect(seed.assumptions.some((a) => /year/i.test(a))).toBe(true);
     });
 
-    // The 2025 rules were verified on 2026-08-28 against the article that
-    // creates each regime. A prior year is a draft until its own figures have
-    // been checked against what the source published for that year — which the
-    // 2024 pass is doing regime by regime, so both standings are legitimate,
-    // and neither may be anything else.
     it(`${code} ${regime}: verified for the current year, draft or checked for the prior one`, () => {
       for (const s of rules.filter((r) => r.countryCode === code && r.regime === regime)) {
         const where = `${code}:${regime} ${s.taxYear}`;
         if (s.taxYear === 2025) {
           expect(s.status, where).toBe("verified");
         } else if (s.status === "verified") {
-          // checked for itself, and it must say when: a verified year with no
-          // date of its own would inherit the seed run's
           expect(Number.isFinite(Date.parse(s.verifiedAt ?? "")), where).toBe(true);
         } else {
           expect(s.status, where).toBe("draft");
@@ -151,9 +140,6 @@ describe("Portugal — IFICI", () => {
   const rule = () => regimeRule("PT", "ifici", "employee");
 
   it("taxes eligible employment income at 20% of the net, not the gross", () => {
-    // art. 58.º-A EBF says "rendimentos líquidos", so the dedução específica —
-    // here the 11% of contributions, being larger than the fixed amount — comes
-    // off before the flat rate does
     const r = calculate(rule(), single(60000, "employee"));
     expect(r.incomeTax).toBeCloseTo((60000 - 60000 * 0.11) * 0.2, 2);
   });

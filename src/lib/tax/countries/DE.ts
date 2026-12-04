@@ -12,10 +12,6 @@ import { eur, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { BracketRow, CountryModule, ParamKinds } from "./types";
 
-// ---------------------------------------------------------------------------
-// Germany — income tax via the official §32a EStG zone formula, stored as params
-// ---------------------------------------------------------------------------
-
 interface DEZoneQuad {
   type: "quad";
   upTo: number | null;
@@ -54,7 +50,6 @@ export interface DEParams {
 }
 
 export interface DERegion extends RegionOption {
-  /** church tax as a share of assessed income tax; 0 for non-members */
   churchTaxRate: number;
 }
 
@@ -109,23 +104,16 @@ const params2024: DEParams = {
     { type: "lin", upTo: null, rate: 0.45, minus: 18971.06 },
   ],
   employeeAllowance: 1230,
-  // 3.306 Kinderfreibetrag per parent plus 1.464 for the Betreuungsbedarf,
-  // both parents' halves together. The first of those was raised from 3.192
-  // in December 2024 with effect from the start of the year, so 2024's child
-  // allowance is 9.540 and not the 9.312 the reconstruction carried.
   childAllowancePerChild: 9540,
   social: {
     pensionRate: 0.093,
     pensionCeiling: 90600,
     unemploymentRate: 0.013,
-    // 7.3 allgemeiner Beitragssatz plus half of 2024's 1.7% average Zusatzbeitrag
     healthRate: 0.0815,
     healthCeiling: 62100,
     careRate: 0.017,
   },
-  // 9.3 + 1.3 + 8.15 + 1.7, the employer's half of each of the four
   employerSocialRate: 0.2045,
-  // 14.6 + 1.7 average Zusatzbeitrag + 3.4 Pflege, all of it the member's own
   selfEmployed: { healthCareRate: 0.197, healthCeiling: 62100 },
   regions: deChurchRegions,
 };
@@ -145,6 +133,7 @@ function deFormula(zones: DEZone[], x: number): number {
   return 0;
 }
 
+// not perPerson: Ehegattensplitting halves the joint income
 function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as DEParams;
   const notes = [...rule.assumptions];
@@ -176,16 +165,12 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       : [];
 
   const allowance = input.employmentType === "employee" ? p.employeeAllowance : 0;
-  // The seeded figure is what a couple gets between them; each parent is
-  // assessed on half, so a single filer takes half unless the other parent's
-  // share is transferred — which this does not model.
   const childDeduction =
     input.children * p.childAllowancePerChild * (input.maritalStatus === "married" ? 1 : 0.5);
 
   const taxableOf = (gross: number, social: ContributionLine[], extra: number) =>
     Math.max(0, gross - sum(social) - allowance - extra);
 
-  // §32a rounds the assessed tax down to whole euros
   const taxOn = (taxable: number) => Math.floor(deFormula(p.zones, taxable));
 
   let baseIncomeTax: number;
@@ -196,8 +181,7 @@ function calcDE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
       taxableOf(input.spouseGrossAnnual, spouseSocial, 0) -
       childDeduction;
     taxableTotal = Math.max(0, joint);
-    // The Splittingtabelle is twice a Grundtabelle entry, and those are whole
-    // euros — so the halved tax rounds before it is doubled, never after.
+// the splitting itself
     baseIncomeTax = 2 * taxOn(taxableTotal / 2);
   } else {
     taxableTotal = taxableOf(input.grossAnnual, primarySocial, childDeduction);
@@ -279,11 +263,6 @@ function deZoneRows(p: DEParams): BracketRow[] {
   });
 }
 
-// the tariff this file reimplements, in the form the ministry publishes it:
-// the PAP's own GFB, 932,30, 176,64, 2397, 1015,13, 10911,92 and 19246,67 are
-// the constants of `params2025.zones`, and its BBGRV and BBGKVPV the two
-// ceilings beside them. The January version is the operative one — the
-// Steuerfortentwicklungsgesetz moved the 2025 tariff after the November PAP.
 const SOURCE = {
   sourceName:
     "Bundesministerium der Finanzen — geänderter Programmablaufplan für die maschinelle Berechnung der Lohnsteuer 2025",
@@ -329,14 +308,6 @@ const rules2025: RuleSeed[] = [
   },
 ];
 
-/**
- * §32a's zone formula is `(a·y + b)·y + c` on ten-thousandths of income above
- * `x0`, so `a`, `b` and `c` are coefficients rather than money — but they are
- * unbounded and non-negative, which is what `amount` means to the gate. `c` is
- * the reason this country declares at all: it is zero in the first quadratic
- * zone and €1,015.13 in the second, and a gate reading kind off the value calls
- * the same parameter a rate in one band and an amount in the next.
- */
 const paramKinds: ParamKinds = {
   "zones[].upTo": "amount",
   "zones[].a": "amount",

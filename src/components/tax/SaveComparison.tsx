@@ -9,10 +9,8 @@ import { useAccount } from "./useAccount";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-/** shape of a Convex document id, before one is handed to the server */
 const ID_PATTERN = /^[a-z0-9]{20,40}$/;
 
-/** saving the current inputs under a name, and updating the one that was opened */
 export function SaveComparison({ search }: { search: string }) {
   const account = useAccount();
   const saveComparison = useMutation(api.comparisons.save);

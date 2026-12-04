@@ -4,12 +4,6 @@ import { internal } from "./_generated/api";
 import { ECB_DAILY_URL, ECB_SOURCE_NAME, parseEcbRates } from "../src/lib/tax/ecb";
 import { reviewRateUpdate } from "../src/lib/tax/updates";
 
-/**
- * The one unattended feed. It runs daily, writes only rates the gate accepts,
- * and leaves anything it cannot read alone rather than guessing at it.
- */
-
-/** stated explicitly: the action calls a mutation in this same file */
 type RefreshResult =
   | { read: false; reason: string }
   | {
@@ -43,8 +37,6 @@ export const applyRates = internalMutation({
     const published = args.rates as Record<string, number>;
     const applied: string[] = [];
     const refused: string[] = [];
-    // a currency the feed does not carry is left as it stands; the ECB dropping
-    // a pair is a fact for a person to look at, not a number to guess
     const absent: string[] = [];
     let unchanged = 0;
 

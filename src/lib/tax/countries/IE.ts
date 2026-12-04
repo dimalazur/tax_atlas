@@ -11,10 +11,6 @@ import { eur, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Ireland — rate bands and credits, with USC and PRSI alongside
-// ---------------------------------------------------------------------------
-
 export interface IEParams {
   standardRate: number;
   higherRate: number;
@@ -22,38 +18,28 @@ export interface IEParams {
     single: number;
     married: number;
     secondEarnerIncrease: number;
-    /** s.462B widens a lone parent's band alongside the credit it comes with */
     childCarerIncrease: number;
   };
   credits: {
     personal: number;
     marriedPersonal: number;
     employee: number;
-    /** s.472(4): the employee credit is capped at this share of the pay it is earned on */
     earnedShareCap: number;
-    /** s.462B, to the parent a child lives with */
     childCarer: number;
-    /** s.466A, to a jointly assessed couple where one of them cares for a child */
     homeCarer: { amount: number; incomeLimit: number; taperRate: number };
   };
   usc: Bracket[];
   uscExemption: number;
   prsi: {
     rate: number;
-    /** no employee PRSI at or below this much a week */
     weeklyThreshold: number;
-    /** and a credit above it, withdrawn evenly until it is gone */
     credit: { weekly: number; goneAtWeekly: number };
   };
   employerPrsi: { rate: number; lowerRate: number; weeklyThreshold: number };
   selfEmployed: {
-    /** s.472AB, standing in for the employee credit and capped the same way */
     earnedIncomeCredit: number;
-    /** Class S: no liability at all under this much income */
     incomeFloor: number;
-    /** and never less than this above it, however small the income */
     minimumPrsi: number;
-    /** s.531AN(2): 3 points more USC on self-assessed income over the threshold */
     uscSurchargeRate: number;
     uscSurchargeThreshold: number;
   };
@@ -61,13 +47,6 @@ export interface IEParams {
 
 const WEEKS = 52;
 
-/**
- * PRSI is charged by the week and not by the year, and the bottom of the scale
- * is where that matters: nothing at all up to the threshold, then the full rate
- * on the whole of the pay, less a credit that is itself withdrawn evenly over
- * the next few euro. Charging the flat rate on an annual figure instead
- * overstates what a low-paid week actually costs.
- */
 const employeePrsi = (p: IEParams, gross: number) => {
   const weekly = gross / WEEKS;
   if (weekly <= p.prsi.weeklyThreshold) return 0;
@@ -79,6 +58,7 @@ const employeePrsi = (p: IEParams, gross: number) => {
   return Math.max(0, weekly * p.prsi.rate - credit) * WEEKS;
 };
 
+// not perPerson: the standard band widens by the second earner's income
 function calcIE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const p = rule.params as unknown as IEParams;
   const married = input.maritalStatus === "married";
@@ -88,13 +68,9 @@ function calcIE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const earners = [input.grossAnnual, ...(married ? [spouse] : [])].filter((g) => g > 0);
 
   const base = married ? p.band.married : p.band.single;
-  // s.462B: a lone parent gets both halves of the same relief
   const loneParent = !married && input.children > 0;
   const childCarer = loneParent ? p.credits.childCarer : 0;
 
-  // The credit each earner has for earning is worth at most a fifth of what
-  // they earned, which only ever bites on a second income small enough that a
-  // fifth of it is under the credit.
   const earnedCredit = employee ? p.credits.employee : p.selfEmployed.earnedIncomeCredit;
   const earned = earners.reduce(
     (a, g) => a + Math.min(earnedCredit, g * p.credits.earnedShareCap),
@@ -102,10 +78,6 @@ function calcIE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   );
   const fixed = (married ? p.credits.marriedPersonal : p.credits.personal) + earned + childCarer;
 
-  // s.466A(6): a couple may take the home carer credit or the band the second
-  // income buys them, and not both. Which is worth more depends on how much
-  // that second income is, so the couple is priced both ways and keeps the
-  // better — the choice Revenue makes for them on the return.
   const carerIncome = Math.min(...(earners.length > 1 ? earners : [0]));
   const hc = p.credits.homeCarer;
   const homeCarer =
@@ -129,7 +101,6 @@ function calcIE(rule: TaxRuleDoc, input: HouseholdInput): CountryResult {
   const chosen = options.reduce((a, b) => (b.tax < a.tax ? b : a));
   const incomeTax = chosen.tax;
 
-  // USC and PRSI are individual, on each earner's own income
   const se = p.selfEmployed;
   const usc = earners.reduce(
     (a, g) =>
@@ -201,18 +172,11 @@ const ieParams: IEParams = {
     { upTo: null, rate: 0.08 },
   ],
   uscExemption: 13000,
-  // 4.1% to 30 September and 4.2% after it, which over a year evenly paid is
-  // the 4.125% Revenue itself publishes for the self-assessed.
   prsi: {
     rate: 0.04125,
     weeklyThreshold: 352,
     credit: { weekly: 12, goneAtWeekly: 424 },
   },
-  // and the same blend on the employer's side, where 11.15% and 8.9% each rose
-  // a tenth of a point on the same date. The threshold between them is not
-  // blended, because a weekly figure between two published ones is not a rule
-  // anybody applies: it is the €496 in force from January to September, the
-  // €527 of the last quarter being the one the convention leaves behind.
   employerPrsi: { rate: 0.11175, lowerRate: 0.08925, weeklyThreshold: 496 },
   selfEmployed: {
     earnedIncomeCredit: 2000,
@@ -223,7 +187,6 @@ const ieParams: IEParams = {
   },
 };
 
-// 2024, before Budget 2025 widened the band and raised every credit by €125.
 const ieParams2024: IEParams = {
   ...ieParams,
   band: { single: 42000, married: 51000, secondEarnerIncrease: 33000, childCarerIncrease: 4000 },
@@ -238,19 +201,11 @@ const ieParams2024: IEParams = {
   usc: [
     { upTo: 12012, rate: 0.005 },
     { upTo: 25760, rate: 0.02 },
-    // the year the third band came down from 4.5% to 4%
     { upTo: 70044, rate: 0.04 },
     { upTo: null, rate: 0.08 },
   ],
-  // 4% to 30 September and 4.1% after it: the 4.025% Revenue publishes for the
-  // 2024 self-assessed, and the same quarter-weighted blend on the employer's
-  // 11.05%/11.15% and 8.8%/8.9%. The threshold between the employer's two
-  // rates is the €441 that held for nine of the year's twelve months, not the
-  // €496 of the last three.
   prsi: { ...ieParams.prsi, rate: 0.04025 },
   employerPrsi: { rate: 0.11075, lowerRate: 0.08825, weeklyThreshold: 441 },
-  // and the minimum Class S contribution the same way: €500 until 30 September
-  // and €650 after it come to the €537.50 the year's own guide names
   selfEmployed: { ...ieParams.selfEmployed, earnedIncomeCredit: 1875, minimumPrsi: 537.5 },
 };
 

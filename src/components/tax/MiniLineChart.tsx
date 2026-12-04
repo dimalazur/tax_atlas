@@ -10,7 +10,6 @@ import {
   seriesVar,
 } from "./chartTheme";
 
-/** the caption a chart with a marked current income can pass as `restCaption` */
 export const NEAREST_INCOME = "— nearest your income";
 
 export interface MiniSeries {
@@ -18,7 +17,6 @@ export interface MiniSeries {
   label: string;
   colorSlot: number;
   dashed?: boolean;
-  /** rendered before the label in the legend, decoratively (a flag, say) */
   badge?: string;
   points: { x: number; y: number }[];
 }
@@ -27,21 +25,14 @@ interface Props {
   series: MiniSeries[];
   formatX: (x: number) => string;
   formatY: (y: number) => string;
-  /** fixed y-axis max; defaults to the data max */
   yMax?: number;
   currentX?: number;
-  /** vertical annotations on the plot — where two lines cross, say */
   markers?: { x: number; label: string }[];
   ariaLabel: string;
-  /** plot height in viewBox units */
   height?: number;
-  /** x values to label; defaults to five evenly spaced samples */
   xTicks?: number[];
-  /** heading above the readout; defaults to the x-axis format */
   formatReadoutX?: (x: number) => string;
-  /** what the readout is showing while nobody is hovering; omitted, it says nothing */
   restCaption?: string;
-  /** readout columns on a wide viewport */
   readoutColumns?: 2 | 3;
 }
 
@@ -276,7 +267,6 @@ export function MiniLineChart({
   );
 }
 
-/** a vertical line down the plot: the hovered point, the visitor's income, a crossing */
 function Rule({ at, height, dash }: { at: number; height: number; dash?: string }) {
   return (
     <line

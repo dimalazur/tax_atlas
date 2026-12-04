@@ -4,10 +4,6 @@ import { countries, exchangeRates, rules, type RuleSeed } from "./data";
 import { rateFor } from "./currency";
 import type { HouseholdInput, TaxRuleDoc } from "./types";
 
-// Every calculator must narrate its computation as an ordered list of labeled
-// steps: starting at gross household income and ending at net income, with
-// the final income tax figure appearing as one of the steps.
-
 const asDoc = (r: RuleSeed): TaxRuleDoc => ({
   ...r,
   params: r.params as Record<string, unknown>,

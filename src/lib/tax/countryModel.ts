@@ -15,38 +15,26 @@ import type {
 } from "./types";
 
 export interface CountryPageModel {
-  /** units of the country's currency per euro, for restating a local figure */
   localFactor: number;
-  /** the primary earner's gross in local currency, which the charts mark */
   grossLocal: number;
   grossTotal: number;
   input: HouseholdInput;
   result: CountryResult;
   effectiveRate: number;
   marginal: number;
-  /** effective and marginal rate across the salary range */
   rateSeries: ModelSeries[];
-  /** net income as an employee and as a sole trader; empty unless both are seeded */
   regimeSeries: ModelSeries[];
-  /** last year's net beside this year's, in the country's own currency like the rest */
   priorYear: PriorYear | null;
 }
 
 export interface CountryModelInput {
   country: CountryDoc;
-  /** the rule the page has already selected, regime and tax year included */
   rule: TaxRuleDoc;
-  /** the whole ruleset, so the prior year and the other employment type are found here */
   rules: TaxRuleDoc[];
   rates: ExchangeRateDoc[];
   snapshot: HouseholdSnapshot;
 }
 
-/**
- * Everything one country page shows for one household, computed once. Null when
- * there is nothing to compute — no income yet — which is the page's cue to show
- * the form alone.
- */
 export function buildCountryModel({
   country,
   rule,
@@ -117,22 +105,10 @@ export function buildCountryModel({
 }
 
 export interface CountryPageOutcome {
-  /** null where there is nothing to compute, and where the computation failed */
   model: CountryPageModel | null;
-  /** why the page has no model, when the reason is a failure rather than an empty form */
   problem: string | null;
 }
 
-/**
- * The country page's one way in. Parameters a calculator cannot read are
- * refused before anything is computed rather than after something throws: some
- * of those mismatches throw and some quietly produce a number, and a number
- * produced by a calculator reading a parameter set it was not written for is
- * the worse of the two outcomes on a page whose whole claim is provenance.
- *
- * The catch behind it is for everything else, and takes the page down no
- * further than this card.
- */
 export function readCountryModel(input: CountryModelInput): CountryPageOutcome {
   const unreadable = unreadableReason(input.rule);
   if (unreadable) return { model: null, problem: unreadable };

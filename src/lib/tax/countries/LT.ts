@@ -5,23 +5,10 @@ import { bracketRows, eur, eur0, pc } from "./format";
 import { priorYearVerified } from "./history";
 import type { CountryModule } from "./types";
 
-// ---------------------------------------------------------------------------
-// Lithuania — a tax-exempt amount that shrinks twice, at two different speeds
-// ---------------------------------------------------------------------------
-
-/**
- * The NPD is a monthly figure the law writes as two straight lines: one falling
- * steeply from the minimum wage, one falling gently from a point below it. They
- * meet at `upperFrom`, which is why that number is published rather than
- * derived — and the crossing is exact, which is the check that the three
- * coefficients have been transcribed correctly.
- */
 export interface LTExemption {
   max: number;
-  /** the minimum monthly wage, where the first line starts falling */
   mma: number;
   taper: number;
-  /** the monthly income at which the second line takes over */
   upperFrom: number;
   upperBase: number;
   upperOffset: number;
@@ -31,38 +18,28 @@ export interface LTExemption {
 export interface LTParams {
   brackets: Bracket[];
   exemption: LTExemption;
-  /** state social insurance, the only employee contribution the ceiling stops */
   pensionRate: number;
-  /** compulsory health insurance, charged on every euro */
   healthRate: number;
-  /** 60 average wages: where the employee's VSD stops and the 32% rate starts */
   socialCeiling: number;
   employerRate: number;
   selfEmployed: {
-    /** the statutory flat deduction a sole trader may take instead of real expenses */
     expenseRate: number;
     rate: number;
-    /** the share of taxable profit contributions are charged on */
     contributionShare: number;
-    /** 43 average wages, which is a lower ceiling than an employee's 60 */
     socialCeiling: number;
-    /** the minimum monthly wage, which health insurance is owed on however little was earned */
     minimumHealthBaseMonthly: number;
-    /** the credit that holds the effective rate at 5% until it starts unwinding */
     creditRate: number;
     creditFrom: number;
     creditTo: number;
   };
 }
 
-/** the monthly tax-exempt amount at a monthly income, by the published formula */
 function exemptionAt(p: LTExemption, monthly: number): number {
   if (monthly <= p.mma) return p.max;
   if (monthly <= p.upperFrom) return Math.max(0, p.max - p.taper * (monthly - p.mma));
   return Math.max(0, p.upperBase - p.upperTaper * (monthly - p.upperOffset));
 }
 
-/** the credit's rate at a profit: flat, then unwinding linearly to nothing */
 function creditRateAt(se: LTParams["selfEmployed"], profit: number): number {
   if (profit <= se.creditFrom) return se.creditRate;
   const slope = se.creditRate / (se.creditTo - se.creditFrom);
@@ -86,8 +63,6 @@ function assessLT(p: LTParams, { gross, employmentType }: PersonContext): LTPers
     const exemption = 12 * exemptionAt(p.exemption, gross / 12);
     const taxable = Math.max(0, gross - exemption);
     return {
-      // the ceiling stops the state social insurance and nothing else: above it
-      // an employee still pays 6.98% health on every further euro
       pension: Math.min(gross, p.socialCeiling) * p.pensionRate,
       health: gross * p.healthRate,
       exemption,
@@ -107,8 +82,6 @@ function assessLT(p: LTParams, { gross, employmentType }: PersonContext): LTPers
     exemption: 0,
     expenses,
     taxable,
-    // the credit is written as a deduction from the tax, which is the same
-    // thing as a rate between 5% and 15% — the law's way round is kept
     tax: Math.max(0, taxable * (se.rate - creditRateAt(se, taxable))),
   };
 }
@@ -136,10 +109,6 @@ const calcLT = perPerson<LTParams, LTPerson>({
   },
 });
 
-// The two ceilings are written as the annual figures Sodra publishes rather
-// than as multiples of the average wage, because that is what the authority
-// prints and what a reader checking this would look up: 60 and 43 times
-// €2,108.88 a month in 2025, and €1,902.70 in 2024.
 const CEILING_60_VDU_2025 = 126532.8;
 const CEILING_43_VDU_2025 = 90681.84;
 const CEILING_60_VDU_2024 = 114162;
@@ -175,9 +144,6 @@ const ltParams: LTParams = {
   },
 };
 
-// 2024 moved both ceilings with the average wage, and the NPD's first line fell
-// half a euro per euro from a lower minimum wage rather than 49 cents from a
-// higher one — so the crossing sat at €2,167 instead of €2,387.29.
 const ltParams2024: LTParams = {
   ...ltParams,
   brackets: [
@@ -241,8 +207,6 @@ export const LT: CountryModule = {
     ...rules2025,
     ...priorYearVerified(rules2025, { "": ltParams2024 }, {
       verifiedAt: "2026-08-31",
-      // the contribution ceilings and bases are Sodra's to publish, not the tax
-      // inspectorate's, and the 2024 rule links where they are
       source: {
         employee: {
           url: "https://www.vmi.lt/evmi/gyventoju-pajamu-mokescio-pakeitimai-nuo-2024-m.",

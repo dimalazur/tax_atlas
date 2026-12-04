@@ -4,11 +4,6 @@ import { FX_VERIFIED_AT, exchangeRates } from "./exchangeRates";
 import { buildSeedDocuments } from "./provenance";
 import { RULES_TRANSCRIBED_AT, countries, rules } from "./data";
 
-// Each dataset is checked on its own cycle: the exchange rates daily by a
-// machine, the price levels once a publication year, the tax rules whenever a
-// country changes its law. A single global stamp made all three look as fresh
-// as the freshest, which is the trust bug this split removes.
-
 const seeded = buildSeedDocuments({
   countries,
   rules,
@@ -43,11 +38,6 @@ describe("seeding an empty database", () => {
     for (const c of seeded.costOfLiving) expect(c.verifiedAt).toBe(COST_OF_LIVING_VERIFIED_AT);
   });
 
-  // The fallback is what the next country to land will be seeded under, before
-  // anyone has been through it. Every rule shipped today names its own date, so
-  // this asserts it against a real seed rule with that date taken off rather
-  // than against one found undated — where finding one, as the test below
-  // says, would mean something had slipped through.
   it("dates a rule that states no date of its own from the transcription stamp", () => {
     const [doc] = buildSeedDocuments({
       countries,

@@ -2,27 +2,12 @@ import { parseHousing } from "./cost";
 import { currencies } from "./countries";
 import type { EmploymentType, MaritalStatus } from "./types";
 
-/**
- * The currencies the URL scheme accepts: exactly the ones a country module
- * says it uses. Adding a country therefore cannot ship a currency the parser
- * would reject.
- */
 export const SUPPORTED_CURRENCIES = currencies;
 
-/**
- * Which question the comparison is answering. The three are the same countries
- * and the same household seen from three sides: what the worker keeps, what the
- * payer spends, and what gross a wanted net costs.
- */
 export type ComparisonView = "net" | "cost" | "gross";
 
 const VIEWS: ComparisonView[] = ["net", "cost", "gross"];
 
-/**
- * The household inputs as the address bar carries them. Saved comparisons store
- * the same query string, so this module is both the URL serializer and the
- * validator for anything read back out of the database.
- */
 export interface HouseholdSnapshot {
   income: string;
   currency: string;
@@ -30,7 +15,6 @@ export interface HouseholdSnapshot {
   maritalStatus: MaritalStatus;
   spouseIncome: string;
   children: string;
-  /** empty = latest available tax year */
   taxYear: string;
   regions: Record<string, string>;
   regimes: Record<string, string>;
@@ -40,7 +24,6 @@ export interface HouseholdSnapshot {
   adjustPrices: boolean;
   housing: string;
   view: ComparisonView;
-  /** the net the gross-for-net view solves for; ignored by the other two */
   targetNet: string;
 }
 
@@ -60,11 +43,9 @@ export const DEFAULT_SNAPSHOT: HouseholdSnapshot = {
   adjustPrices: false,
   housing: "",
   view: "net",
-  /** €3,000 a month, the figure a negotiation is usually conducted in */
   targetNet: "36000",
 };
 
-/** as many self-declared conditions as every modeled regime could ever ask for */
 const MAX_DECLARATIONS = 20;
 
 const digits = (value: string | null, max: number, fallback: string) =>
@@ -153,20 +134,14 @@ export function snapshotToQuery(s: HouseholdSnapshot): string {
   if (s.adjustPrices) q.set("col", "1");
   if (s.housing) q.set("housing", s.housing);
   if (s.view !== DEFAULT_SNAPSHOT.view) q.set("view", s.view);
-  // the target is only meaningful to the view that solves for it, so the other
-  // two never carry it — a link from them cannot arrive with a stale target
   if (s.view === "gross" && s.targetNet !== DEFAULT_SNAPSHOT.targetNet) {
     q.set("net", s.targetNet || "0");
   }
-  // the separators inside per-country and declaration lists stay readable — the
-  // URL scheme doubles as the SEO surface, and every value is validated above
   return `?${q.toString().replace(/%3A/g, ":").replace(/%2C/g, ",")}`;
 }
 
-/** the only shape a stored query is allowed to take: parsed, validated, rewritten */
 export const normalizeQuery = (raw: string) => snapshotToQuery(parseSnapshot(raw));
 
-/** a one-line description of a household, for naming a saved comparison */
 export function describeSnapshot(s: HouseholdSnapshot): string {
   const money = (value: string) =>
     new Intl.NumberFormat("en-IE", {
